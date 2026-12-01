@@ -10,7 +10,7 @@
         <StackPanel Margin="24,20,24,28" Spacing="16" MaxWidth="1020" HorizontalAlignment="Left">
             <StackPanel Spacing="3">
                 <TextBlock Text="设置" Style="{StaticResource AppSectionTitle}" />
-                <TextBlock Text="路径、更新通道与外观。所有改动即时保存到 %LOCALAPPDATA%\VictoryLauncher\state.json。" Style="{StaticResource AppPageDescription}" />
+                <TextBlock Text="路径、更新通道与外观。所有配置、备份和日志都保存在 exe 旁的 VictoryLauncher.runtime 内。" Style="{StaticResource AppPageDescription}" />
             </StackPanel>
 
             <Border Style="{StaticResource AppCard}" Padding="20,16">
@@ -67,6 +67,7 @@
                         <TextBlock x:Name="StatePathText" Grid.Column="1" Style="{StaticResource AppBody}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                         <Button Grid.Column="2" Content="打开" Style="{StaticResource AppSecondaryButton}" Click="OnOpenStateFolderClick" />
                     </Grid>
+                    <TextBlock Text="启动器自身的配置、备份、运行库、日志和 VICTORY_HOME 默认目录都在 exe 旁的 VictoryLauncher.runtime 内，不写入 AppData。" Style="{StaticResource AppCaption}" />
                 </StackPanel>
             </Border>
 
@@ -107,7 +108,7 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel Spacing="2">
                             <TextBlock Text="主题" FontSize="13" />
-                            <TextBlock Text="浅色是 PCL 默认的样子；深色适合夜里调设置。" Style="{StaticResource AppCaption}" />
+                            <TextBlock Text="浅色适合白天，深色适合夜里调设置。" Style="{StaticResource AppCaption}" />
                         </StackPanel>
                         <ComboBox Grid.Column="1" x:Name="ThemeCombo" SelectionChanged="OnThemeChanged" HorizontalAlignment="Stretch">
                             <ComboBoxItem Content="浅色" Tag="light" />
@@ -140,14 +141,13 @@
                 <StackPanel Spacing="8">
                     <TextBlock Text="关于" Style="{StaticResource AppCardTitle}" />
                     <Rectangle Height="1" Fill="{ThemeResource App.DividerBrush}" />
-                    <TextBlock Text="VIctory Launcher 0.4.0" FontSize="15" FontWeight="SemiBold" />
-                    <TextBlock Text="C++/WinRT · WinUI 3 · 自包含 x64；界面语言参考 PCL。" Style="{StaticResource AppCaption}" />
+                    <TextBlock Text="VIctory Launcher 0.5.0" FontSize="15" FontWeight="SemiBold" />
+                    <TextBlock Text="C++/WinRT · WinUI 3 · 自包含 x64。" Style="{StaticResource AppCaption}" />
                     <TextBlock Text="这是一个独立前端：它只启动上游的 victory.exe，并读写它公开的设置文件；不包含也不下载任何游戏文件。" Style="{StaticResource AppCaption}" />
                     <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
                         <Button Content="VIctory-NVIDIA" Style="{StaticResource AppSecondaryButton}" Click="OnOpenUpstreamClick" />
                         <Button Content="上游 Releases" Style="{StaticResource AppSecondaryButton}" Click="OnOpenReleasesClick" />
                         <Button Content="本启动器仓库" Style="{StaticResource AppSecondaryButton}" Click="OnOpenLauncherRepoClick" />
-                        <Button Content="PCL 界面参考" Style="{StaticResource AppSecondaryButton}" Click="OnOpenPclClick" />
                     </StackPanel>
                 </StackPanel>
             </Border>

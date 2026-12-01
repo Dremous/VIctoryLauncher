@@ -6,7 +6,8 @@ namespace VictoryLauncher::Core
 {
     std::wstring StateDirectory()
     {
-        return JoinPath(LocalAppDataDirectory(), L"VictoryLauncher");
+        // Portable layout: every launcher-owned file lives beside the exe.
+        return JoinPath(LauncherDirectory(), L"VictoryLauncher.runtime\\data");
     }
 
     std::wstring StateFile()
@@ -16,15 +17,15 @@ namespace VictoryLauncher::Core
 
     std::wstring RuntimeInstallDirectory()
     {
-        return JoinPath(StateDirectory(), L"runtime");
+        return JoinPath(LauncherDirectory(), L"VictoryLauncher.runtime\\runtime");
     }
 
     std::wstring LauncherDirectory()
     {
         // The single-file stub sets this to the folder the user actually put
         // VictoryLauncher.exe in. The UI itself runs from an unpacked folder
-        // under %LOCALAPPDATA%, so GetModuleFileName would otherwise point at
-        // the runtime copy instead of the game folder.
+        // under VictoryLauncher.runtime\app, so GetModuleFileName would
+        // otherwise point at the runtime copy instead of the game folder.
         std::wstring portable = GetEnv(L"VICTORY_LAUNCHER_DIR");
         if (!portable.empty())
         {
@@ -42,7 +43,10 @@ namespace VictoryLauncher::Core
         {
             return home;
         }
-        return JoinPath(LocalAppDataDirectory(), L"victory");
+        // Keep the upstream tool's settings and play logs beside the launcher
+        // instead of in %LOCALAPPDATA%. BuildEnvironmentBlock also forwards
+        // this path as VICTORY_HOME to victory.exe.
+        return JoinPath(LauncherDirectory(), L"VictoryLauncher.runtime\\victory-home");
     }
 
     std::wstring GuessRuntimePath(const std::wstring& gameDir, const std::wstring& savedPath)

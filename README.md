@@ -17,11 +17,25 @@ The launcher contains no game files, no game assets and no upstream binaries. It
 
 The build produces exactly one file: `VictoryLauncher.exe` (about 22 MB). Put it directly in the game folder and run it. It looks for `game_scarlett_master.exe` and `victory.exe` next to itself and preselects that folder.
 
-The WinUI 3 app and its self-contained Windows App SDK runtime are embedded in the exe as a compressed payload. The stub always unpacks them to one fixed folder, `VictoryLauncher.runtime\app`, next to the exe. A fingerprint marker means a newer exe replaces that folder in place instead of creating a new `0.4.0`/`0.5.0` folder for every build, so launcher updates do not keep growing the disk footprint. Nothing is installed and no registry entries are written.
+The WinUI 3 app and its self-contained Windows App SDK runtime are embedded in the exe as a compressed payload. The stub always unpacks them to one fixed folder, `VictoryLauncher.runtime\app`, next to the exe. A fingerprint marker means a newer exe replaces that folder in place instead of creating a new `0.5.0`/`0.6.0` folder for every build, so launcher updates do not keep growing the disk footprint.
+
+Everything the launcher owns stays beside the exe; nothing is installed and no registry entries are written:
+
+```
+VictoryLauncher.exe
+VictoryLauncher.runtime\
+  app\            WinUI 3 + Windows App SDK runtime (fixed, replaced in place)
+  data\           state.json and victory.exe backups
+  runtime\        victory.exe downloaded by the launcher, when used
+  victory-home\   default VICTORY_HOME: F1 settings and play logs
+  log\            launcher.log and crash.log
+```
+
+`VICTORY_HOME` is forwarded to `victory.exe` so its settings and play logs use the portable folder by default. An explicitly chosen VICTORY_HOME in Settings is still honored.
 
 ## Diagnostics
 
-Logs live beside the exe at `VictoryLauncher.runtime\log\launcher.log`. They include stub unpacking, app startup, window/DPI setup, page navigation, GitHub requests, update download/verification/replacement and unhandled exceptions. The file rotates at 2 MB and keeps five files; Settings → 诊断日志 → 打开目录 opens it directly. The old `%LOCALAPPDATA%\VictoryLauncher\crash.log` is still written as a fallback.
+Logs live beside the exe at `VictoryLauncher.runtime\log\launcher.log`. They include stub unpacking, app startup, window/DPI setup, page navigation, GitHub requests, update download/verification/replacement and unhandled exceptions. The file rotates at 2 MB and keeps five files; Settings → 诊断日志 → 打开目录 opens it directly. Unhandled UI exceptions also write `VictoryLauncher.runtime\log\crash.log`.
 
 ## Requirements
 

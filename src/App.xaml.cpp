@@ -11,7 +11,7 @@ namespace winrt::VictoryLauncher::implementation
 {
     App::App()
     {
-        ::VictoryLauncher::Core::InitializeLogging(::VictoryLauncher::Core::LauncherLogDirectory(), L"0.4.0");
+        ::VictoryLauncher::Core::InitializeLogging(::VictoryLauncher::Core::LauncherLogDirectory(), L"0.5.0");
         ::VictoryLauncher::Core::InstallCrashHandlers();
         ::VictoryLauncher::Core::LogInfo(L"App constructor: logging initialized");
         try
@@ -39,7 +39,7 @@ namespace winrt::VictoryLauncher::implementation
             try
             {
                 ::VictoryLauncher::Core::LogCrash(L"WinUI UnhandledException: " + std::wstring(args.Message()));
-                std::wstring path = ::VictoryLauncher::Core::JoinPath(::VictoryLauncher::Core::StateDirectory(), L"crash.log");
+                std::wstring path = ::VictoryLauncher::Core::JoinPath(::VictoryLauncher::Core::LauncherLogDirectory(), L"crash.log");
                 ::VictoryLauncher::Core::WriteTextFile(path, std::wstring(args.Message()));
             }
             catch (...)

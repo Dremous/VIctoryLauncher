@@ -516,7 +516,7 @@ namespace winrt::VictoryLauncher::implementation
 
         auto strong = get_strong();
         auto queue = DispatcherQueue();
-        std::wstring temp = JoinPath(GetEnv(L"TEMP"), Fmt(L"VictoryLauncher\\victory-%ls.exe", release.tag.c_str()));
+        std::wstring temp = JoinPath(StateDirectory(), Fmt(L"download\\victory-%ls.exe", release.tag.c_str()));
         DownloadProgress progress = [queue, strong, logged = 0](int percent, uint64_t received, uint64_t total) mutable
         {
             if (percent >= logged + 10 || percent == 100)
@@ -588,7 +588,7 @@ namespace winrt::VictoryLauncher::implementation
                     self->UpdateLeftPanel();
                     self->LatestStatusText().Text(hstring(L"已更新到 " + release.tag + L"  ·  SHA-256 " + ShortHash(sha)));
                     self->LatestStatusText().Foreground(SolidColorBrush(ColorHelper::FromArgb(0xFF, 0x1F, 0x88, 0x3D)));
-                    MainWindow::Current()->ShowMessage(L"更新完成", L"已替换 victory.exe。旧版本备份在 %LOCALAPPDATA%\\VictoryLauncher\\backups。");
+                    MainWindow::Current()->ShowMessage(L"更新完成", L"已替换 victory.exe。旧版本备份在 exe 旁的 VictoryLauncher.runtime\\data\\backups。");
                 }
                 else
                 {

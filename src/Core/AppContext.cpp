@@ -105,6 +105,67 @@ namespace VictoryLauncher::Core
         }
     }
 
+    std::wstring LegacyLauncherDirectory()
+    {
+        return JoinPath(LocalAppDataDirectory(), L"VictoryLauncher");
+    }
+
+    void MigrateLegacyPortableData()
+    {
+        const std::wstring legacyDirectory = LegacyLauncherDirectory();
+        const std::wstring legacyState = JoinPath(legacyDirectory, L"state.json");
+        if (!FileExists(StateFile()) && FileExists(legacyState))
+        {
+            EnsureDirectory(StateDirectory());
+            if (CopyFileW(legacyState.c_str(), StateFile().c_str(), FALSE))
+            {
+                LogInfo(L"Migrated legacy state.json to " + StateFile());
+            }
+            else
+            {
+                LogWarn(L"Could not migrate legacy state.json, error " + std::to_wstring(GetLastError()));
+            }
+        }
+
+        const std::wstring legacyRuntime = JoinPath(legacyDirectory, L"runtime\\victory.exe");
+        const std::wstring portableRuntime = JoinPath(RuntimeInstallDirectory(), L"victory.exe");
+        if (!FileExists(portableRuntime) && FileExists(legacyRuntime))
+        {
+            EnsureDirectory(RuntimeInstallDirectory());
+            if (CopyFileW(legacyRuntime.c_str(), portableRuntime.c_str(), FALSE))
+            {
+                LogInfo(L"Migrated legacy runtime victory.exe to " + portableRuntime);
+            }
+            else
+            {
+                LogWarn(L"Could not migrate legacy runtime victory.exe, error " + std::to_wstring(GetLastError()));
+            }
+        }
+    }
+
+    void MigrateLegacyVictoryHome(const AppState& state)
+    {
+        if (!state.victoryHome.empty() || !GetEnv(L"VICTORY_HOME").empty())
+        {
+            return;
+        }
+        const std::wstring target = MenuFilePath({});
+        const std::wstring legacy = JoinPath(LocalAppDataDirectory(), L"victory\\victory-settings.txt");
+        if (FileExists(target) || !FileExists(legacy))
+        {
+            return;
+        }
+        EnsureDirectory(ParentDirectory(target));
+        if (CopyFileW(legacy.c_str(), target.c_str(), FALSE))
+        {
+            LogInfo(L"Migrated legacy victory-settings.txt to " + target);
+        }
+        else
+        {
+            LogWarn(L"Could not migrate legacy victory-settings.txt, error " + std::to_wstring(GetLastError()));
+        }
+    }
+
     AppContext& AppContext::Get()
     {
         static AppContext context;
@@ -114,12 +175,21 @@ namespace VictoryLauncher::Core
     void AppContext::Initialize()
     {
         LogInfo(L"AppContext::Initialize, state file " + StateFile());
+        MigrateLegacyPortableData();
         state_ = LoadState(StateFile());
+        const std::wstring legacyRuntimeDir = JoinPath(LegacyLauncherDirectory(), L"runtime") + L"\\";
+        const std::wstring portableRuntime = JoinPath(RuntimeInstallDirectory(), L"victory.exe");
+        if (StartsWithInsensitive(state_.runtimePath, legacyRuntimeDir) && FileExists(portableRuntime))
+        {
+            state_.runtimePath = portableRuntime;
+            LogInfo(L"Rewrote legacy runtime path to " + portableRuntime);
+        }
+        MigrateLegacyVictoryHome(state_);
         LogInfo(L"State loaded: gameDir=" + state_.gameDir + L", runtimePath=" + state_.runtimePath);
 
-        // Portable use, PCL style: when the launcher exe sits in the game
-        // folder, that folder wins over a stale saved path (unless the saved
-        // path still contains a valid game executable).
+        // Portable use: when the launcher exe sits in the game folder, that
+        // folder wins over a stale saved path (unless the saved path still
+        // contains a valid game executable).
         const std::wstring launcherDir = LauncherDirectory();
         if (!launcherDir.empty() && !GameExeInDirectory(launcherDir).empty())
         {
@@ -383,10 +453,10 @@ namespace VictoryLauncher::Core
     std::wstring AppContext::BuildEnvironmentBlock() const
     {
         std::map<std::wstring, std::wstring, CaseInsensitiveLess> overrides;
-        if (!state_.victoryHome.empty())
-        {
-            overrides[L"VICTORY_HOME"] = state_.victoryHome;
-        }
+        // Always forward a concrete VICTORY_HOME. With no explicit choice this
+        // is the portable folder beside the exe, so victory.exe writes its
+        // settings and logs there instead of %LOCALAPPDATA%\victory.
+        overrides[L"VICTORY_HOME"] = state_.victoryHome.empty() ? DefaultVictoryHome() : state_.victoryHome;
         for (const auto& line : SplitLines(state_.graphics.extraEnv))
         {
             size_t equals = line.find(L'=');

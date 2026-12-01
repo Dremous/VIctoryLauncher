@@ -103,7 +103,7 @@
                 <StackPanel Spacing="4">
                     <TextBlock Text="更新规则" Style="{StaticResource AppCardTitle}" FontSize="13" />
                     <TextBlock Style="{StaticResource AppCaption}" Text="• 启动器只替换 victory.exe；D3D12 目录、NVIDIA SDK 与游戏本体不会被改动。" />
-                    <TextBlock Style="{StaticResource AppCaption}" Text="• 下载后先按 GitHub 公布的 SHA-256 摘要校验，再写入目标目录；旧版本备份在 %LOCALAPPDATA%\VictoryLauncher\backups。" />
+                    <TextBlock Style="{StaticResource AppCaption}" Text="• 下载后先按 GitHub 公布的 SHA-256 摘要校验，再写入目标目录；旧版本备份在 exe 旁的 VictoryLauncher.runtime\data\backups。" />
                     <TextBlock Style="{StaticResource AppCaption}" Text="• 更新前请关闭正在运行的游戏与 victory.exe。" />
                 </StackPanel>
             </Border>

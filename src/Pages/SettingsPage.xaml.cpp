@@ -180,11 +180,6 @@ namespace winrt::VictoryLauncher::implementation
         OpenUrl(L"https://github.com/Dremous/VIctoryLauncher");
     }
 
-    void SettingsPage::OnOpenPclClick(IInspectable const&, RoutedEventArgs const&)
-    {
-        OpenUrl(L"https://github.com/Meloong-Git/PCL");
-    }
-
     winrt::fire_and_forget SettingsPage::PickRuntimeAsync()
     {
         auto lifetime = get_strong();
