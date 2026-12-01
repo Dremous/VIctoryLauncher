@@ -204,7 +204,7 @@ namespace winrt::VictoryLauncher::implementation
             {
                 if (auto page = weak.get())
                 {
-                    winrt::get_self<VersionsPage>(page)->ApplyReleases(result);
+                    winrt::get_self<winrt::VictoryLauncher::implementation::VersionsPage>(page)->ApplyReleases(result);
                 }
             });
         }).detach();
@@ -441,7 +441,7 @@ namespace winrt::VictoryLauncher::implementation
         {
             queue.TryEnqueue([strong, percent, received, total]()
             {
-                auto self = winrt::get_self<VersionsPage>(strong);
+                auto self = winrt::get_self<winrt::VictoryLauncher::implementation::VersionsPage>(strong);
                 self->UpdateProgress().Value(percent);
                 std::wstring text = Fmt(L"下载中 %d%%  ·  %ls / %ls", percent,
                                         HumanBytes(received).c_str(),
@@ -463,7 +463,7 @@ namespace winrt::VictoryLauncher::implementation
             }
             queue.TryEnqueue([strong, ok, error, release, sha]()
             {
-                auto self = winrt::get_self<VersionsPage>(strong);
+                auto self = winrt::get_self<winrt::VictoryLauncher::implementation::VersionsPage>(strong);
                 self->UpdateProgress().Visibility(Visibility::Collapsed);
                 self->UpdateProgressText().Visibility(Visibility::Collapsed);
                 self->LatestUpdateButton().IsEnabled(true);
