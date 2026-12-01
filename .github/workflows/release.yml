@@ -57,6 +57,9 @@ jobs:
 
           Native WinUI 3 / C++ launcher for VIctory-NVIDIA. One self-contained x64 exe: put VictoryLauncher.exe in the game folder and run it.
 
+          - Launcher self-update from GitHub Releases, with SHA-256 verification and a backup of the old exe.
+          - New multi-resolution V icon for Explorer, the taskbar and Alt-Tab.
+
           It ships no game files and no upstream binaries. The launcher downloads victory.exe from the official VIctory-NVIDIA releases when you ask it to update.
           "@
           gh release create $tag "VictoryLauncher.exe" --title "VIctory Launcher $tag" --notes $notes
