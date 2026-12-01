@@ -478,7 +478,7 @@ namespace winrt::VictoryLauncher::implementation
         header.Margin(Thickness{0, rows_.empty() ? 0.0 : 18.0, 0, 4});
         RowsHost().Children().Append(header);
 
-        Rectangle divider;
+        winrt::Microsoft::UI::Xaml::Shapes::Rectangle divider;
         divider.Height(1);
         divider.Fill(ResourceBrush(L"App.DividerBrush"));
         divider.Margin(Thickness{0, 0, 0, 2});
@@ -522,7 +522,7 @@ namespace winrt::VictoryLauncher::implementation
         if (item->live)
         {
             Border badge;
-            badge.CornerRadius(CornerRadius{3, 3, 3, 3});
+            badge.CornerRadius(CornerRadius(3));
             badge.Padding(Thickness{6, 1, 6, 2});
             badge.VerticalAlignment(VerticalAlignment::Center);
             badge.Background(ResourceBrush(L"App.AccentSoftBrush"));
@@ -539,7 +539,7 @@ namespace winrt::VictoryLauncher::implementation
         TextBlock keyText;
         keyText.Text(hstring(item->key));
         keyText.FontSize(10);
-        keyText.FontFamily(FontFamily(L"Cascadia Mono, Consolas"));
+        keyText.FontFamily(FontFamily(hstring(L"Cascadia Mono, Consolas")));
         keyText.Foreground(ResourceBrush(L"App.TextTertiaryBrush"));
         text.Children().Append(keyText);
 
