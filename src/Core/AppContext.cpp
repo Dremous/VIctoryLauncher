@@ -113,6 +113,19 @@ namespace VictoryLauncher::Core
     void AppContext::Initialize()
     {
         state_ = LoadState(StateFile());
+
+        // Portable use, PCL style: when the launcher exe sits in the game
+        // folder, that folder wins over a stale saved path (unless the saved
+        // path still contains a valid game executable).
+        const std::wstring launcherDir = LauncherDirectory();
+        if (!launcherDir.empty() && !GameExeInDirectory(launcherDir).empty())
+        {
+            if (state_.gameDir.empty() || GameExeInDirectory(state_.gameDir).empty())
+            {
+                state_.gameDir = launcherDir;
+            }
+        }
+
         state_.runtimePath = GuessRuntimePath(state_.gameDir, state_.runtimePath);
         if (state_.gameDir.empty() && !state_.runtimePath.empty())
         {

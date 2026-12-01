@@ -25,19 +25,30 @@ jobs:
       - name: Build (Release x64)
         run: msbuild VictoryLauncher.sln -p:Configuration=Release -p:Platform=x64 -p:WindowsAppSDKSelfContained=true -m
 
+      - name: Set up MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
 
-
-
-      - name: Collect output
+      - name: Bundle single exe
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path artifact | Out-Null
-          Copy-Item -Recurse -Force out\Release\x64\* artifact\
-          Get-ChildItem artifact | Select-Object Name, Length
+          New-Item -ItemType Directory -Force -Path package | Out-Null
+          Copy-Item -Recurse -Force out\Release\x64\* package\
+          Get-ChildItem package -Directory | Where-Object { $_.Name -notin @('zh-CN','en-us','Pages','Microsoft.UI.Xaml','NpuDetect') -and (Get-ChildItem $_.FullName -Filter *.mui -ErrorAction SilentlyContinue) } | Remove-Item -Recurse -Force
+          Get-ChildItem package -Recurse -Include *.winmd,*.pdb,*.lib,*.exp | Remove-Item -Force
+          Compress-Archive -Path package\* -DestinationPath bundler\payload.zip -CompressionLevel Optimal
+          Set-Content -Path bundler\stub.rc -Value '256 RCDATA "payload.zip"'
+          Push-Location bundler
+          rc.exe /nologo /fo stub.res stub.rc
+          cl.exe /nologo /O2 /MT /EHsc /DUNICODE /D_UNICODE stub.cpp stub.res /Fe:..\VictoryLauncher.exe /link /SUBSYSTEM:WINDOWS user32.lib shell32.lib ole32.lib advapi32.lib shlwapi.lib
+          Pop-Location
+          if (!(Test-Path VictoryLauncher.exe)) { throw "single-file exe was not produced" }
+          Get-Item VictoryLauncher.exe | Select-Object Name, Length
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: VictoryLauncher-x64
-          path: artifact
+          path: VictoryLauncher.exe
           if-no-files-found: error

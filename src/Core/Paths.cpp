@@ -21,6 +21,15 @@ namespace VictoryLauncher::Core
 
     std::wstring LauncherDirectory()
     {
+        // The single-file stub sets this to the folder the user actually put
+        // VictoryLauncher.exe in. The UI itself runs from an unpacked folder
+        // under %LOCALAPPDATA%, so GetModuleFileName would otherwise point at
+        // the runtime copy instead of the game folder.
+        std::wstring portable = GetEnv(L"VICTORY_LAUNCHER_DIR");
+        if (!portable.empty())
+        {
+            return portable;
+        }
         wchar_t buffer[MAX_PATH * 2]{};
         GetModuleFileNameW(nullptr, buffer, static_cast<DWORD>(std::size(buffer)));
         return ParentDirectory(buffer);
