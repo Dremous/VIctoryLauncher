@@ -148,10 +148,32 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h" />
-    <ClInclude Include="App.xaml.h" />
-    <ClInclude Include="MainWindow.xaml.h" />
+    <ClInclude Include="App.xaml.h">
+      <DependentUpon>App.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="MainWindow.xaml.h">
+      <DependentUpon>MainWindow.xaml</DependentUpon>
+    </ClInclude>
     <ClInclude Include="Core\*.h" />
-    <ClInclude Include="Pages\*.h" />
+    <ClInclude Include="Pages\LaunchPage.xaml.h">
+      <DependentUpon>Pages\LaunchPage.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Pages\VersionsPage.xaml.h">
+      <DependentUpon>Pages\VersionsPage.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Pages\GraphicsPage.xaml.h">
+      <DependentUpon>Pages\GraphicsPage.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Pages\AdvancedPage.xaml.h">
+      <DependentUpon>Pages\AdvancedPage.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Pages\LogsPage.xaml.h">
+      <DependentUpon>Pages\LogsPage.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Pages\SettingsPage.xaml.h">
+      <DependentUpon>Pages\SettingsPage.xaml</DependentUpon>
+    </ClInclude>
+
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="pch.cpp">

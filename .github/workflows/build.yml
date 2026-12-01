@@ -28,13 +28,6 @@ jobs:
 
 
 
-      - name: Inspect generated aggregator
-        if: always()
-        shell: pwsh
-        run: |
-          Select-String -Path "src/Generated Files/XamlTypeInfo.g.cpp" -Pattern '#include|InitializeComponent|wWinMain|g.hpp' | ForEach-Object { Write-Host $_.Line }
-          Write-Host "--- HPP HEAD ---"
-          Get-Content "src/Generated Files/MainWindow.xaml.g.hpp" | Select-Object -First 25 | ForEach-Object { Write-Host $_ }
       - name: Collect output
         shell: pwsh
         run: |
