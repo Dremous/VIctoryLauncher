@@ -13,10 +13,16 @@ A native Windows launcher for [VIctory-NVIDIA](https://github.com/trustno1-coder
 
 The launcher contains no game files, no game assets and no upstream binaries. It only downloads the upstream `victory.exe` at your request.
 
+## Single exe, portable
+
+The build produces exactly one file: `VictoryLauncher.exe` (about 22 MB). Put it directly in the game folder and run it, PCL style. It looks for `game_scarlett_master.exe` and `victory.exe` next to itself and preselects that folder.
+
+The WinUI 3 app and its self-contained Windows App SDK runtime are embedded in the exe as a compressed payload. On first launch the stub unpacks them to `%LOCALAPPDATA%\VictoryLauncher\app\0.2.0`; nothing is installed, and the game folder stays clean apart from the launcher and the files it downloads when you ask it to update. No separate DLLs, no runtime installer.
+
 ## Requirements
 
 - Windows 10 1809+ or Windows 11, x64.
-- Windows App SDK runtime — not needed: the app is self-contained.
+- Windows App SDK runtime — not needed: the whole runtime is inside the single exe.
 - For playing: the requirements of VIctory-NVIDIA itself (an NVIDIA RTX card, 32 GB RAM, an SSD, your own dump of the supported title).
 
 ## Build
@@ -28,7 +34,7 @@ msbuild VictoryLauncher.sln -t:Restore -p:Configuration=Release -p:Platform=x64
 msbuild VictoryLauncher.sln -p:Configuration=Release -p:Platform=x64
 ```
 
-The output is `out\Release\x64\VictoryLauncher.exe` and is self-contained. CI does the same on `windows-latest` and uploads the folder as an artifact.
+The UI build output is `out\Release\x64\VictoryLauncher.UI.exe` plus its self-contained runtime folder. CI packs that folder into the single-file stub and uploads only `VictoryLauncher.exe` as the artifact and release asset.
 
 ## Layout
 
