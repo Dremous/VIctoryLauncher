@@ -168,17 +168,17 @@
                                         <VisualState x:Name="Normal" />
                                         <VisualState x:Name="PointerOver">
                                             <Storyboard>
-                                                <DoubleAnimation Storyboard.TargetName="LaunchRoot" Storyboard.TargetProperty="Opacity" To="0.93" Duration="0.15" />
+                                                <DoubleAnimation Storyboard.TargetName="LaunchRoot" Storyboard.TargetProperty="Opacity" To="0.93" Duration="0:0:0.15" />
                                             </Storyboard>
                                         </VisualState>
                                         <VisualState x:Name="Pressed">
                                             <Storyboard>
-                                                <DoubleAnimation Storyboard.TargetName="LaunchRoot" Storyboard.TargetProperty="Opacity" To="0.82" Duration="0.1" />
+                                                <DoubleAnimation Storyboard.TargetName="LaunchRoot" Storyboard.TargetProperty="Opacity" To="0.82" Duration="0:0:0.1" />
                                             </Storyboard>
                                         </VisualState>
                                         <VisualState x:Name="Disabled">
                                             <Storyboard>
-                                                <DoubleAnimation Storyboard.TargetName="LaunchRoot" Storyboard.TargetProperty="Opacity" To="0.45" Duration="0.15" />
+                                                <DoubleAnimation Storyboard.TargetName="LaunchRoot" Storyboard.TargetProperty="Opacity" To="0.45" Duration="0:0:0.15" />
                                             </Storyboard>
                                         </VisualState>
                                     </VisualStateGroup>
@@ -231,7 +231,7 @@
                                         </VisualState>
                                         <VisualState x:Name="Disabled">
                                             <Storyboard>
-                                                <DoubleAnimation Storyboard.TargetName="NavRoot" Storyboard.TargetProperty="Opacity" To="0.5" Duration="0" />
+                                                <DoubleAnimation Storyboard.TargetName="NavRoot" Storyboard.TargetProperty="Opacity" To="0.5" Duration="0:0:0" />
                                             </Storyboard>
                                         </VisualState>
                                     </VisualStateGroup>
