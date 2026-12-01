@@ -11,7 +11,7 @@ namespace winrt::VictoryLauncher::implementation
 {
     App::App()
     {
-        ::VictoryLauncher::Core::InitializeLogging(::VictoryLauncher::Core::LauncherLogDirectory(), L"0.5.1");
+        ::VictoryLauncher::Core::InitializeLogging(::VictoryLauncher::Core::LauncherLogDirectory(), L"0.5.2");
         ::VictoryLauncher::Core::InstallCrashHandlers();
         ::VictoryLauncher::Core::LogInfo(L"App constructor: logging initialized");
         try
