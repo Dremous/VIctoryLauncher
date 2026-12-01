@@ -16,6 +16,7 @@
 #include <bcrypt.h>
 #include <dxgi1_6.h>
 #include <winver.h>
+#include <winhttp.h>
 
 #undef GetCurrentTime
 
