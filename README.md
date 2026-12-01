@@ -34,7 +34,7 @@ msbuild VictoryLauncher.sln -t:Restore -p:Configuration=Release -p:Platform=x64
 msbuild VictoryLauncher.sln -p:Configuration=Release -p:Platform=x64
 ```
 
-The UI build output is `out\Release\x64\VictoryLauncher.UI.exe` plus its self-contained runtime folder. CI packs that folder into the single-file stub and uploads only `VictoryLauncher.exe` as the artifact and release asset.
+The UI build output is `out\Release\x64\VictoryLauncher.exe` plus its self-contained runtime folder. CI packs that folder into the single-file stub and uploads only `VictoryLauncher.exe` as the artifact and release asset.
 
 ## Layout
 

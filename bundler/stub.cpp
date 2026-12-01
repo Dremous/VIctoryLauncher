@@ -107,7 +107,7 @@ namespace
     bool ExtractPayload(const std::wstring& appDirectory, const std::wstring& workDirectory)
     {
         const std::wstring marker = Join(appDirectory, L".payload-" + std::wstring(kAppVersion));
-        if (FileExists(marker) && FileExists(Join(appDirectory, L"VictoryLauncher.UI.exe")))
+        if (FileExists(marker) && FileExists(Join(appDirectory, L"VictoryLauncher.exe")))
         {
             return true;
         }
@@ -145,7 +145,7 @@ namespace
             DeleteFileW(zipPath.c_str());
         }
 
-        if (!ok || !FileExists(Join(appDirectory, L"VictoryLauncher.UI.exe")))
+        if (!ok || !FileExists(Join(appDirectory, L"VictoryLauncher.exe")))
         {
             return false;
         }
@@ -185,7 +185,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
     SetEnvironmentVariableW(L"VICTORY_LAUNCHER_APP_DIR", appDirectory.c_str());
     SetCurrentDirectoryW(appDirectory.c_str());
 
-    std::wstring commandLine = L"\"" + Join(appDirectory, L"VictoryLauncher.UI.exe") + L"\"";
+    std::wstring commandLine = L"\"" + Join(appDirectory, L"VictoryLauncher.exe") + L"\"";
     int argumentCount = 0;
     if (LPWSTR* arguments = CommandLineToArgvW(GetCommandLineW(), &argumentCount))
     {
