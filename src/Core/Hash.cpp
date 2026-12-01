@@ -12,8 +12,9 @@ namespace VictoryLauncher::Core
             result.reserve(bytes.size() * 2);
             for (BYTE value : bytes)
             {
-                result.push_back(static_cast<wchar_t>(L'0' + (value >> 4)));
-                wchar_t low = static_cast<wchar_t>(value & 0x0F);
+                BYTE high = static_cast<BYTE>(value >> 4);
+                BYTE low = static_cast<BYTE>(value & 0x0F);
+                result.push_back(high < 10 ? static_cast<wchar_t>(L'0' + high) : static_cast<wchar_t>(L'a' + high - 10));
                 result.push_back(low < 10 ? static_cast<wchar_t>(L'0' + low) : static_cast<wchar_t>(L'a' + low - 10));
             }
             return result;
