@@ -31,11 +31,10 @@ jobs:
         shell: pwsh
         run: |
           Get-ChildItem -Recurse "src/Generated Files" -Filter *.g.h -ErrorAction SilentlyContinue | Select-Object FullName, Length
-          $page = Get-ChildItem -Recurse src -Filter "AdvancedPage*.g.h" -ErrorAction SilentlyContinue | Select-Object -First 1
-          if ($page) {
-            Write-Host "PAGE HEADER: $($page.FullName)"
-            Get-Content $page.FullName -TotalCount 100
-          }
+          Write-Host "=== XamlTypeInfo.Impl.g.cpp ==="
+          Get-Content "src/Generated Files/XamlTypeInfo.Impl.g.cpp" -TotalCount 90
+          Write-Host "=== XamlTypeInfo.g.cpp around 260 ==="
+          Get-Content "src/Generated Files/XamlTypeInfo.g.cpp" | Select-Object -Skip 250 -First 80
 
       - name: Collect output
         shell: pwsh
