@@ -29,7 +29,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path package | Out-Null
           Copy-Item -Recurse -Force out\Release\x64\* package\
-          Get-ChildItem package -Directory | Where-Object { $_.Name -match '^[a-z]{2}-' -and $_.Name -notin @('zh-CN','en-us') } | Remove-Item -Recurse -Force
+          Get-ChildItem package -Directory | Where-Object { $_.Name -notin @('zh-CN','en-us','Pages','Microsoft.UI.Xaml','NpuDetect') -and (Get-ChildItem $_.FullName -Filter *.mui -ErrorAction SilentlyContinue) } | Remove-Item -Recurse -Force
           Get-ChildItem package -Recurse -Include *.winmd,*.pdb,*.lib,*.exp | Remove-Item -Force
           $tag = "${{ github.ref_name }}"
           Compress-Archive -Path package\* -DestinationPath "VictoryLauncher-$tag-x64.zip" -CompressionLevel Optimal
