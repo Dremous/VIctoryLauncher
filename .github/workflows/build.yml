@@ -41,7 +41,7 @@ jobs:
           Set-Content -Path bundler\stub.rc -Value '256 RCDATA "payload.zip"'
           Push-Location bundler
           rc.exe /nologo /fo stub.res stub.rc
-          cl.exe /nologo /O2 /MT /EHsc /DUNICODE /D_UNICODE stub.cpp stub.res /Fe:..\VictoryLauncher.exe /link /SUBSYSTEM:WINDOWS user32.lib shell32.lib ole32.lib advapi32.lib shlwapi.lib
+          cl.exe /nologo /O2 /MT /EHsc /std:c++17 /DUNICODE /D_UNICODE stub.cpp stub.res /Fe:..\VictoryLauncher.exe /link /SUBSYSTEM:WINDOWS user32.lib shell32.lib ole32.lib advapi32.lib shlwapi.lib
           Pop-Location
           if (!(Test-Path VictoryLauncher.exe)) { throw "single-file exe was not produced" }
           Get-Item VictoryLauncher.exe | Select-Object Name, Length

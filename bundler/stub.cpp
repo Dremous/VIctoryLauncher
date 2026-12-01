@@ -84,7 +84,7 @@ namespace
         return ok && static_cast<size_t>(written) == bytes.size();
     }
 
-    bool RunProcess(const std::wstring& commandLine, const std::wstring& workingDirectory)
+    bool RunProcess(std::wstring commandLine, const std::wstring& workingDirectory)
     {
         STARTUPINFOW startup{};
         startup.cb = sizeof(startup);
