@@ -200,12 +200,31 @@ namespace winrt::VictoryLauncher::implementation
             // FetchReleases uses Windows.Data.Json; WinRT needs an initialized
             // apartment on this worker thread or the process can die here.
             try { winrt::init_apartment(winrt::apartment_type::multi_threaded); } catch (...) {}
-            ReleaseQuery result = FetchReleases(includePrerelease);
+            ReleaseQuery result;
+            try
+            {
+                result = FetchReleases(includePrerelease);
+            }
+            catch (...)
+            {
+                result.error = L"检查更新时发生异常，请稍后重试。";
+            }
             queue.TryEnqueue([weak, result]()
             {
                 if (auto page = weak.get())
                 {
-                    page->ApplyReleases(result);
+                    try
+                    {
+                        page->ApplyReleases(result);
+                    }
+                    catch (winrt::hresult_error const& error)
+                    {
+                        page->LatestStatusText().Text(error.message());
+                    }
+                    catch (...)
+                    {
+                        page->LatestStatusText().Text(L"读取发布信息失败。");
+                    }
                 }
             });
         }).detach();
@@ -459,11 +478,20 @@ namespace winrt::VictoryLauncher::implementation
             try { winrt::init_apartment(winrt::apartment_type::multi_threaded); } catch (...) {}
             std::wstring error;
             std::wstring sha;
-            bool ok = DownloadReleaseAsset(asset, temp, progress, cancel, error, sha);
-            if (ok)
+            bool ok = false;
+            try
             {
-                ok = InstallRuntimeFile(temp, release, sha, error);
-                DeleteFileW(temp.c_str());
+                ok = DownloadReleaseAsset(asset, temp, progress, cancel, error, sha);
+                if (ok)
+                {
+                    ok = InstallRuntimeFile(temp, release, sha, error);
+                    DeleteFileW(temp.c_str());
+                }
+            }
+            catch (...)
+            {
+                ok = false;
+                error = L"更新过程中发生异常，旧版本未被替换。";
             }
             queue.TryEnqueue([strong, ok, error, release, sha]()
             {
