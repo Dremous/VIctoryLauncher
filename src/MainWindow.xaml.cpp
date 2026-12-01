@@ -19,7 +19,7 @@ using namespace winrt::Microsoft::UI;
 using namespace winrt::Microsoft::UI::Xaml;
 using namespace winrt::Microsoft::UI::Xaml::Controls;
 using namespace winrt::Microsoft::UI::Xaml::Media;
-using winrt::Windows::UI::ColorHelper;
+using winrt::Windows::UI::Color;
 using namespace ::VictoryLauncher::Core;
 
 namespace winrt::VictoryLauncher::implementation
@@ -267,7 +267,7 @@ namespace winrt::VictoryLauncher::implementation
     void MainWindow::OnOpenLogsClick(IInspectable const&, RoutedEventArgs const&)
     {
         std::wstring logs = JoinPath(DefaultVictoryHome(), L"logs");
-        Core::OpenFolder(logs);
+        ::VictoryLauncher::Core::OpenFolder(logs);
     }
 
     void MainWindow::OnPickRuntimeClick(IInspectable const&, RoutedEventArgs const&)

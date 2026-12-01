@@ -14,7 +14,7 @@ using namespace winrt::Microsoft::UI;
 using namespace winrt::Microsoft::UI::Xaml;
 using namespace winrt::Microsoft::UI::Xaml::Media;
 using namespace winrt::Microsoft::UI::Xaml::Shapes;
-using winrt::Windows::UI::ColorHelper;
+using winrt::Windows::UI::Color;
 using namespace ::VictoryLauncher::Core;
 
 namespace winrt::VictoryLauncher::implementation
