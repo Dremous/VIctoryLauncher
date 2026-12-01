@@ -50,11 +50,12 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel Spacing="2">
                             <TextBlock Text="输出分辨率" FontSize="13" />
-                            <TextBlock Text="Series X 的输出尺寸；Series S 会落到 1080p 输出。" Style="{StaticResource AppCaption}" />
+                            <TextBlock x:Name="ResolutionHintText" Text="Series X 的输出尺寸；Series S 会落到 1080p 输出。" Style="{StaticResource AppCaption}" />
                         </StackPanel>
                         <ComboBox Grid.Column="1" x:Name="ResolutionCombo" Tag="resolution" SelectionChanged="OnComboChanged" HorizontalAlignment="Stretch">
                             <ComboBoxItem Content="2560×1440" Tag="1440" />
                             <ComboBoxItem Content="1920×1080 → 2560×1440" Tag="1080to1440" />
+                            <ComboBoxItem Content="1920×1080 → 3840×2160" Tag="1080to4k" />
                             <ComboBoxItem Content="3840×2160（4K）" Tag="4k" />
                         </ComboBox>
                     </Grid>

@@ -341,6 +341,10 @@ namespace VictoryLauncher::Core
             {
                 display = L"1080p→1440p";
             }
+            else if (display == L"1080to4k")
+            {
+                display = L"1080p→4K";
+            }
             else if (display == L"4k")
             {
                 display = L"4K";
@@ -380,9 +384,11 @@ namespace VictoryLauncher::Core
             }
             else
             {
-                arguments += L" --res " + graphics.resolution;
+                std::wstring resolutionArg = graphics.resolution == L"1080to4k" ? L"4k" : graphics.resolution;
+                std::wstring dlssArg = graphics.resolution == L"1080to4k" ? L"performance" : graphics.dlss;
+                arguments += L" --res " + resolutionArg;
+                arguments += L" --dlss " + dlssArg;
             }
-            arguments += L" --dlss " + graphics.dlss;
             if (graphics.frameGeneration >= 2)
             {
                 arguments += Fmt(L" --framegen %d", graphics.frameGeneration);
@@ -518,9 +524,9 @@ namespace VictoryLauncher::Core
         const GraphicsConfig& graphics = state_.graphics;
         std::map<std::wstring, std::wstring> updates;
         updates[L"VICTORY_MENU_CONSOLE"] = graphics.seriesS ? L"series-s" : L"series-x";
-        updates[L"VICTORY_MENU_RES"] = graphics.resolution;
+        updates[L"VICTORY_MENU_RES"] = graphics.resolution == L"1080to4k" ? L"4k" : graphics.resolution;
         updates[L"VICTORY_MENU_S_RES"] = graphics.seriesSResolution;
-        updates[L"VICTORY_MENU_DLSS"] = graphics.dlss;
+        updates[L"VICTORY_MENU_DLSS"] = graphics.resolution == L"1080to4k" ? L"performance" : graphics.dlss;
         updates[L"VICTORY_MENU_FRAMEGEN"] = Fmt(L"%d", graphics.frameGeneration);
         updates[L"VICTORY_MENU_FG_TYPE"] = graphics.frameGenerationType;
         updates[L"VICTORY_MENU_FPS"] = Fmt(L"%d", graphics.fpsCap);

@@ -66,6 +66,10 @@ namespace winrt::VictoryLauncher::implementation
         loading_ = true;
         auto& context = AppContext::Get();
         GraphicsConfig& g = context.State().graphics;
+        if (g.resolution == L"1080to4k")
+        {
+            g.dlss = L"performance";
+        }
 
         SelectTag(ResolutionCombo(), g.resolution);
         SelectTag(SResCombo(), g.seriesSResolution);
@@ -104,9 +108,9 @@ namespace winrt::VictoryLauncher::implementation
     {
         GraphicsConfig& g = AppContext::Get().State().graphics;
         bool dark = ActualTheme() == ElementTheme::Dark;
-        Color selected = dark ? ColorHelper::FromArgb(0xFF, 0x1D, 0x2F, 0x4C) : ColorHelper::FromArgb(0xFF, 0xD5, 0xE6, 0xFD);
+        Color selected = dark ? ColorHelper::FromArgb(0xFF, 0x1B, 0x2C, 0x44) : ColorHelper::FromArgb(0xFF, 0xE4, 0xED, 0xFF);
         Color normal = Colors::Transparent();
-        Color border = dark ? ColorHelper::FromArgb(0xFF, 0x2A, 0x33, 0x42) : ColorHelper::FromArgb(0xFF, 0xE3, 0xEB, 0xF5);
+        Color border = dark ? ColorHelper::FromArgb(0xFF, 0x23, 0x30, 0x42) : ColorHelper::FromArgb(0xFF, 0xDC, 0xE5, 0xF0);
         SeriesXButton().Background(SolidColorBrush(g.seriesS ? normal : selected));
         SeriesXButton().BorderBrush(SolidColorBrush(border));
         SeriesXButton().BorderThickness(Thickness{1, 1, 1, 1});
@@ -116,10 +120,20 @@ namespace winrt::VictoryLauncher::implementation
 
         ResolutionCombo().Visibility(g.seriesS ? Visibility::Collapsed : Visibility::Visible);
         SResRow().Visibility(g.seriesS ? Visibility::Visible : Visibility::Collapsed);
-        DlssCombo().IsEnabled(!g.seriesS);
-        DlssHintText().Text(hstring(g.seriesS
-                                        ? L"Series S 的 DLSS 模式由场景尺寸决定：720 / 626 / 540 / 360。"
-                                        : L"质量优先适合 1440p；4K 可以尝试平衡或性能。"));
+        bool fixedPerformance = !g.seriesS && g.resolution == L"1080to4k";
+        if (fixedPerformance)
+        {
+            ResolutionHintText().Text(hstring(L"固定 DLSS 性能：1920×1080 场景 → 3840×2160 输出。需要 DLSS 可用。"));
+            DlssHintText().Text(hstring(L"此档固定为 DLSS 性能，不能单独修改。"));
+        }
+        else
+        {
+            ResolutionHintText().Text(hstring(L"Series X 的输出尺寸；Series S 会落到 1080p 输出。"));
+            DlssHintText().Text(hstring(g.seriesS
+                                            ? L"Series S 的 DLSS 模式由场景尺寸决定：720 / 626 / 540 / 360。"
+                                            : L"质量优先适合 1440p；4K 可以尝试平衡或性能。"));
+        }
+        DlssCombo().IsEnabled(!g.seriesS && !fixedPerformance);
     }
 
     void GraphicsPage::UpdatePreview()
@@ -166,6 +180,14 @@ namespace winrt::VictoryLauncher::implementation
         if (name == L"resolution")
         {
             g.resolution = value;
+            if (value == L"1080to4k")
+            {
+                g.dlss = L"performance";
+                loading_ = true;
+                SelectTag(DlssCombo(), L"performance");
+                loading_ = false;
+            }
+            ApplySeriesVisuals();
         }
         else if (name == L"sres")
         {

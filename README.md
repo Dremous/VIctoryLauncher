@@ -7,7 +7,7 @@ A native Windows launcher for [VIctory-NVIDIA](https://github.com/trustno1-coder
 - **Launch** your own copy of the supported title through `victory.exe play`, with the graphics profile you pick.
 - **Check versions**: reads the installed `victory.exe`, compares it with GitHub Releases, and shows release notes.
 - **Update** with one click: downloads `victory.exe` from the upstream release, verifies its SHA-256 against the digest GitHub publishes, keeps a backup of the old build and swaps it in.
-- **Configure the picture**: Series X / Series S, 2560x1440 / 1080p-to-1440p / 4K, DLSS mode, DLSS / FSR frame generation, frame cap, borderless fullscreen, lighting estimate, grey shadow lift, ray tracing, texture budget, pipeline workers, shader preload and the rest of the F1 switches.
+- **Configure the picture**: Series X / Series S, 2560x1440 / 1080p-to-1440p / 1080p-to-4K / 4K, DLSS mode, DLSS / FSR frame generation, frame cap, borderless fullscreen, lighting estimate, grey shadow lift, ray tracing, texture budget, pipeline workers, shader preload and the rest of the F1 switches.
 - **Keep the game's F1 menu in step**: optionally writes the chosen values to `victory-settings.txt` (with a backup), so the game menu does not silently override the launcher.
 - **Logs**: reads the play logs `victory.exe` writes, and keeps a launcher diagnostics log for startup, update, download and crash troubleshooting.
 
