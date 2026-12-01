@@ -25,6 +25,12 @@ namespace VictoryLauncher
     }
 
     [default_interface]
+    runtimeclass F1Page : Microsoft.UI.Xaml.Controls.Page
+    {
+        F1Page();
+    }
+
+    [default_interface]
     runtimeclass AdvancedPage : Microsoft.UI.Xaml.Controls.Page
     {
         AdvancedPage();

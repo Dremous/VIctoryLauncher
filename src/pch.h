@@ -80,6 +80,7 @@
 #include "Pages/LaunchPage.xaml.h"
 #include "Pages/VersionsPage.xaml.h"
 #include "Pages/GraphicsPage.xaml.h"
+#include "Pages/F1Page.xaml.h"
 #include "Pages/AdvancedPage.xaml.h"
 #include "Pages/LogsPage.xaml.h"
 #include "Pages/SettingsPage.xaml.h"
