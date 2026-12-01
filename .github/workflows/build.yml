@@ -26,16 +26,6 @@ jobs:
         run: msbuild VictoryLauncher.sln -p:Configuration=Release -p:Platform=x64 -p:WindowsAppSDKSelfContained=true -m
 
 
-      - name: Dump generated XAML headers
-        if: always()
-        shell: pwsh
-        run: |
-          Get-ChildItem -Recurse "src/Generated Files" -Filter *.g.h -ErrorAction SilentlyContinue | Select-Object FullName, Length
-          Write-Host "=== XamlTypeInfo.Impl.g.cpp ==="
-          Get-Content "src/Generated Files/XamlTypeInfo.Impl.g.cpp" -TotalCount 90
-          Write-Host "=== XamlTypeInfo.g.cpp around 260 ==="
-          Get-Content "src/Generated Files/XamlTypeInfo.g.cpp" | Select-Object -Skip 250 -First 80
-
       - name: Collect output
         shell: pwsh
         run: |

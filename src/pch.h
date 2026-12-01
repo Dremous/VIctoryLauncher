@@ -72,3 +72,14 @@
 #include <string>
 #include <thread>
 #include <vector>
+
+
+// XamlTypeInfo.g.cpp references the local page and window implementations;
+// include them here so the generated metadata provider sees the types.
+#include "MainWindow.xaml.h"
+#include "Pages/LaunchPage.xaml.h"
+#include "Pages/VersionsPage.xaml.h"
+#include "Pages/GraphicsPage.xaml.h"
+#include "Pages/AdvancedPage.xaml.h"
+#include "Pages/LogsPage.xaml.h"
+#include "Pages/SettingsPage.xaml.h"
