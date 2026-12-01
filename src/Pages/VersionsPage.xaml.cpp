@@ -546,7 +546,7 @@ namespace winrt::VictoryLauncher::implementation
             std::wstring error;
             std::wstring sha;
             bool ok = false;
-            LogInfo(L"Download thread started: " + asset.url + L" -> " + temp);
+            LogInfo(L"Download thread started: " + asset.downloadUrl + L" -> " + temp);
             try
             {
                 ok = DownloadReleaseAsset(asset, temp, progress, cancel, error, sha);
