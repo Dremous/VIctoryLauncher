@@ -1,5 +1,5 @@
 #pragma once
-#include "Pages/LaunchPage.g.h"
+#include "LaunchPage.g.h"
 #include "pch.h"
 
 namespace winrt::VictoryLauncher::implementation

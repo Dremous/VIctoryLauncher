@@ -2,8 +2,7 @@
 #include "App.xaml.h"
 #include "MainWindow.xaml.h"
 
-using namespace winrt;
-using namespace Microsoft::UI::Xaml;
+using namespace winrt::Microsoft::UI::Xaml;
 
 namespace winrt::VictoryLauncher::implementation
 {
@@ -23,7 +22,7 @@ namespace winrt::VictoryLauncher::implementation
 
     void App::OnLaunched(LaunchActivatedEventArgs const&)
     {
-        auto window = make<MainWindow>();
+        auto window = winrt::make<MainWindow>();
         window.Activate();
     }
 }

@@ -1,5 +1,5 @@
 #pragma once
-#include "Pages/AdvancedPage.g.h"
+#include "AdvancedPage.g.h"
 #include "pch.h"
 
 namespace winrt::VictoryLauncher::implementation

@@ -54,7 +54,7 @@ namespace VictoryLauncher::Core
         std::vector<BYTE> buffer(1 << 20);
         while (stream)
         {
-            stream.read(buffer.data(), static_cast<std::streamsize>(buffer.size()));
+            stream.read(reinterpret_cast<char*>(buffer.data()), static_cast<std::streamsize>(buffer.size()));
             std::streamsize read = stream.gcount();
             if (read <= 0)
             {

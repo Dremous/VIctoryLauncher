@@ -1,5 +1,5 @@
 #pragma once
-#include "Pages/VersionsPage.g.h"
+#include "VersionsPage.g.h"
 #include "pch.h"
 #include "Core/GitHubClient.h"
 

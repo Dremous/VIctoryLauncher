@@ -12,6 +12,7 @@
 using namespace winrt;
 using namespace winrt::Microsoft::UI::Xaml;
 using namespace winrt::Microsoft::UI::Xaml::Controls;
+using namespace winrt::Microsoft::UI::Xaml::Controls::Primitives;
 using namespace winrt::Microsoft::UI::Xaml::Media;
 using namespace winrt::Windows::UI;
 using namespace VictoryLauncher::Core;
@@ -110,10 +111,10 @@ namespace winrt::VictoryLauncher::implementation
         Color border = dark ? ColorHelper::FromArgb(0xFF, 0x2A, 0x33, 0x42) : ColorHelper::FromArgb(0xFF, 0xE3, 0xEB, 0xF5);
         SeriesXButton().Background(SolidColorBrush(g.seriesS ? normal : selected));
         SeriesXButton().BorderBrush(SolidColorBrush(border));
-        SeriesXButton().BorderThickness({1, 1, 1, 1});
+        SeriesXButton().BorderThickness(Thickness{1, 1, 1, 1});
         SeriesSButton().Background(SolidColorBrush(g.seriesS ? selected : normal));
         SeriesSButton().BorderBrush(SolidColorBrush(border));
-        SeriesSButton().BorderThickness({1, 1, 1, 1});
+        SeriesSButton().BorderThickness(Thickness{1, 1, 1, 1});
 
         ResolutionCombo().Visibility(g.seriesS ? Visibility::Collapsed : Visibility::Visible);
         SResRow().Visibility(g.seriesS ? Visibility::Visible : Visibility::Collapsed);
@@ -297,7 +298,7 @@ namespace winrt::VictoryLauncher::implementation
         std::wstring path = MenuFilePath(AppContext::Get().State().victoryHome);
         if (!FileExists(path))
         {
-            MainWindow::Current()->ShowMessage(L"还没有设置文件", L"vicitry-settings.txt 会在第一次启动游戏后生成。可以先点「立即写入 F1」。");
+            MainWindow::Current()->ShowMessage(L"还没有设置文件", L"victory-settings.txt 会在第一次启动游戏后生成。可以先点「立即写入 F1」。");
             return;
         }
         OpenUrl(path);
