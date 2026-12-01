@@ -197,6 +197,9 @@ namespace winrt::VictoryLauncher::implementation
         bool includePrerelease = AppContext::Get().State().includePrereleases;
         std::thread([weak, queue, includePrerelease]()
         {
+            // FetchReleases uses Windows.Data.Json; WinRT needs an initialized
+            // apartment on this worker thread or the process can die here.
+            try { winrt::init_apartment(winrt::apartment_type::multi_threaded); } catch (...) {}
             ReleaseQuery result = FetchReleases(includePrerelease);
             queue.TryEnqueue([weak, result]()
             {
@@ -451,6 +454,9 @@ namespace winrt::VictoryLauncher::implementation
         auto& cancel = cancel_;
         std::thread([this, strong, queue, release, asset, temp, progress, &cancel]()
         {
+            // InstallRuntimeFile saves JSON state, so this worker also needs a
+            // WinRT apartment.
+            try { winrt::init_apartment(winrt::apartment_type::multi_threaded); } catch (...) {}
             std::wstring error;
             std::wstring sha;
             bool ok = DownloadReleaseAsset(asset, temp, progress, cancel, error, sha);

@@ -45,10 +45,21 @@ namespace winrt::VictoryLauncher::implementation
         ApplyTheme();
 
         auto window = AppWindow();
-        window.Resize({1180, 760});
         auto area = winrt::Microsoft::UI::Windowing::DisplayArea::GetFromWindowId(window.Id(), winrt::Microsoft::UI::Windowing::DisplayAreaFallback::Primary);
         auto work = area.WorkArea();
-        window.Move({work.X + (work.Width - 1180) / 2, work.Y + (work.Height - 760) / 2});
+
+        // AppWindow.Resize takes physical pixels. Use the monitor DPI so the
+        // window keeps the same logical size on 1080p, 1440p and 4K displays
+        // instead of shrinking to a postage stamp at 150%/200% scaling.
+        const double scale = static_cast<double>(GetDpiForWindow(WindowHandle())) / 96.0;
+        int width = static_cast<int>(1280.0 * scale);
+        int height = static_cast<int>(820.0 * scale);
+        width = (std::min)(width, work.Width - 24);
+        height = (std::min)(height, work.Height - 24);
+        width = (std::max)(width, 900);
+        height = (std::max)(height, 620);
+        window.Resize({width, height});
+        window.Move({work.X + (work.Width - width) / 2, work.Y + (work.Height - height) / 2});
 
         ExtendsContentIntoTitleBar(true);
         SetTitleBar(TitleBarDragRegion());

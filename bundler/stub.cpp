@@ -1,7 +1,7 @@
 // Single-file launcher stub.
 // The WinUI 3 app and its self-contained Windows App SDK runtime live inside
 // this executable as one RCDATA payload. On first launch the payload is
-// unpacked to %LOCALAPPDATA%\VictoryLauncher\app\<version>, then the UI process
+// unpacked to VictoryLauncher.runtime\<version> beside the exe, then the UI process
 // is started with VICTORY_LAUNCHER_DIR pointing back at the folder the user
 // actually put this exe in (normally the game folder).
 
@@ -33,18 +33,6 @@ namespace
     {
         auto pos = path.find_last_of(L"\\/");
         return pos == std::wstring::npos ? std::wstring{} : path.substr(0, pos);
-    }
-
-    std::wstring LocalAppData()
-    {
-        PWSTR raw = nullptr;
-        std::wstring result;
-        if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_DEFAULT, nullptr, &raw)) && raw)
-        {
-            result = raw;
-            CoTaskMemFree(raw);
-        }
-        return result;
     }
 
     bool FileExists(const std::wstring& path)
@@ -162,21 +150,20 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
     wchar_t modulePath[MAX_PATH * 2]{};
     GetModuleFileNameW(nullptr, modulePath, static_cast<DWORD>(std::size(modulePath)));
     const std::wstring launcherDirectory = Parent(modulePath);
-    const std::wstring localAppData = LocalAppData();
 
-    if (launcherDirectory.empty() || localAppData.empty())
+    if (launcherDirectory.empty())
     {
-        MessageBoxW(nullptr, L"无法确定启动器目录或 LOCALAPPDATA。", L"VIctory Launcher", MB_ICONERROR);
+        MessageBoxW(nullptr, L"无法确定启动器所在目录。", L"VIctory Launcher", MB_ICONERROR);
         return 1;
     }
 
-    const std::wstring workDirectory = Join(localAppData, L"VictoryLauncher");
-    const std::wstring appDirectory = Join(Join(workDirectory, L"app"), kAppVersion);
+    const std::wstring workDirectory = Join(launcherDirectory, L"VictoryLauncher.runtime");
+    const std::wstring appDirectory = Join(workDirectory, kAppVersion);
 
     if (!ExtractPayload(appDirectory, workDirectory))
     {
         MessageBoxW(nullptr,
-                    L"无法解包启动器运行时。\r\n请确认 %LOCALAPPDATA% 可写，且系统的 tar.exe 可用。",
+                    L"无法解包启动器运行时。\r\n请确认启动器所在目录可写，且系统的 tar.exe 可用。",
                     L"VIctory Launcher", MB_ICONERROR);
         return 1;
     }

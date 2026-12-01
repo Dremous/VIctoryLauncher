@@ -1,6 +1,6 @@
 # VIctory Launcher
 
-A native Windows launcher for [VIctory-NVIDIA](https://github.com/trustno1-coder/VIctory-NVIDIA), written in C++/WinRT with WinUI 3 — the fastest UI stack Windows offers. The visual language follows [PCL](https://github.com/Meloong-Git/PCL): a blue gradient title bar, top page tabs, a left launch panel and rounded cards.
+A native Windows launcher for [VIctory-NVIDIA](https://github.com/trustno1-coder/VIctory-NVIDIA), written in C++/WinRT with WinUI 3 — the fastest UI stack Windows offers. The UI has a blue gradient title bar, top page tabs, a left launch panel and rounded cards.
 
 ## What it does
 
@@ -15,9 +15,9 @@ The launcher contains no game files, no game assets and no upstream binaries. It
 
 ## Single exe, portable
 
-The build produces exactly one file: `VictoryLauncher.exe` (about 22 MB). Put it directly in the game folder and run it, PCL style. It looks for `game_scarlett_master.exe` and `victory.exe` next to itself and preselects that folder.
+The build produces exactly one file: `VictoryLauncher.exe` (about 22 MB). Put it directly in the game folder and run it. It looks for `game_scarlett_master.exe` and `victory.exe` next to itself and preselects that folder.
 
-The WinUI 3 app and its self-contained Windows App SDK runtime are embedded in the exe as a compressed payload. On first launch the stub unpacks them to `%LOCALAPPDATA%\VictoryLauncher\app\0.2.0`; nothing is installed, and the game folder stays clean apart from the launcher and the files it downloads when you ask it to update. No separate DLLs, no runtime installer.
+The WinUI 3 app and its self-contained Windows App SDK runtime are embedded in the exe as a compressed payload. On first launch the stub unpacks them to `VictoryLauncher.runtime\0.2.0` next to the exe; nothing is installed and no registry entries are written. There are no separate DLLs to distribute and no runtime installer; the launcher clears the folder it creates when it updates.
 
 ## Requirements
 
@@ -42,7 +42,7 @@ The UI build output is `out\Release\x64\VictoryLauncher.exe` plus its self-conta
 src/
   Core/       state, paths, GitHub release client, download and hash, PE/version helpers, process launch
   Pages/      Launch, Versions, Graphics, Advanced, Logs, Settings
-  MainWindow  PCL-style shell: title bar, tabs, left launch panel
+  MainWindow  shell: title bar, tabs, left launch panel
 ```
 
 ## Legal
