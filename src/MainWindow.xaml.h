@@ -12,6 +12,7 @@ namespace winrt::VictoryLauncher::implementation
         static MainWindow* Current();
         void UpdateLeftPanel();
         void NavigateTo(int index);
+        HWND Handle() { return WindowHandle(); }
         winrt::fire_and_forget ShowMessage(std::wstring title, std::wstring text);
 
     private:
