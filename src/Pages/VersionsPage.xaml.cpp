@@ -1,8 +1,6 @@
 #include "pch.h"
 #include "Pages/VersionsPage.xaml.h"
-#if __has_include("VersionsPage.g.cpp")
 #include "VersionsPage.g.cpp"
-#endif
 
 #include "Core/AppContext.h"
 #include "Core/Hash.h"

@@ -1,8 +1,6 @@
 #include "pch.h"
 #include "Pages/GraphicsPage.xaml.h"
-#if __has_include("GraphicsPage.g.cpp")
 #include "GraphicsPage.g.cpp"
-#endif
 
 #include "Core/AppContext.h"
 #include "Core/Paths.h"

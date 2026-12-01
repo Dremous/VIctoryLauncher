@@ -1,8 +1,6 @@
 #include "pch.h"
 #include "MainWindow.xaml.h"
-#if __has_include("MainWindow.g.cpp")
 #include "MainWindow.g.cpp"
-#endif
 
 #include "Core/AppContext.h"
 #include "Core/Paths.h"

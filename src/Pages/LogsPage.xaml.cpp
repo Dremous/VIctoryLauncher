@@ -1,8 +1,6 @@
 #include "pch.h"
 #include "Pages/LogsPage.xaml.h"
-#if __has_include("LogsPage.g.cpp")
 #include "LogsPage.g.cpp"
-#endif
 
 #include "Core/Paths.h"
 #include "Core/SystemProbe.h"

@@ -1,8 +1,6 @@
 #include "pch.h"
 #include "Pages/LaunchPage.xaml.h"
-#if __has_include("LaunchPage.g.cpp")
 #include "LaunchPage.g.cpp"
-#endif
 
 #include "Core/AppContext.h"
 #include "Core/SystemProbe.h"
