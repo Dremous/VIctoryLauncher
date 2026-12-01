@@ -181,7 +181,22 @@ namespace winrt::VictoryLauncher::implementation
         RefreshLocal();
         if (!checked_ && AppContext::Get().State().autoUpdateCheck)
         {
-            CheckUpdates();
+            // Do not start network work inside Loaded. Let the page finish
+            // arranging and the window become active first.
+            auto weak = get_weak();
+            if (auto queue = DispatcherQueue())
+            {
+                queue.TryEnqueue([weak]()
+                {
+                    if (auto page = weak.get())
+                    {
+                        if (!page->checked_)
+                        {
+                            page->CheckUpdates();
+                        }
+                    }
+                });
+            }
         }
     }
 
@@ -193,6 +208,10 @@ namespace winrt::VictoryLauncher::implementation
         LatestStatusText().Foreground(SolidColorBrush(ColorHelper::FromArgb(0xFF, 0x73, 0x73, 0x73)));
 
         auto queue = DispatcherQueue();
+        if (!queue)
+        {
+            queue = winrt::Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread();
+        }
         auto weak = get_weak();
         bool includePrerelease = AppContext::Get().State().includePrereleases;
         std::thread([weak, queue, includePrerelease]()
@@ -436,7 +455,15 @@ namespace winrt::VictoryLauncher::implementation
         dialog.PrimaryButtonText(L"下载并更新");
         dialog.CloseButtonText(L"取消");
         dialog.DefaultButton(ContentDialogButton::Primary);
-        ContentDialogResult result = co_await dialog.ShowAsync();
+        ContentDialogResult result = ContentDialogResult::None;
+        try
+        {
+            result = co_await dialog.ShowAsync();
+        }
+        catch (...)
+        {
+            co_return;
+        }
         if (result != ContentDialogResult::Primary)
         {
             co_return;

@@ -339,6 +339,12 @@ namespace winrt::VictoryLauncher::implementation
         {
             dialog.XamlRoot(root);
         }
-        co_await dialog.ShowAsync();
+        try
+        {
+            co_await dialog.ShowAsync();
+        }
+        catch (...)
+        {
+        }
     }
 }
