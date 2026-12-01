@@ -368,14 +368,17 @@ namespace winrt::VictoryLauncher::implementation
         {
             auto resources = Application::Current().Resources();
             auto resourceKey = box_value(hstring(std::wstring(key)));
-            if (resources.HasKey(resourceKey))
+            try
             {
                 if (auto brush = resources.Lookup(resourceKey).try_as<Brush>())
                 {
                     return brush;
                 }
             }
-            return SolidColorBrush(Colors::Transparent());
+            catch (...)
+            {
+            }
+            return SolidColorBrush(Colors::Gray);
         }
     }
 
