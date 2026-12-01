@@ -26,6 +26,12 @@ jobs:
         run: msbuild VictoryLauncher.sln -p:Configuration=Release -p:Platform=x64 -p:WindowsAppSDKSelfContained=true -m
 
 
+
+      - name: List generated cpp
+        if: always()
+        shell: pwsh
+        run: Get-ChildItem -Recurse "src/Generated Files" -Filter *.g.cpp | Select-Object FullName, Length
+
       - name: Collect output
         shell: pwsh
         run: |
