@@ -331,3 +331,4 @@ namespace winrt::VictoryLauncher::implementation
         co_await dialog.ShowAsync();
     }
 }
+#include "MainWindow.xaml.g.hpp"

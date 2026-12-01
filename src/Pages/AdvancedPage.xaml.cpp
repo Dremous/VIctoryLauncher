@@ -215,3 +215,4 @@ namespace winrt::VictoryLauncher::implementation
         OpenFolder(home);
     }
 }
+#include "AdvancedPage.xaml.g.hpp"

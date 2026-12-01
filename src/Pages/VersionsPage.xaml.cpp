@@ -485,3 +485,4 @@ namespace winrt::VictoryLauncher::implementation
         }).detach();
     }
 }
+#include "VersionsPage.xaml.g.hpp"

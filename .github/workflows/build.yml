@@ -27,23 +27,6 @@ jobs:
 
 
 
-      - name: List generated cpp
-        if: always()
-        shell: pwsh
-        run: |
-          Get-ChildItem -Recurse "src/Generated Files" -File | ForEach-Object { Write-Host ("{0} {1}" -f $_.Length, $_.FullName) }
-          $f = "src/Generated Files/MainWindow.g.cpp"
-          Write-Host "MAINWINDOW_G_CPP_B64_BEGIN"
-          Write-Host ([Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path $f))))
-          Write-Host "MAINWINDOW_G_CPP_B64_END"
-          $f = "src/Generated Files/MainWindow.xaml.g.h"
-          Write-Host "MAINWINDOW_XAML_G_H_B64_BEGIN"
-          Write-Host ([Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path $f))))
-          Write-Host "MAINWINDOW_XAML_G_H_B64_END"
-          $f = "src/Generated Files/MainWindow.g.h"
-          Write-Host "MAINWINDOW_G_H_B64_BEGIN"
-          Write-Host ([Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path $f))))
-          Write-Host "MAINWINDOW_G_H_B64_END"
       - name: Collect output
         shell: pwsh
         run: |

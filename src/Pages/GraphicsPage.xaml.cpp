@@ -310,3 +310,4 @@ namespace winrt::VictoryLauncher::implementation
         SyncStatusText().Text(L"命令已复制到剪贴板。");
     }
 }
+#include "GraphicsPage.xaml.g.hpp"

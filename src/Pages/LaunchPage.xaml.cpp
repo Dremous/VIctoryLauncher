@@ -163,3 +163,4 @@ namespace winrt::VictoryLauncher::implementation
         }
     }
 }
+#include "LaunchPage.xaml.g.hpp"
