@@ -307,8 +307,8 @@ namespace winrt::VictoryLauncher::implementation
     {
         winrt::Windows::ApplicationModel::DataTransfer::DataPackage package;
         package.SetText(CommandPreviewText().Text());
-        winrt::Windows::ApplicationModel::DataTransfer::Clipboard.SetContent(package);
-        winrt::Windows::ApplicationModel::DataTransfer::Clipboard.Flush();
+        winrt::Windows::ApplicationModel::DataTransfer::Clipboard::SetContent(package);
+        winrt::Windows::ApplicationModel::DataTransfer::Clipboard::Flush();
         SyncStatusText().Text(L"命令已复制到剪贴板。");
     }
 }

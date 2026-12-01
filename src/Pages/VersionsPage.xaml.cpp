@@ -261,7 +261,7 @@ namespace winrt::VictoryLauncher::implementation
         LatestStatusText().Text(hstring(status));
         LatestStatusText().Foreground(SolidColorBrush(newer ? ColorHelper::FromArgb(0xFF, 0x13, 0x70, 0xF3) : ColorHelper::FromArgb(0xFF, 0x1F, 0x88, 0x3D)));
         LatestUpdateButton().IsEnabled(newer && latestAsset_ >= 0 && !IsProcessRunning(L"victory.exe"));
-        LatestUpdateButton().Content(hstring(newer ? L"更新到 " + latest.tag : L"已是最新"));
+        LatestUpdateButton().Content(box_value(hstring(newer ? L"更新到 " + latest.tag : L"已是最新")));
 
         PopulateOlderRows();
     }

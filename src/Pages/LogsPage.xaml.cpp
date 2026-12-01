@@ -79,9 +79,6 @@ namespace winrt::VictoryLauncher::implementation
         else
         {
             loading_ = false;
-        }
-        else
-        {
             LogTitleText().Text(L"还没有日志");
             LogPathText().Text(hstring(directory));
             LogText().Text(L"启动一次游戏后，victory.exe 会在这里写入日志。");
@@ -163,8 +160,8 @@ namespace winrt::VictoryLauncher::implementation
         }
         winrt::Windows::ApplicationModel::DataTransfer::DataPackage package;
         package.SetText(hstring(currentPath_));
-        winrt::Windows::ApplicationModel::DataTransfer::Clipboard.SetContent(package);
-        winrt::Windows::ApplicationModel::DataTransfer::Clipboard.Flush();
+        winrt::Windows::ApplicationModel::DataTransfer::Clipboard::SetContent(package);
+        winrt::Windows::ApplicationModel::DataTransfer::Clipboard::Flush();
         LogPathText().Text(hstring(L"已复制：" + currentPath_));
     }
 
