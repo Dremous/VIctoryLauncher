@@ -7,7 +7,7 @@
     Loaded="OnLoaded">
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="24,20,24,28" Spacing="16" MaxWidth="1020" HorizontalAlignment="Left">
+        <StackPanel Margin="28,24,28,32" Spacing="18" MaxWidth="1080" HorizontalAlignment="Left">
             <Grid>
                 <StackPanel Spacing="3">
                     <TextBlock Text="版本与更新" Style="{StaticResource AppSectionTitle}" />
@@ -19,7 +19,7 @@
                 </StackPanel>
             </Grid>
 
-            <Border Style="{StaticResource AppCard}" Padding="20,16">
+            <Border Style="{StaticResource AppCard}" Padding="22,18">
                 <StackPanel Spacing="10">
                     <TextBlock Text="本机运行库" Style="{StaticResource AppCardTitle}" />
                     <Rectangle Height="1" Fill="{ThemeResource App.DividerBrush}" />
@@ -38,7 +38,7 @@
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource AppCard}" Padding="20,16">
+            <Border Style="{StaticResource AppCard}" Padding="22,18">
                 <StackPanel Spacing="10">
                     <Grid>
                         <TextBlock Text="最新发布" Style="{StaticResource AppCardTitle}" VerticalAlignment="Center" />
@@ -63,7 +63,7 @@
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource AppCard}" Padding="20,16">
+            <Border Style="{StaticResource AppCard}" Padding="22,18">
                 <StackPanel Spacing="8">
                     <TextBlock Text="更早的版本" Style="{StaticResource AppCardTitle}" />
                     <TextBlock Text="如果最新版本在你的机器上表现异常，可以下载之前的 release 替换回去。" Style="{StaticResource AppCaption}" />

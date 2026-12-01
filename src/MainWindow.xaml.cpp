@@ -31,9 +31,9 @@ namespace winrt::VictoryLauncher::implementation
         {
             if (ok)
             {
-                return SolidColorBrush(ColorHelper::FromArgb(0xFF, 0x1F, 0x88, 0x3D));
+                return SolidColorBrush(ColorHelper::FromArgb(0xFF, 0x2E, 0xA6, 0x6A));
             }
-            return SolidColorBrush(ColorHelper::FromArgb(0xFF, 0xCE, 0x21, 0x11));
+            return SolidColorBrush(ColorHelper::FromArgb(0xFF, 0xE5, 0x48, 0x4B));
         }
     }
 
@@ -56,12 +56,12 @@ namespace winrt::VictoryLauncher::implementation
         // instead of shrinking to a postage stamp at 150%/200% scaling.
         const double scale = static_cast<double>(GetDpiForWindow(WindowHandle())) / 96.0;
         LogInfo(Fmt(L"MainWindow: dpi scale %.2f, work area %dx%d", scale, work.Width, work.Height));
-        int width = static_cast<int>(1280.0 * scale);
-        int height = static_cast<int>(820.0 * scale);
-        width = (std::min)(width, work.Width - 24);
-        height = (std::min)(height, work.Height - 24);
-        width = (std::max)(width, 900);
-        height = (std::max)(height, 620);
+        int width = static_cast<int>(1360.0 * scale);
+        int height = static_cast<int>(860.0 * scale);
+        width = (std::max)(width, static_cast<int>(1000.0 * scale));
+        height = (std::max)(height, static_cast<int>(660.0 * scale));
+        width = (std::min)(width, work.Width - 32);
+        height = (std::min)(height, work.Height - 32);
         window.Resize({width, height});
         window.Move({work.X + (work.Width - width) / 2, work.Y + (work.Height - height) / 2});
         LogInfo(Fmt(L"MainWindow: final window %dx%d physical pixels", width, height));
@@ -126,7 +126,7 @@ namespace winrt::VictoryLauncher::implementation
         {
             if (static_cast<int>(i) == index)
             {
-                buttons[i].Background(SolidColorBrush(ColorHelper::FromArgb(0x30, 0xFF, 0xFF, 0xFF)));
+                buttons[i].Background(SolidColorBrush(ColorHelper::FromArgb(0x38, 0xFF, 0xFF, 0xFF)));
             }
             else
             {

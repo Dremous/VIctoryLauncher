@@ -7,18 +7,24 @@
     Loaded="OnLoaded">
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="24,20,24,28" Spacing="16" MaxWidth="1020" HorizontalAlignment="Left">
+        <StackPanel Margin="28,24,28,32" Spacing="18" MaxWidth="1080" HorizontalAlignment="Left">
             <StackPanel Spacing="3">
                 <TextBlock Text="设置" Style="{StaticResource AppSectionTitle}" />
                 <TextBlock Text="路径、更新通道与外观。所有配置、备份和日志都保存在 exe 旁的 VictoryLauncher.runtime 内。" Style="{StaticResource AppPageDescription}" />
             </StackPanel>
 
-            <Border Style="{StaticResource AppCard}" Padding="20,16">
+            <Border Style="{StaticResource AppCard}" Padding="22,18">
                 <StackPanel Spacing="12">
-                    <TextBlock Text="路径" Style="{StaticResource AppCardTitle}" />
+                    <Grid>
+                        <TextBlock Text="路径" Style="{StaticResource AppCardTitle}" VerticalAlignment="Center" />
+                        <Border Background="{ThemeResource App.AccentSoftBrush}" CornerRadius="10" Padding="10,4" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <TextBlock Text="PORTABLE" FontSize="9" FontWeight="SemiBold" Foreground="{ThemeResource App.AccentBrush}" CharacterSpacing="120" />
+                        </Border>
+                    </Grid>
+                    <TextBlock Text="运行库、游戏目录与便携数据的位置。" Style="{StaticResource AppCaption}" />
                     <Rectangle Height="1" Fill="{ThemeResource App.DividerBrush}" />
 
-                    <Grid ColumnSpacing="12">
+                    <Grid ColumnSpacing="12" Padding="0,6">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="120" />
                             <ColumnDefinition Width="*" />
@@ -31,7 +37,7 @@
                         <Button Grid.Column="3" Content="打开目录" Style="{StaticResource AppSecondaryButton}" Click="OnOpenRuntimeFolderClick" />
                     </Grid>
 
-                    <Grid ColumnSpacing="12">
+                    <Grid ColumnSpacing="12" Padding="0,6">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="120" />
                             <ColumnDefinition Width="*" />
@@ -44,7 +50,7 @@
                         <Button Grid.Column="3" Content="打开目录" Style="{StaticResource AppSecondaryButton}" Click="OnOpenGameFolderClick" />
                     </Grid>
 
-                    <Grid ColumnSpacing="12">
+                    <Grid ColumnSpacing="12" Padding="0,6">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="120" />
                             <ColumnDefinition Width="*" />
@@ -57,7 +63,7 @@
                         <Button Grid.Column="3" Content="使用默认" Style="{StaticResource AppSecondaryButton}" Click="OnResetHomeClick" />
                     </Grid>
 
-                    <Grid ColumnSpacing="12">
+                    <Grid ColumnSpacing="12" Padding="0,6">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="120" />
                             <ColumnDefinition Width="*" />
@@ -71,7 +77,7 @@
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource AppCard}" Padding="20,16">
+            <Border Style="{StaticResource AppCard}" Padding="22,18">
                 <StackPanel Spacing="10">
                     <TextBlock Text="更新" Style="{StaticResource AppCardTitle}" />
                     <Rectangle Height="1" Fill="{ThemeResource App.DividerBrush}" />
@@ -97,7 +103,7 @@
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource AppCard}" Padding="20,16">
+            <Border Style="{StaticResource AppCard}" Padding="22,18">
                 <StackPanel Spacing="10">
                     <TextBlock Text="外观" Style="{StaticResource AppCardTitle}" />
                     <Rectangle Height="1" Fill="{ThemeResource App.DividerBrush}" />
@@ -119,7 +125,7 @@
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource AppCard}" Padding="20,16">
+            <Border Style="{StaticResource AppCard}" Padding="22,18">
                 <StackPanel Spacing="10">
                     <TextBlock Text="诊断日志" Style="{StaticResource AppCardTitle}" />
                     <Rectangle Height="1" Fill="{ThemeResource App.DividerBrush}" />
@@ -137,11 +143,11 @@
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource AppCard}" Padding="20,16">
+            <Border Style="{StaticResource AppCard}" Padding="22,18">
                 <StackPanel Spacing="8">
                     <TextBlock Text="关于" Style="{StaticResource AppCardTitle}" />
                     <Rectangle Height="1" Fill="{ThemeResource App.DividerBrush}" />
-                    <TextBlock Text="VIctory Launcher 0.5.3" FontSize="15" FontWeight="SemiBold" />
+                    <TextBlock Text="VIctory Launcher 0.5.4" FontSize="15" FontWeight="SemiBold" />
                     <TextBlock Text="C++/WinRT · WinUI 3 · 自包含 x64。" Style="{StaticResource AppCaption}" />
                     <TextBlock Text="这是一个独立前端：它只启动上游的 victory.exe，并读写它公开的设置文件；不包含也不下载任何游戏文件。" Style="{StaticResource AppCaption}" />
                     <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">

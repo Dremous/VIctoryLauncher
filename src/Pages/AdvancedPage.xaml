@@ -7,13 +7,13 @@
     Loaded="OnLoaded">
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="24,20,24,28" Spacing="16" MaxWidth="1020" HorizontalAlignment="Left">
+        <StackPanel Margin="28,24,28,32" Spacing="18" MaxWidth="1080" HorizontalAlignment="Left">
             <StackPanel Spacing="3">
                 <TextBlock Text="高级" Style="{StaticResource AppSectionTitle}" />
                 <TextBlock Text="给愿意读日志的人：原生命令行、额外环境变量与维护操作。" Style="{StaticResource AppPageDescription}" />
             </StackPanel>
 
-            <Border Style="{StaticResource AppCard}" Padding="20,16">
+            <Border Style="{StaticResource AppCard}" Padding="22,18">
                 <StackPanel Spacing="10">
                     <TextBlock Text="原生尺寸覆盖" Style="{StaticResource AppCardTitle}" />
                     <TextBlock Text="对应 VICTORY_NATIVE_SIZE=WxH，范围 1280–7680。留空表示交给游戏根据档位决定。" Style="{StaticResource AppCaption}" />
@@ -30,7 +30,7 @@
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource AppCard}" Padding="20,16">
+            <Border Style="{StaticResource AppCard}" Padding="22,18">
                 <StackPanel Spacing="10">
                     <TextBlock Text="额外环境变量" Style="{StaticResource AppCardTitle}" />
                     <TextBlock Text="每行一条 NAME=VALUE。只对 victory.exe 生效，不会污染系统环境；未知变量可能让游戏崩溃，请按日志说明使用。" Style="{StaticResource AppCaption}" />
@@ -43,7 +43,7 @@
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource AppCard}" Padding="20,16">
+            <Border Style="{StaticResource AppCard}" Padding="22,18">
                 <StackPanel Spacing="10">
                     <TextBlock Text="额外 --set 开关" Style="{StaticResource AppCardTitle}" />
                     <TextBlock Text="每行一条 VICTORY_NAME=VALUE，会作为 --set 追加到播放命令。适合 F1 菜单里还没有暴露的实验开关。" Style="{StaticResource AppCaption}" />
@@ -55,7 +55,7 @@
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource AppCard}" Padding="20,16">
+            <Border Style="{StaticResource AppCard}" Padding="22,18">
                 <StackPanel Spacing="10">
                     <TextBlock Text="额外命令行参数" Style="{StaticResource AppCardTitle}" />
                     <TextBlock Text="直接追加到 victory.exe play 之后，优先级最高。参数写错会导致无法启动，请一次只加一项。" Style="{StaticResource AppCaption}" />
@@ -67,7 +67,7 @@
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource AppCard}" Padding="20,16">
+            <Border Style="{StaticResource AppCard}" Padding="22,18">
                 <StackPanel Spacing="10">
                     <TextBlock Text="维护" Style="{StaticResource AppCardTitle}" />
                     <TextBlock Text="清除着色器缓存后会重新翻译并构建一次，耗时较长，但能解决部分着色器错误。" Style="{StaticResource AppCaption}" />

@@ -7,13 +7,13 @@
     Loaded="OnLoaded">
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="24,20,24,28" Spacing="16" MaxWidth="1020" HorizontalAlignment="Left">
+        <StackPanel Margin="28,24,28,32" Spacing="18" MaxWidth="1080" HorizontalAlignment="Left">
             <StackPanel Spacing="3">
                 <TextBlock Text="画面" Style="{StaticResource AppSectionTitle}" />
                 <TextBlock Text="先选主机档位，再决定分辨率与超分；其余交给 F1 开关。所有改动会即时保存。" Style="{StaticResource AppPageDescription}" />
             </StackPanel>
 
-            <Border Style="{StaticResource AppCard}" Padding="20,16">
+            <Border Style="{StaticResource AppCard}" Padding="22,18">
                 <StackPanel Spacing="12">
                     <TextBlock Text="主机档位" Style="{StaticResource AppCardTitle}" />
                     <TextBlock Text="Series X 以 1440p 为目标；Series S 以 720p 场景为目标。" Style="{StaticResource AppCaption}" />
@@ -38,7 +38,7 @@
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource AppCard}" Padding="20,16">
+            <Border Style="{StaticResource AppCard}" Padding="22,18">
                 <StackPanel Spacing="10">
                     <TextBlock Text="输出与超分" Style="{StaticResource AppCardTitle}" />
                     <Rectangle Height="1" Fill="{ThemeResource App.DividerBrush}" />
@@ -97,7 +97,7 @@
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource AppCard}" Padding="20,16">
+            <Border Style="{StaticResource AppCard}" Padding="22,18">
                 <StackPanel Spacing="10">
                     <TextBlock Text="帧生成" Style="{StaticResource AppCardTitle}" />
                     <Rectangle Height="1" Fill="{ThemeResource App.DividerBrush}" />
@@ -157,7 +157,7 @@
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource AppCard}" Padding="20,16">
+            <Border Style="{StaticResource AppCard}" Padding="22,18">
                 <StackPanel Spacing="10">
                     <TextBlock Text="显示" Style="{StaticResource AppCardTitle}" />
                     <Rectangle Height="1" Fill="{ThemeResource App.DividerBrush}" />
@@ -180,7 +180,7 @@
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource AppCard}" Padding="20,16">
+            <Border Style="{StaticResource AppCard}" Padding="22,18">
                 <StackPanel Spacing="10">
                     <TextBlock Text="光照与光追" Style="{StaticResource AppCardTitle}" />
                     <Rectangle Height="1" Fill="{ThemeResource App.DividerBrush}" />
@@ -241,7 +241,7 @@
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource AppCard}" Padding="20,16">
+            <Border Style="{StaticResource AppCard}" Padding="22,18">
                 <StackPanel Spacing="10">
                     <TextBlock Text="性能与显存" Style="{StaticResource AppCardTitle}" />
                     <Rectangle Height="1" Fill="{ThemeResource App.DividerBrush}" />
@@ -295,7 +295,7 @@
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource AppCard}" Padding="20,16">
+            <Border Style="{StaticResource AppCard}" Padding="22,18">
                 <StackPanel Spacing="10">
                     <TextBlock Text="实验开关" Style="{StaticResource AppCardTitle}" />
                     <Rectangle Height="1" Fill="{ThemeResource App.DividerBrush}" />
@@ -338,7 +338,7 @@
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource AppCard}" Padding="20,16">
+            <Border Style="{StaticResource AppCard}" Padding="22,18">
                 <StackPanel Spacing="10">
                     <Grid>
                         <TextBlock Text="F1 菜单同步" Style="{StaticResource AppCardTitle}" VerticalAlignment="Center" />
@@ -358,7 +358,7 @@
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource AppCard}" Padding="20,16">
+            <Border Style="{StaticResource AppCard}" Padding="22,18">
                 <StackPanel Spacing="8">
                     <Grid>
                         <TextBlock Text="启动命令" Style="{StaticResource AppCardTitle}" VerticalAlignment="Center" />

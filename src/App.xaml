@@ -12,71 +12,71 @@
 
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
-                    <SolidColorBrush x:Key="App.WindowBackgroundBrush" Color="#EAF2FE" />
-                    <SolidColorBrush x:Key="App.SidebarBrush" Color="#F7FAFF" />
+                    <SolidColorBrush x:Key="App.WindowBackgroundBrush" Color="#F3F6FB" />
+                    <SolidColorBrush x:Key="App.SidebarBrush" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="App.CardBrush" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="App.CardBorderBrush" Color="#E3EBF5" />
-                    <SolidColorBrush x:Key="App.DividerBrush" Color="#E6EDF7" />
-                    <SolidColorBrush x:Key="App.TextPrimaryBrush" Color="#343D4A" />
-                    <SolidColorBrush x:Key="App.TextSecondaryBrush" Color="#737373" />
-                    <SolidColorBrush x:Key="App.TextTertiaryBrush" Color="#A6A6A6" />
-                    <SolidColorBrush x:Key="App.AccentBrush" Color="#1370F3" />
-                    <SolidColorBrush x:Key="App.AccentSoftBrush" Color="#D5E6FD" />
-                    <SolidColorBrush x:Key="App.ControlFillBrush" Color="#F0F5FD" />
-                    <SolidColorBrush x:Key="App.HoverBrush" Color="#EAF2FE" />
-                    <SolidColorBrush x:Key="App.SuccessBrush" Color="#1F883D" />
-                    <SolidColorBrush x:Key="App.WarnBrush" Color="#C27C0E" />
-                    <SolidColorBrush x:Key="App.DangerBrush" Color="#CE2111" />
+                    <SolidColorBrush x:Key="App.CardBorderBrush" Color="#DCE5F0" />
+                    <SolidColorBrush x:Key="App.DividerBrush" Color="#E8EEF6" />
+                    <SolidColorBrush x:Key="App.TextPrimaryBrush" Color="#17202B" />
+                    <SolidColorBrush x:Key="App.TextSecondaryBrush" Color="#5B697A" />
+                    <SolidColorBrush x:Key="App.TextTertiaryBrush" Color="#8A96A7" />
+                    <SolidColorBrush x:Key="App.AccentBrush" Color="#2563EB" />
+                    <SolidColorBrush x:Key="App.AccentSoftBrush" Color="#E4EDFF" />
+                    <SolidColorBrush x:Key="App.ControlFillBrush" Color="#F2F6FC" />
+                    <SolidColorBrush x:Key="App.HoverBrush" Color="#E8F0FB" />
+                    <SolidColorBrush x:Key="App.SuccessBrush" Color="#16803C" />
+                    <SolidColorBrush x:Key="App.WarnBrush" Color="#B87503" />
+                    <SolidColorBrush x:Key="App.DangerBrush" Color="#D13438" />
                     <SolidColorBrush x:Key="App.WhiteBrush" Color="#FFFFFF" />
                     <LinearGradientBrush x:Key="App.TitleBarBrush" StartPoint="0,0" EndPoint="1,0">
-                        <GradientStop Color="#4A93F7" Offset="0" />
-                        <GradientStop Color="#1370F3" Offset="0.55" />
-                        <GradientStop Color="#0B5BCB" Offset="1" />
+                        <GradientStop Color="#0A1B33" Offset="0" />
+                        <GradientStop Color="#123B73" Offset="0.58" />
+                        <GradientStop Color="#1849A9" Offset="1" />
                     </LinearGradientBrush>
                     <LinearGradientBrush x:Key="App.LaunchBrush" StartPoint="0,0" EndPoint="0,1">
-                        <GradientStop Color="#2F8DFF" Offset="0" />
-                        <GradientStop Color="#0B5BCB" Offset="1" />
+                        <GradientStop Color="#2F80ED" Offset="0" />
+                        <GradientStop Color="#0B4AA2" Offset="1" />
                     </LinearGradientBrush>
                     <LinearGradientBrush x:Key="App.HeroBrush" StartPoint="0,0" EndPoint="1,1">
-                        <GradientStop Color="#0B2A55" Offset="0" />
-                        <GradientStop Color="#0B5BCB" Offset="0.55" />
-                        <GradientStop Color="#F43F8E" Offset="1" />
+                        <GradientStop Color="#07182F" Offset="0" />
+                        <GradientStop Color="#0B3B7A" Offset="0.55" />
+                        <GradientStop Color="#A42C6B" Offset="1" />
                     </LinearGradientBrush>
-                    <SolidColorBrush x:Key="App.NavSelectedBrush" Color="#30FFFFFF" />
-                    <SolidColorBrush x:Key="App.NavHoverBrush" Color="#1AFFFFFF" />
+                    <SolidColorBrush x:Key="App.NavSelectedBrush" Color="#3DFFFFFF" />
+                    <SolidColorBrush x:Key="App.NavHoverBrush" Color="#1FFFFFFF" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
-                    <SolidColorBrush x:Key="App.WindowBackgroundBrush" Color="#10141B" />
-                    <SolidColorBrush x:Key="App.SidebarBrush" Color="#151A22" />
-                    <SolidColorBrush x:Key="App.CardBrush" Color="#1A2029" />
-                    <SolidColorBrush x:Key="App.CardBorderBrush" Color="#2A3342" />
-                    <SolidColorBrush x:Key="App.DividerBrush" Color="#2A3342" />
-                    <SolidColorBrush x:Key="App.TextPrimaryBrush" Color="#E7EDF7" />
-                    <SolidColorBrush x:Key="App.TextSecondaryBrush" Color="#9AA6B8" />
-                    <SolidColorBrush x:Key="App.TextTertiaryBrush" Color="#6F7A8A" />
-                    <SolidColorBrush x:Key="App.AccentBrush" Color="#4B9BFF" />
-                    <SolidColorBrush x:Key="App.AccentSoftBrush" Color="#1D2F4C" />
-                    <SolidColorBrush x:Key="App.ControlFillBrush" Color="#232B37" />
-                    <SolidColorBrush x:Key="App.HoverBrush" Color="#202836" />
+                    <SolidColorBrush x:Key="App.WindowBackgroundBrush" Color="#0B1017" />
+                    <SolidColorBrush x:Key="App.SidebarBrush" Color="#0F151D" />
+                    <SolidColorBrush x:Key="App.CardBrush" Color="#141B24" />
+                    <SolidColorBrush x:Key="App.CardBorderBrush" Color="#233042" />
+                    <SolidColorBrush x:Key="App.DividerBrush" Color="#243143" />
+                    <SolidColorBrush x:Key="App.TextPrimaryBrush" Color="#F2F6FC" />
+                    <SolidColorBrush x:Key="App.TextSecondaryBrush" Color="#A9B6C8" />
+                    <SolidColorBrush x:Key="App.TextTertiaryBrush" Color="#7A8798" />
+                    <SolidColorBrush x:Key="App.AccentBrush" Color="#6AA6FF" />
+                    <SolidColorBrush x:Key="App.AccentSoftBrush" Color="#1B2C44" />
+                    <SolidColorBrush x:Key="App.ControlFillBrush" Color="#1B2430" />
+                    <SolidColorBrush x:Key="App.HoverBrush" Color="#202B39" />
                     <SolidColorBrush x:Key="App.SuccessBrush" Color="#4CC97A" />
                     <SolidColorBrush x:Key="App.WarnBrush" Color="#E0A33A" />
                     <SolidColorBrush x:Key="App.DangerBrush" Color="#FF6B5E" />
                     <SolidColorBrush x:Key="App.WhiteBrush" Color="#FFFFFF" />
                     <LinearGradientBrush x:Key="App.TitleBarBrush" StartPoint="0,0" EndPoint="1,0">
-                        <GradientStop Color="#1F4E9C" Offset="0" />
-                        <GradientStop Color="#123B7A" Offset="0.55" />
-                        <GradientStop Color="#0A2A5C" Offset="1" />
+                        <GradientStop Color="#081321" Offset="0" />
+                        <GradientStop Color="#0D2A52" Offset="0.55" />
+                        <GradientStop Color="#123B7A" Offset="1" />
                     </LinearGradientBrush>
                     <LinearGradientBrush x:Key="App.LaunchBrush" StartPoint="0,0" EndPoint="0,1">
                         <GradientStop Color="#2E7BEA" Offset="0" />
                         <GradientStop Color="#0B4AA2" Offset="1" />
                     </LinearGradientBrush>
                     <LinearGradientBrush x:Key="App.HeroBrush" StartPoint="0,0" EndPoint="1,1">
-                        <GradientStop Color="#071C36" Offset="0" />
-                        <GradientStop Color="#0B3F86" Offset="0.55" />
-                        <GradientStop Color="#B52E74" Offset="1" />
+                        <GradientStop Color="#05101F" Offset="0" />
+                        <GradientStop Color="#0A2E5C" Offset="0.55" />
+                        <GradientStop Color="#8A2459" Offset="1" />
                     </LinearGradientBrush>
-                    <SolidColorBrush x:Key="App.NavSelectedBrush" Color="#38FFFFFF" />
+                    <SolidColorBrush x:Key="App.NavSelectedBrush" Color="#3DFFFFFF" />
                     <SolidColorBrush x:Key="App.NavHoverBrush" Color="#22FFFFFF" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
@@ -91,35 +91,40 @@
                 <Setter Property="Background" Value="{ThemeResource App.CardBrush}" />
                 <Setter Property="BorderBrush" Value="{ThemeResource App.CardBorderBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
-                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="CornerRadius" Value="10" />
             </Style>
 
             <Style x:Key="AppBody" TargetType="TextBlock">
                 <Setter Property="FontSize" Value="14" />
+                <Setter Property="LineHeight" Value="22" />
                 <Setter Property="Foreground" Value="{ThemeResource App.TextPrimaryBrush}" />
                 <Setter Property="TextWrapping" Value="Wrap" />
             </Style>
 
             <Style x:Key="AppCaption" TargetType="TextBlock">
                 <Setter Property="FontSize" Value="12" />
+                <Setter Property="LineHeight" Value="18" />
                 <Setter Property="Foreground" Value="{ThemeResource App.TextSecondaryBrush}" />
                 <Setter Property="TextWrapping" Value="Wrap" />
             </Style>
 
             <Style x:Key="AppSectionTitle" TargetType="TextBlock">
-                <Setter Property="FontSize" Value="20" />
-                <Setter Property="FontWeight" Value="Bold" />
+                <Setter Property="FontSize" Value="22" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="CharacterSpacing" Value="-5" />
                 <Setter Property="Foreground" Value="{ThemeResource App.TextPrimaryBrush}" />
             </Style>
 
             <Style x:Key="AppCardTitle" TargetType="TextBlock">
                 <Setter Property="FontSize" Value="16" />
                 <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="CharacterSpacing" Value="-5" />
                 <Setter Property="Foreground" Value="{ThemeResource App.TextPrimaryBrush}" />
             </Style>
 
             <Style x:Key="AppPageDescription" TargetType="TextBlock">
                 <Setter Property="FontSize" Value="13" />
+                <Setter Property="LineHeight" Value="20" />
                 <Setter Property="Foreground" Value="{ThemeResource App.TextSecondaryBrush}" />
                 <Setter Property="TextWrapping" Value="Wrap" />
             </Style>
@@ -127,26 +132,74 @@
             <Style x:Key="AppSecondaryButton" TargetType="Button">
                 <Setter Property="Background" Value="{ThemeResource App.ControlFillBrush}" />
                 <Setter Property="Foreground" Value="{ThemeResource App.TextPrimaryBrush}" />
-                <Setter Property="BorderThickness" Value="0" />
-                <Setter Property="CornerRadius" Value="4" />
-                <Setter Property="Padding" Value="14,7" />
+                <Setter Property="BorderBrush" Value="{ThemeResource App.CardBorderBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="Padding" Value="14,8" />
                 <Setter Property="FontSize" Value="13" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="MinHeight" Value="34" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
                 <Setter Property="HorizontalAlignment" Value="Left" />
             </Style>
 
             <Style x:Key="AppPrimaryButton" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
-                <Setter Property="CornerRadius" Value="4" />
-                <Setter Property="Padding" Value="16,8" />
+                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="Padding" Value="18,9" />
                 <Setter Property="FontSize" Value="14" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="MinHeight" Value="36" />
+            </Style>
+
+            <Style x:Key="AppLaunchButton" TargetType="Button">
+                <Setter Property="Background" Value="{ThemeResource App.LaunchBrush}" />
+                <Setter Property="Foreground" Value="#FFFFFF" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="CornerRadius" Value="8" />
+                <Setter Property="Padding" Value="18,10" />
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Setter Property="UseSystemFocusVisuals" Value="True" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="LaunchRoot" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal" />
+                                        <VisualState x:Name="PointerOver">
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="LaunchRoot" Storyboard.TargetProperty="Opacity" To="0.93" Duration="0.15" />
+                                            </Storyboard>
+                                        </VisualState>
+                                        <VisualState x:Name="Pressed">
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="LaunchRoot" Storyboard.TargetProperty="Opacity" To="0.82" Duration="0.1" />
+                                            </Storyboard>
+                                        </VisualState>
+                                        <VisualState x:Name="Disabled">
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="LaunchRoot" Storyboard.TargetProperty="Opacity" To="0.45" Duration="0.15" />
+                                            </Storyboard>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
+                            </Border>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
             </Style>
 
             <Style x:Key="AppNavButton" TargetType="Button">
                 <Setter Property="Background" Value="Transparent" />
                 <Setter Property="Foreground" Value="#FFFFFF" />
                 <Setter Property="BorderThickness" Value="0" />
-                <Setter Property="CornerRadius" Value="4" />
-                <Setter Property="Padding" Value="12,7" />
+                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="Padding" Value="13,8" />
                 <Setter Property="FontSize" Value="14" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="MinHeight" Value="34" />
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
@@ -183,7 +236,8 @@
                                         </VisualState>
                                     </VisualStateGroup>
                                 </VisualStateManager.VisualStateGroups>
-                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Grid>
                         </ControlTemplate>
                     </Setter.Value>
