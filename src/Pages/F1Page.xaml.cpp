@@ -3,6 +3,7 @@
 #include "F1Page.g.cpp"
 
 #include <utility>
+#include <cmath>
 
 #include "Core/AppContext.h"
 #include "Core/SystemProbe.h"
@@ -385,6 +386,234 @@ namespace winrt::VictoryLauncher::implementation
     F1Page::F1Page()
     {
         InitializeComponent();
+        BuildPresetList();
+    }
+
+    std::vector<F1Page::Preset> const& F1Page::PresetList()
+    {
+        static const std::vector<Preset> presets = {
+            {L"ultra", L"ULTRA PERFORMANCE / 超高性能",
+             L"Series S · 960×540 · DLSS 性能 · 光追关 · 光照全关 · 重绘纹理关",
+             true, L"1440", L"540", L"performance", false, false, false, L""},
+            {L"low", L"LOW / 低",
+             L"Series S · 960×540 · DLSS 性能 · 光追关 · 光照开 · 重绘纹理关",
+             true, L"1440", L"540", L"performance", false, false, true, L""},
+            {L"medium", L"MEDIUM / 中",
+             L"Series S · 1280×720 · DLSS 质量 · 光追关 · 光照开 · 重绘纹理关",
+             true, L"1440", L"720", L"quality", false, false, true, L""},
+            {L"high", L"HIGH / 高",
+             L"Series X · 1080p→1440p · DLSS 质量 · 光追关 · 光照开 · 重绘纹理关",
+             false, L"1080to1440", L"720", L"quality", false, false, true, L""},
+            {L"veryhigh", L"VERY HIGH / 很高",
+             L"Series X · 2560×1440 · DLAA · 软件光追 · 光照开 · 重绘纹理关",
+             false, L"1440", L"720", L"dlaa", true, false, true, L""},
+            {L"max", L"MAX / 最高画质",
+             L"Series X · 3840×2160 · DLAA · 硬件光追 · 光照开 · 每 4 帧检查重绘纹理",
+             false, L"4k", L"720", L"dlaa", false, true, true, L"4"},
+        };
+        return presets;
+    }
+
+    void F1Page::BuildPresetList()
+    {
+        if (!PresetCombo())
+        {
+            return;
+        }
+        bool previous = suppressPresetChange_;
+        suppressPresetChange_ = true;
+        PresetCombo().Items().Clear();
+
+        ComboBoxItem custom;
+        custom.Content(box_value(hstring(L"CUSTOM / 自定义")));
+        custom.Tag(box_value(hstring(L"custom")));
+        PresetCombo().Items().Append(custom);
+
+        for (const Preset& preset : PresetList())
+        {
+            ComboBoxItem item;
+            item.Content(box_value(hstring(preset.label)));
+            item.Tag(box_value(hstring(preset.id)));
+            PresetCombo().Items().Append(item);
+        }
+        PresetCombo().SelectedIndex(0);
+        suppressPresetChange_ = previous;
+    }
+
+    void F1Page::SelectPresetById(std::wstring const& id)
+    {
+        if (!PresetCombo())
+        {
+            return;
+        }
+        bool previous = suppressPresetChange_;
+        suppressPresetChange_ = true;
+        int index = 0;
+        for (int i = 0; i < static_cast<int>(PresetCombo().Items().Size()); ++i)
+        {
+            auto item = PresetCombo().Items().GetAt(i).try_as<ComboBoxItem>();
+            if (item && item.Tag() && std::wstring(unbox_value<hstring>(item.Tag())) == id)
+            {
+                index = i;
+                break;
+            }
+        }
+        PresetCombo().SelectedIndex(index);
+        suppressPresetChange_ = previous;
+    }
+
+    bool F1Page::MatchesPreset(Preset const& preset)
+    {
+        GraphicsConfig& g = AppContext::Get().State().graphics;
+        if (g.seriesS != preset.seriesS)
+        {
+            return false;
+        }
+        if (preset.seriesS)
+        {
+            if (g.seriesSResolution != preset.sResolution)
+            {
+                return false;
+            }
+        }
+        else if (g.resolution != preset.xResolution)
+        {
+            return false;
+        }
+        if (g.dlss != preset.dlss)
+        {
+            return false;
+        }
+        if (g.rayTracing != preset.softwareRayTracing || g.hardwareRayTracing != preset.hardwareRayTracing)
+        {
+            return false;
+        }
+        if (preset.lightingOn)
+        {
+            if (g.ambientOff || std::fabs(g.ambient - 0.8) > 0.001 || std::fabs(g.shadowLift) > 0.001)
+            {
+                return false;
+            }
+            if (GetF1Value(L"VICTORY_PROBE_NEUTRAL") != L"0.3" ||
+                GetF1Value(L"VICTORY_AMBIENT_SPECULAR") != L"1" ||
+                GetF1Value(L"VICTORY_AMBIENT_AIR") != L"1")
+            {
+                return false;
+            }
+        }
+        else
+        {
+            if (!g.ambientOff || std::fabs(g.shadowLift) > 0.001)
+            {
+                return false;
+            }
+            if (GetF1Value(L"VICTORY_PROBE_NEUTRAL") != L"0" ||
+                !GetF1Value(L"VICTORY_AMBIENT_SPECULAR").empty() ||
+                !GetF1Value(L"VICTORY_AMBIENT_AIR").empty())
+            {
+                return false;
+            }
+        }
+        std::wstring painted = GetF1Value(L"VICTORY_PAINTED_EVERY");
+        if (preset.paintedEvery.empty())
+        {
+            if (!painted.empty() && painted != L"0")
+            {
+                return false;
+            }
+        }
+        else if (painted != preset.paintedEvery)
+        {
+            return false;
+        }
+        return true;
+    }
+
+    std::wstring F1Page::DetectPreset()
+    {
+        for (const Preset& preset : PresetList())
+        {
+            if (MatchesPreset(preset))
+            {
+                return preset.id;
+            }
+        }
+        return L"custom";
+    }
+
+    void F1Page::RefreshPresetSelection()
+    {
+        if (!PresetCombo() || PresetCombo().Items().Size() == 0)
+        {
+            return;
+        }
+        std::wstring id = DetectPreset();
+        SelectPresetById(id);
+        if (!PresetStatus())
+        {
+            return;
+        }
+        if (id == L"custom")
+        {
+            PresetStatus().Text(hstring(L"当前：CUSTOM / 自定义（手动设置）。选择上面的预设会先弹出覆盖确认。"));
+            return;
+        }
+        for (const Preset& preset : PresetList())
+        {
+            if (preset.id == id)
+            {
+                PresetStatus().Text(hstring(L"当前：" + preset.label + L"。选择其他预设会先弹出覆盖确认。"));
+                return;
+            }
+        }
+    }
+
+    void F1Page::ApplyPreset(Preset const& preset)
+    {
+        GraphicsConfig& g = AppContext::Get().State().graphics;
+        const wchar_t* typedKeys[] = {
+            L"VICTORY_MENU_RES", L"VICTORY_MENU_S_RES", L"VICTORY_MENU_CONSOLE",
+            L"VICTORY_MENU_DLSS", L"VICTORY_BVH_BUILDER", L"VICTORY_HW_RT",
+            L"VICTORY_AMBIENT", L"VICTORY_SHADOW_LIFT",
+            L"VICTORY_PROBE_NEUTRAL", L"VICTORY_AMBIENT_SPECULAR", L"VICTORY_AMBIENT_AIR",
+            L"VICTORY_PAINTED_EVERY"};
+        for (const wchar_t* key : typedKeys)
+        {
+            g.switches.erase(std::wstring(key));
+        }
+
+        g.seriesS = preset.seriesS;
+        g.resolution = preset.xResolution;
+        g.seriesSResolution = preset.sResolution;
+        g.dlss = preset.dlss;
+        g.rayTracing = preset.softwareRayTracing;
+        g.hardwareRayTracing = preset.hardwareRayTracing;
+        g.ambientOff = !preset.lightingOn;
+        g.ambient = 0.8;
+        g.shadowLift = 0.0;
+
+        if (preset.lightingOn)
+        {
+            g.switches[L"VICTORY_PROBE_NEUTRAL"] = L"0.3";
+            g.switches[L"VICTORY_AMBIENT_SPECULAR"] = L"1";
+            g.switches[L"VICTORY_AMBIENT_AIR"] = L"1";
+        }
+        else
+        {
+            g.switches[L"VICTORY_PROBE_NEUTRAL"] = L"0";
+            g.switches[L"VICTORY_AMBIENT_SPECULAR"] = L"";
+            g.switches[L"VICTORY_AMBIENT_AIR"] = L"";
+        }
+        g.switches[L"VICTORY_PAINTED_EVERY"] = preset.paintedEvery;
+
+        AppContext::Get().Save();
+        StatusText().Text(hstring(L"已应用预设 " + preset.label + L"。重启游戏后生效；只覆盖预设涉及的项。"));
+        if (auto window = MainWindow::Current())
+        {
+            window->UpdateLeftPanel();
+        }
+        Reload();
+        SelectPresetById(preset.id);
     }
 
     std::wstring F1Page::GetF1Value(std::wstring const& key)
@@ -467,6 +696,7 @@ namespace winrt::VictoryLauncher::implementation
             }
         }
         SaveAndRefresh();
+        RefreshPresetSelection();
     }
 
     void F1Page::AddGroupHeader(std::wstring const& group)
@@ -705,6 +935,7 @@ namespace winrt::VictoryLauncher::implementation
         CountText().Text(hstring(Fmt(L"%d 项设置", static_cast<int>(Items().size()))));
         loading_ = false;
         ApplyFilter();
+        RefreshPresetSelection();
     }
 
     void F1Page::SaveAndRefresh()
@@ -743,6 +974,87 @@ namespace winrt::VictoryLauncher::implementation
                                              : Visibility::Collapsed);
             }
         }
+    }
+
+    void F1Page::OnPresetSelectionChanged(IInspectable const&, SelectionChangedEventArgs const&)
+    {
+        if (loading_ || suppressPresetChange_ || presetDialogOpen_ || !PresetCombo())
+        {
+            return;
+        }
+        auto item = PresetCombo().SelectedItem().try_as<ComboBoxItem>();
+        if (!item || !item.Tag())
+        {
+            return;
+        }
+        std::wstring id = std::wstring(unbox_value<hstring>(item.Tag()));
+        if (id == L"custom")
+        {
+            PresetStatus().Text(hstring(L"当前：CUSTOM / 自定义。选择具体预设会先弹出覆盖确认。"));
+            return;
+        }
+        ConfirmAndApplyPresetAsync(id);
+    }
+
+    winrt::fire_and_forget F1Page::ConfirmAndApplyPresetAsync(std::wstring id)
+    {
+        auto lifetime = get_strong();
+        const Preset* preset = nullptr;
+        for (const Preset& candidate : PresetList())
+        {
+            if (candidate.id == id)
+            {
+                preset = &candidate;
+                break;
+            }
+        }
+        if (!preset || presetDialogOpen_)
+        {
+            co_return;
+        }
+        presetDialogOpen_ = true;
+
+        StackPanel content;
+        content.Spacing(10);
+        TextBlock intro;
+        intro.TextWrapping(TextWrapping::Wrap);
+        intro.Text(hstring(L"将把当前 F1 设置覆盖为：" + preset->label));
+        content.Children().Append(intro);
+        TextBlock summary;
+        summary.TextWrapping(TextWrapping::Wrap);
+        summary.Text(hstring(preset->summary));
+        content.Children().Append(summary);
+        TextBlock warning;
+        warning.TextWrapping(TextWrapping::Wrap);
+        warning.Text(hstring(L"只覆盖主机档位、分辨率、DLSS、光追、光照和重绘纹理检查；帧生成、全屏、输入、性能面板和其他高级项不会改动。\n\n当前值会立即被替换，不能撤销。预设需要重启游戏才生效。"));
+        content.Children().Append(warning);
+
+        ContentDialog dialog;
+        dialog.XamlRoot(XamlRoot());
+        dialog.Title(box_value(hstring(L"应用预设：" + preset->label)));
+        dialog.Content(content);
+        dialog.PrimaryButtonText(L"覆盖并应用");
+        dialog.CloseButtonText(L"取消");
+        dialog.DefaultButton(ContentDialogButton::Primary);
+
+        ContentDialogResult result = ContentDialogResult::None;
+        try
+        {
+            result = co_await dialog.ShowAsync();
+        }
+        catch (...)
+        {
+            presetDialogOpen_ = false;
+            RefreshPresetSelection();
+            co_return;
+        }
+        presetDialogOpen_ = false;
+        if (result != ContentDialogResult::Primary)
+        {
+            RefreshPresetSelection();
+            co_return;
+        }
+        ApplyPreset(*preset);
     }
 
     void F1Page::OnSyncClick(IInspectable const&, RoutedEventArgs const&)

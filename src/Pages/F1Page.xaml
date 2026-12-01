@@ -14,6 +14,23 @@
             </StackPanel>
 
             <Border Style="{StaticResource AppCard}" Padding="22,18">
+                <StackPanel Spacing="10">
+                    <Grid ColumnSpacing="18">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="一键预设 PRESETS" Style="{StaticResource AppCardTitle}" />
+                            <TextBlock Text="按上游 PRESETS 的分辨率、主机、DLSS、光追和光照组合一次性套用。选择后会先弹出覆盖确认；只改预设涉及的项，其他设置保持不动。应用后需要重启游戏。" Style="{StaticResource AppCaption}" />
+                        </StackPanel>
+                        <ComboBox x:Name="PresetCombo" Grid.Column="1" MinWidth="300" VerticalAlignment="Center" SelectionChanged="OnPresetSelectionChanged" />
+                    </Grid>
+                    <TextBlock x:Name="PresetStatus" Style="{StaticResource AppCaption}" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource AppCard}" Padding="22,18">
                 <StackPanel Spacing="12">
                     <Grid>
                         <StackPanel Spacing="2">
@@ -40,7 +57,7 @@
             <Border Style="{StaticResource AppCard}" Padding="20,16">
                 <StackPanel Spacing="8">
                     <TextBlock Text="没有做成控件的 F1 行" Style="{StaticResource AppCardTitle}" FontSize="14" />
-                    <TextBlock Text="PRESETS：上游用一次改多项的批量组合（ULTRA PERFORMANCE / LOW / MEDIUM / HIGH / VERY HIGH / MAX）。本页保留单项控制，避免预设悄悄改掉你已调好的值；需要时按下面的分组逐项设置即可。" Style="{StaticResource AppCaption}" />
+                    <TextBlock Text="PRESETS 已在上方做成带覆盖确认的一键预设；它只改分辨率、主机档位、DLSS、光追、光照和重绘纹理检查，不改帧生成、全屏、输入和其他高级项。" Style="{StaticResource AppCaption}" />
                     <TextBlock Text="STATS PANEL 的子行（透视、FPS/帧时间、主机与 build、分辨率/DLSS/光追、GPU 时间与 draws、RAM/VRAM、CPU、PC 规格、图表、面板开销）是 F3 面板内的即时显示开关，不写入 victory-settings.txt；本页只控制 STATS PANEL 总开关。" Style="{StaticResource AppCaption}" />
                     <TextBlock Text="KEY BINDINGS：不是普通值，而是打开游戏内的按键列表并把按键写进 bindings.ini；需要先打开 MOUSE AND KEYBOARD 并重启。请在游戏内 F1 的 CONTROLS 页使用。" Style="{StaticResource AppCaption}" />
                     <TextBlock Text="TOOLS：PRELOAD SHADERS、CLEAR SHADER CACHE、RESET ALL、EXPORT/IMPORT SAVE 是动作而不是设置。预载与清缓存已在「高级」页提供，导出/导入存档在游戏内 F1 的 TOOLS 页完成。" Style="{StaticResource AppCaption}" />

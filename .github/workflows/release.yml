@@ -60,6 +60,7 @@ jobs:
           - Launcher self-update from GitHub Releases, with SHA-256 verification and a backup of the old exe.
           - New multi-resolution V icon for Explorer, the taskbar and Alt-Tab.
           - New F1 page: every F1 settings row, grouped like the game menu, with the exact VICTORY_ key, what it changes and its performance cost. Values are sent with --set and, when F1 sync is on, written to victory-settings.txt.
+          - One-click F1 presets (ULTRA PERFORMANCE, LOW, MEDIUM, HIGH, VERY HIGH, MAX) with a confirmation dialog before overwriting the affected rows.
 
           It ships no game files and no upstream binaries. The launcher downloads victory.exe from the official VIctory-NVIDIA releases when you ask it to update.
           "@

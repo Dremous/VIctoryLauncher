@@ -10,6 +10,7 @@ A native Windows launcher for [VIctory-NVIDIA](https://github.com/trustno1-coder
 - **Update the launcher itself**: checks `Dremous/VIctoryLauncher` releases, downloads the new single-file `VictoryLauncher.exe`, verifies SHA-256, and replaces the outer exe. Restart the launcher to unpack the new runtime.
 - **Configure the picture**: Series X / Series S, 2560x1440 / 1080p-to-1440p / 1080p-to-4K / 4K, DLSS mode, DLSS / FSR frame generation, frame cap, borderless fullscreen, lighting estimate, grey shadow lift, ray tracing, texture budget, pipeline workers, shader preload and the rest of the F1 switches.
 - **Set every F1 row**: a dedicated F1 page covers every settings row of the upstream F1 menu, grouped by PICTURE, LIGHTING, MEMORY, FRAME GENERATION, DISPLAY AND INFO, STATS PANEL, CONTROLS and ADVANCED. Each row shows the exact `VICTORY_` key, what it changes, what it costs in performance, and whether it is live in the game. The page writes values to the launch command and, with F1 sync on, to `victory-settings.txt`.
+- **One-click F1 presets**: CUSTOM, ULTRA PERFORMANCE, LOW, MEDIUM, HIGH, VERY HIGH and MAX, with a confirmation dialog that lists exactly what will be overwritten before applying.
 - **Keep the game's F1 menu in step**: optionally writes the chosen values to `victory-settings.txt` (with a backup), so the game menu does not silently override the launcher.
 - **Logs**: reads the play logs `victory.exe` writes, and keeps a launcher diagnostics log for startup, update, download and crash troubleshooting.
 

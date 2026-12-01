@@ -12,8 +12,33 @@ namespace winrt::VictoryLauncher::implementation
         void OnLoaded(winrt::Windows::Foundation::IInspectable const& sender, winrt::Microsoft::UI::Xaml::RoutedEventArgs const& args);
         void OnSearchTextChanged(winrt::Windows::Foundation::IInspectable const& sender, winrt::Microsoft::UI::Xaml::Controls::TextChangedEventArgs const& args);
         void OnSyncClick(winrt::Windows::Foundation::IInspectable const& sender, winrt::Microsoft::UI::Xaml::RoutedEventArgs const& args);
+        void OnPresetSelectionChanged(winrt::Windows::Foundation::IInspectable const& sender, winrt::Microsoft::UI::Xaml::Controls::SelectionChangedEventArgs const& args);
 
     private:
+        struct Preset
+        {
+            std::wstring id;
+            std::wstring label;
+            std::wstring summary;
+            bool seriesS = false;
+            std::wstring xResolution;
+            std::wstring sResolution;
+            std::wstring dlss;
+            bool softwareRayTracing = false;
+            bool hardwareRayTracing = false;
+            bool lightingOn = true;
+            std::wstring paintedEvery;
+        };
+
+        static std::vector<Preset> const& PresetList();
+        void BuildPresetList();
+        void RefreshPresetSelection();
+        void SelectPresetById(std::wstring const& id);
+        void ApplyPreset(Preset const& preset);
+        bool MatchesPreset(Preset const& preset);
+        std::wstring DetectPreset();
+        winrt::fire_and_forget ConfirmAndApplyPresetAsync(std::wstring id);
+
         struct RowEntry
         {
             std::wstring search;
@@ -29,6 +54,8 @@ namespace winrt::VictoryLauncher::implementation
         void ApplyFilter();
 
         bool loading_ = true;
+        bool suppressPresetChange_ = false;
+        bool presetDialogOpen_ = false;
         std::vector<RowEntry> rows_;
         std::wstring currentGroup_;
     };
