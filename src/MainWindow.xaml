@@ -20,13 +20,13 @@
         </Grid.ColumnDefinitions>
 
         <Grid x:Name="TitleBarRoot" Grid.Row="0" Grid.ColumnSpan="2" Background="{ThemeResource App.TitleBarBrush}">
-            <Grid x:Name="TitleBarDragRegion" Background="Transparent" />
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="140" />
             </Grid.ColumnDefinitions>
+            <Grid x:Name="TitleBarDragRegion" Background="Transparent" />
 
             <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,18,0" Spacing="10" IsHitTestVisible="False">
                 <Border Width="30" Height="30" CornerRadius="6" Background="#33FFFFFF" VerticalAlignment="Center">
