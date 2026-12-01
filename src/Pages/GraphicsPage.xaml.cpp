@@ -80,7 +80,7 @@ namespace winrt::VictoryLauncher::implementation
         SelectTag(TextureCombo(), Fmt(L"%d", g.textureRoomPercent));
         SelectTag(WorkersCombo(), Fmt(L"%d", g.pipelineWorkers));
 
-        FullscreenToggle().IsOn(g.fullscreen);
+        FullscreenToggle().IsOn(!g.fullscreenMode.empty());
         BorderlessToggle().IsOn(g.forceBorderless);
         AmbientOffToggle().IsOn(g.ambientOff);
         RtToggle().IsOn(g.rayTracing);
@@ -234,7 +234,12 @@ namespace winrt::VictoryLauncher::implementation
         std::wstring name = std::wstring(unbox_value<hstring>(toggle.Tag()));
         bool on = toggle.IsOn();
         GraphicsConfig& g = AppContext::Get().State().graphics;
-        if (name == L"fullscreen") g.fullscreen = on;
+        if (name == L"fullscreen")
+        {
+            g.fullscreenMode = on ? L"1" : L"";
+            g.fullscreen = on;
+            g.switches[L"VICTORY_FULLSCREEN"] = g.fullscreenMode;
+        }
         else if (name == L"borderless") g.forceBorderless = on;
         else if (name == L"rt") g.rayTracing = on;
         else if (name == L"hwrt") g.hardwareRayTracing = on;

@@ -126,6 +126,7 @@ namespace winrt::VictoryLauncher::implementation
             graphics.frameGenerationType = L"auto";
             graphics.fpsCap = 1000;
             graphics.fullscreen = true;
+            graphics.fullscreenMode = L"1";
             graphics.textureRoomPercent = 0;
             graphics.pipelineWorkers = 0;
         }
@@ -138,6 +139,7 @@ namespace winrt::VictoryLauncher::implementation
             graphics.frameGenerationType = L"auto";
             graphics.fpsCap = 60;
             graphics.fullscreen = true;
+            graphics.fullscreenMode = L"1";
             graphics.textureRoomPercent = 80;
             graphics.pipelineWorkers = 4;
         }
@@ -150,6 +152,7 @@ namespace winrt::VictoryLauncher::implementation
             graphics.frameGenerationType = L"auto";
             graphics.fpsCap = 30;
             graphics.fullscreen = false;
+            graphics.fullscreenMode.clear();
             graphics.textureRoomPercent = 70;
             graphics.pipelineWorkers = 4;
         }

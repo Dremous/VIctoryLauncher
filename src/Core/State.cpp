@@ -93,6 +93,12 @@ namespace VictoryLauncher::Core
             graphics.frameGenerationType = GetString(object, L"frameGenerationType", graphics.frameGenerationType);
             graphics.fpsCap = static_cast<int>(GetNumber(object, L"fpsCap", graphics.fpsCap));
             graphics.fullscreen = GetBool(object, L"fullscreen", graphics.fullscreen);
+            graphics.fullscreenMode = GetString(object, L"fullscreenMode", graphics.fullscreen ? L"1" : L"");
+            if (graphics.fullscreenMode == L"0")
+            {
+                graphics.fullscreenMode.clear();
+            }
+            graphics.fullscreen = !graphics.fullscreenMode.empty();
             graphics.forceBorderless = GetBool(object, L"forceBorderless", graphics.forceBorderless);
             graphics.rayTracing = GetBool(object, L"rayTracing", graphics.rayTracing);
             graphics.hardwareRayTracing = GetBool(object, L"hardwareRayTracing", graphics.hardwareRayTracing);
@@ -149,6 +155,7 @@ namespace VictoryLauncher::Core
             SetString(object, L"frameGenerationType", graphics.frameGenerationType);
             object.Insert(L"fpsCap", JsonValue::CreateNumberValue(graphics.fpsCap));
             object.Insert(L"fullscreen", JsonValue::CreateBooleanValue(graphics.fullscreen));
+            SetString(object, L"fullscreenMode", graphics.fullscreenMode);
             object.Insert(L"forceBorderless", JsonValue::CreateBooleanValue(graphics.forceBorderless));
             object.Insert(L"rayTracing", JsonValue::CreateBooleanValue(graphics.rayTracing));
             object.Insert(L"hardwareRayTracing", JsonValue::CreateBooleanValue(graphics.hardwareRayTracing));

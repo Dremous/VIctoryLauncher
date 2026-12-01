@@ -19,8 +19,8 @@
 namespace
 {
     constexpr int kPayloadResourceId = 256;
-    constexpr wchar_t kAppVersion[] = L"0.5.8";
-    constexpr const char* kAppVersionUtf8 = "0.5.8";
+    constexpr wchar_t kAppVersion[] = L"0.5.9";
+    constexpr const char* kAppVersionUtf8 = "0.5.9";
 
     std::wstring Join(const std::wstring& a, const std::wstring& b)
     {

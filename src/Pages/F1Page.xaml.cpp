@@ -140,7 +140,7 @@ namespace winrt::VictoryLauncher::implementation
                 choice(P, L"VICTORY_DLSS_PRESET", L"DLSS 模型",
                        L"选择 DLSS 超分模型；Default 用游戏自带，Auto 按模式用 NVIDIA 建议（M=Performance、L=Ultra Performance，其余 K）。",
                        L"主要影响锐度和鬼影；K/M/L 等新模型会略增 GPU 时间，幅度不大。",
-                       L"", {{L"", L"默认"}, {L"auto", L"自动（按模式）"}, {L"k", L"K"}, {L"j", L"J"}, {L"m", L"M"}, {L"l", L"L"}});
+                       L"", {{L"", L"默认"}, {L"auto", L"自动（按模式）"}, {L"e", L"E"}, {L"f", L"F"}, {L"k", L"K"}, {L"j", L"J"}, {L"m", L"M"}, {L"l", L"L"}});
 
                 choice(P, L"VICTORY_BVH_BUILDER", L"光追（软件）",
                        L"游戏自身的光追（光、影、反射），Software 用着色器实现；Off 时由 LIGHT ESTIMATE 等替代。",
@@ -257,10 +257,10 @@ namespace winrt::VictoryLauncher::implementation
                        L"开销可忽略；游戏内即时生效。",
                        L"1", L"0", L"1", true);
 
-                toggle(D, L"VICTORY_FULLSCREEN", L"无边框全屏",
-                       L"On 用无边框窗口填满屏幕；Off 普通可移动窗口。",
-                       L"无实质性能差异。",
-                       L"1", L"", L"");
+                choice(D, L"VICTORY_FULLSCREEN", L"全屏模式",
+                       L"Off 是普通可移动窗口；Borderless 用无边框窗口填满屏幕并保持画面比例，多出的边用黑边补齐；Stretch 拉伸铺满整个屏幕，可能让画面比例变形。",
+                       L"三种模式性能几乎一样；Stretch 不增加渲染开销，但画面和 HUD 可能被拉宽。",
+                       L"1", {{L"", L"窗口（Off）"}, {L"1", L"无边框全屏（保持比例）"}, {L"stretch", L"拉伸铺满（Stretch）"}});
 
                 toggle(S, L"VICTORY_PANEL", L"性能面板（F3）",
                        L"F3 性能面板：帧时间、显卡/内存占用、跳过/等待等。",
@@ -397,7 +397,7 @@ namespace winrt::VictoryLauncher::implementation
         if (key == L"VICTORY_MENU_FRAMEGEN") return Fmt(L"%d", g.frameGeneration);
         if (key == L"VICTORY_MENU_FG_TYPE") return g.frameGenerationType;
         if (key == L"VICTORY_MENU_FPS") return Fmt(L"%d", g.fpsCap);
-        if (key == L"VICTORY_FULLSCREEN") return g.fullscreen ? L"1" : L"";
+        if (key == L"VICTORY_FULLSCREEN") return g.fullscreenMode;
         if (key == L"VICTORY_BVH_BUILDER") return g.rayTracing ? L"1" : L"";
         if (key == L"VICTORY_HW_RT") return g.hardwareRayTracing ? L"1" : L"";
         if (key == L"VICTORY_AMBIENT") return g.ambientOff ? L"" : NumberText(g.ambient);
@@ -434,7 +434,11 @@ namespace winrt::VictoryLauncher::implementation
         else if (key == L"VICTORY_MENU_FRAMEGEN") g.frameGeneration = _wtoi(value.c_str());
         else if (key == L"VICTORY_MENU_FG_TYPE") g.frameGenerationType = value;
         else if (key == L"VICTORY_MENU_FPS") g.fpsCap = _wtoi(value.c_str());
-        else if (key == L"VICTORY_FULLSCREEN") g.fullscreen = value == L"1";
+        else if (key == L"VICTORY_FULLSCREEN")
+        {
+            g.fullscreenMode = value == L"0" ? L"" : value;
+            g.fullscreen = !g.fullscreenMode.empty();
+        }
         else if (key == L"VICTORY_BVH_BUILDER") g.rayTracing = value == L"1";
         else if (key == L"VICTORY_HW_RT") g.hardwareRayTracing = value == L"1";
         else if (key == L"VICTORY_AMBIENT")

@@ -406,7 +406,7 @@ namespace VictoryLauncher::Core
         {
             switches[name] = value;
         };
-        set(L"VICTORY_FULLSCREEN", graphics.fullscreen ? L"1" : L"0");
+        set(L"VICTORY_FULLSCREEN", graphics.fullscreenMode);
         set(L"VICTORY_BVH_BUILDER", graphics.rayTracing ? L"1" : L"0");
         set(L"VICTORY_HW_RT", graphics.hardwareRayTracing ? L"1" : L"0");
         set(L"VICTORY_AMBIENT", graphics.ambientOff ? L"" : FormatNumber(graphics.ambient));
@@ -530,7 +530,7 @@ namespace VictoryLauncher::Core
         updates[L"VICTORY_MENU_FRAMEGEN"] = Fmt(L"%d", graphics.frameGeneration);
         updates[L"VICTORY_MENU_FG_TYPE"] = graphics.frameGenerationType;
         updates[L"VICTORY_MENU_FPS"] = Fmt(L"%d", graphics.fpsCap);
-        updates[L"VICTORY_FULLSCREEN"] = graphics.fullscreen ? L"1" : L"";
+        updates[L"VICTORY_FULLSCREEN"] = graphics.fullscreenMode;
         updates[L"VICTORY_BVH_BUILDER"] = graphics.rayTracing ? L"1" : L"";
         updates[L"VICTORY_HW_RT"] = graphics.hardwareRayTracing ? L"1" : L"";
         updates[L"VICTORY_AMBIENT"] = graphics.ambientOff ? L"" : FormatNumber(graphics.ambient);
@@ -655,7 +655,7 @@ namespace VictoryLauncher::Core
             process_ = process.hProcess;
             processId_ = process.dwProcessId;
         }
-        if (!preload && state_.graphics.fullscreen && state_.graphics.forceBorderless)
+        if (!preload && !state_.graphics.fullscreenMode.empty() && state_.graphics.forceBorderless)
         {
             DWORD pid = process.dwProcessId;
             std::thread([pid]() { WatchForBorderless(pid); }).detach();

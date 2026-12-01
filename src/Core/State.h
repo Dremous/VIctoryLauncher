@@ -13,6 +13,7 @@ namespace VictoryLauncher::Core
         std::wstring frameGenerationType = L"auto";
         int fpsCap = 1000;
         bool fullscreen = true;
+        std::wstring fullscreenMode = L"1";
         bool forceBorderless = false;
         bool rayTracing = false;
         bool hardwareRayTracing = false;
