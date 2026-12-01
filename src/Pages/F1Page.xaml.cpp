@@ -378,7 +378,7 @@ namespace winrt::VictoryLauncher::implementation
             catch (...)
             {
             }
-            return SolidColorBrush(Colors::Gray);
+            return SolidColorBrush(Colors::Gray());
         }
     }
 
