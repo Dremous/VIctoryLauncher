@@ -54,10 +54,13 @@
                 <Button x:Name="NavAdvanced" Style="{StaticResource AppNavButton}" Tag="4" Click="OnNavClick">
                     <TextBlock Text="高级" Foreground="White" />
                 </Button>
-                <Button x:Name="NavLogs" Style="{StaticResource AppNavButton}" Tag="5" Click="OnNavClick">
+                <Button x:Name="NavDiagnostics" Style="{StaticResource AppNavButton}" Tag="5" Click="OnNavClick">
+                    <TextBlock Text="诊断" Foreground="White" />
+                </Button>
+                <Button x:Name="NavLogs" Style="{StaticResource AppNavButton}" Tag="6" Click="OnNavClick">
                     <TextBlock Text="日志" Foreground="White" />
                 </Button>
-                <Button x:Name="NavSettings" Style="{StaticResource AppNavButton}" Tag="6" Click="OnNavClick">
+                <Button x:Name="NavSettings" Style="{StaticResource AppNavButton}" Tag="7" Click="OnNavClick">
                     <TextBlock Text="设置" Foreground="White" />
                 </Button>
             </StackPanel>

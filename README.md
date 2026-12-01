@@ -11,6 +11,9 @@ A native Windows launcher for [VIctory-NVIDIA](https://github.com/trustno1-coder
 - **Configure the picture**: Series X / Series S, 2560x1440 / 1080p-to-1440p / 1080p-to-4K / 4K, DLSS mode, DLSS / FSR frame generation, frame cap, borderless fullscreen, lighting estimate, grey shadow lift, ray tracing, texture budget, pipeline workers, shader preload and the rest of the F1 switches.
 - **Set every F1 row**: a dedicated F1 page covers every settings row of the upstream F1 menu, grouped by PICTURE, LIGHTING, MEMORY, FRAME GENERATION, DISPLAY AND INFO, STATS PANEL, CONTROLS and ADVANCED. Each row shows the exact `VICTORY_` key, what it changes, what it costs in performance, and whether it is live in the game. The page writes values to the launch command and, with F1 sync on, to `victory-settings.txt`.
 - **One-click F1 presets**: CUSTOM, ULTRA PERFORMANCE, LOW, MEDIUM, HIGH, VERY HIGH and MAX, with a confirmation dialog that lists exactly what will be overwritten before applying.
+- **Settings checks and one-click safe mode**: a read-only validator flags risky combinations (Series S + DLAA, missing DXR, DLSS/frame-generation mismatches, VRAM over-budget, fullscreen conflicts, and more). Safe mode backs up `state.json`, then applies a conservative Series S / 720p / DLSS-off / 60 FPS / windowed profile and clears the F1 overrides that can fight it.
+- **Shader preload manager**: shows the cache path, file count and size, opens the cache folder, starts `victory.exe preload`, clears the cache with confirmation, and exposes `VICTORY_PRELOAD_JOBS`, `VICTORY_KEEP_OLD_SHADERS`, `VICTORY_SHADER_CACHE_DAYS` and `preloadShaders`.
+- **Diagnostics and support bundle**: a diagnostics page shows OS/CPU/RAM/GPU, runtime and paths, then exports a zip with launcher logs, crash logs, `state.json`, `victory-settings.txt`, recent game logs, the system report and the validation report.
 - **Keep the game's F1 menu in step**: optionally writes the chosen values to `victory-settings.txt` (with a backup), so the game menu does not silently override the launcher.
 - **Logs**: reads the play logs `victory.exe` writes, and keeps a launcher diagnostics log for startup, update, download and crash troubleshooting.
 
@@ -62,7 +65,7 @@ The UI build output is `out\Release\x64\VictoryLauncher.exe` plus its self-conta
 ```
 src/
   Core/       state, paths, GitHub release client, download and hash, PE/version helpers, process launch
-  Pages/      Launch, Versions, Graphics, F1, Advanced, Logs, Settings
+  Pages/      Launch, Versions, Graphics, F1, Advanced, Diagnostics, Logs, Settings
   MainWindow  shell: title bar, tabs, left launch panel
 ```
 

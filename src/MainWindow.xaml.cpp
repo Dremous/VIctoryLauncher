@@ -137,7 +137,7 @@ namespace winrt::VictoryLauncher::implementation
     void MainWindow::SelectPage(int index)
     {
         LogInfo(Fmt(L"Navigate: page index %d", index));
-        std::array<Button, 7> buttons{NavLaunch(), NavVersions(), NavGraphics(), NavF1(), NavAdvanced(), NavLogs(), NavSettings()};
+        std::array<Button, 8> buttons{NavLaunch(), NavVersions(), NavGraphics(), NavF1(), NavAdvanced(), NavDiagnostics(), NavLogs(), NavSettings()};
         for (size_t i = 0; i < buttons.size(); ++i)
         {
             if (static_cast<int>(i) == index)
@@ -168,9 +168,12 @@ namespace winrt::VictoryLauncher::implementation
             ContentFrame().Navigate(xaml_typename<winrt::VictoryLauncher::AdvancedPage>());
             break;
         case 5:
-            ContentFrame().Navigate(xaml_typename<winrt::VictoryLauncher::LogsPage>());
+            ContentFrame().Navigate(xaml_typename<winrt::VictoryLauncher::DiagnosticsPage>());
             break;
         case 6:
+            ContentFrame().Navigate(xaml_typename<winrt::VictoryLauncher::LogsPage>());
+            break;
+        case 7:
             ContentFrame().Navigate(xaml_typename<winrt::VictoryLauncher::SettingsPage>());
             break;
         default:

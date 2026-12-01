@@ -37,6 +37,12 @@ namespace VictoryLauncher
     }
 
     [default_interface]
+    runtimeclass DiagnosticsPage : Microsoft.UI.Xaml.Controls.Page
+    {
+        DiagnosticsPage();
+    }
+
+    [default_interface]
     runtimeclass LogsPage : Microsoft.UI.Xaml.Controls.Page
     {
         LogsPage();
