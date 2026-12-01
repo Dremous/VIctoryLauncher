@@ -17,7 +17,7 @@ The launcher contains no game files, no game assets and no upstream binaries. It
 
 The build produces exactly one file: `VictoryLauncher.exe` (about 22 MB). Put it directly in the game folder and run it. It looks for `game_scarlett_master.exe` and `victory.exe` next to itself and preselects that folder.
 
-The WinUI 3 app and its self-contained Windows App SDK runtime are embedded in the exe as a compressed payload. On first launch the stub unpacks them to `VictoryLauncher.runtime\0.3.0` next to the exe; nothing is installed and no registry entries are written. There are no separate DLLs to distribute and no runtime installer.
+The WinUI 3 app and its self-contained Windows App SDK runtime are embedded in the exe as a compressed payload. On first launch the stub unpacks them to `VictoryLauncher.runtime\0.3.1` next to the exe; nothing is installed and no registry entries are written. There are no separate DLLs to distribute and no runtime installer.
 
 ## Requirements
 
