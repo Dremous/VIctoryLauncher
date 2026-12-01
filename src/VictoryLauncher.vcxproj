@@ -118,10 +118,33 @@
     </ApplicationDefinition>
     <Page Include="MainWindow.xaml">
       <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
     </Page>
-    <Page Include="Pages\*.xaml">
+    <Page Include="Pages\LaunchPage.xaml">
       <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
     </Page>
+    <Page Include="Pages\VersionsPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\GraphicsPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\AdvancedPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\LogsPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\SettingsPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h" />
@@ -134,10 +157,32 @@
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
-    <ClCompile Include="App.xaml.cpp" />
-    <ClCompile Include="MainWindow.xaml.cpp" />
+    <ClCompile Include="App.xaml.cpp">
+      <DependentUpon>App.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="MainWindow.xaml.cpp">
+      <DependentUpon>MainWindow.xaml</DependentUpon>
+    </ClCompile>
     <ClCompile Include="Core\*.cpp" />
-    <ClCompile Include="Pages\*.cpp" />
+    <ClCompile Include="Pages\LaunchPage.xaml.cpp">
+      <DependentUpon>Pages\LaunchPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\VersionsPage.xaml.cpp">
+      <DependentUpon>Pages\VersionsPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\GraphicsPage.xaml.cpp">
+      <DependentUpon>Pages\GraphicsPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\AdvancedPage.xaml.cpp">
+      <DependentUpon>Pages\AdvancedPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\LogsPage.xaml.cpp">
+      <DependentUpon>Pages\LogsPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\SettingsPage.xaml.cpp">
+      <DependentUpon>Pages\SettingsPage.xaml</DependentUpon>
+    </ClCompile>
+
     <ClCompile Include="$(GeneratedFilesDir)module.g.cpp" />
   </ItemGroup>
   <ItemGroup>
