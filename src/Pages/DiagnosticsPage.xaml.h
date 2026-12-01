@@ -45,6 +45,7 @@ namespace winrt::VictoryLauncher::implementation
         void SaveShaderChange(std::wstring const& message);
         SupportBundleResult BuildSupportBundle(std::wstring const& report, std::wstring const& checksReport, ::VictoryLauncher::Core::AppState const& state) const;
         winrt::fire_and_forget ConfirmSafeModeAsync();
+        winrt::fire_and_forget ConfirmExportSupportAsync();
         winrt::fire_and_forget ConfirmClearCacheAsync();
         void StartSupportBundle(std::wstring const& report);
 

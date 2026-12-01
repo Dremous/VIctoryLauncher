@@ -13,6 +13,7 @@
 #include "MainWindow.xaml.h"
 
 using namespace winrt;
+using namespace winrt::Microsoft::UI;
 using namespace winrt::Microsoft::UI::Xaml;
 using namespace winrt::Microsoft::UI::Xaml::Controls;
 using namespace winrt::Microsoft::UI::Xaml::Media;
@@ -263,7 +264,6 @@ namespace winrt::VictoryLauncher::implementation
     {
         Border card;
         card.BorderThickness(Thickness{3, 0, 0, 0});
-        card.CornerRadius(CornerRadius{4, 4, 4, 4});
         card.Padding(Thickness{12, 9, 12, 9});
         card.Margin(Thickness{0, 0, 0, 8});
         card.BorderBrush(item.level == CheckLevel::Error ? ResourceBrush(L"App.DangerBrush") :
@@ -284,20 +284,19 @@ namespace winrt::VictoryLauncher::implementation
 
         Border badge;
         badge.Padding(Thickness{7, 1, 7, 2});
-        badge.CornerRadius(CornerRadius{3, 3, 3, 3});
         badge.VerticalAlignment(VerticalAlignment::Center);
         badge.Background(card.BorderBrush());
         TextBlock badgeText;
         badgeText.Text(hstring(LevelLabel(item.level)));
         badgeText.FontSize(11);
-        badgeText.FontWeight(FontWeights::SemiBold);
+        badgeText.FontWeight(FontWeights::SemiBold());
         badgeText.Foreground(ResourceBrush(L"App.WhiteBrush"));
         badge.Child(badgeText);
         header.Children().Append(badge);
 
         TextBlock title;
         title.Text(hstring(item.title));
-        title.FontWeight(FontWeights::SemiBold);
+        title.FontWeight(FontWeights::SemiBold());
         title.TextWrapping(TextWrapping::Wrap);
         Grid::SetColumn(title, 1);
         header.Children().Append(title);
@@ -618,7 +617,7 @@ namespace winrt::VictoryLauncher::implementation
         content.TextWrapping(TextWrapping::Wrap);
         content.Text(hstring(L"将调用 victory.exe clear-shaders 删除着色器缓存。不会删除存档、state.json 或 victory-settings.txt。\n\n下次启动或预载会重新构建缓存，首次可能较慢。"));
         dialog.Content(content);
-        auto result = co_await dialog.ShowAsync();
+        ContentDialogResult result = co_await dialog.ShowAsync();
         if (result != ContentDialogResult::Primary)
         {
             co_return;
@@ -660,7 +659,7 @@ namespace winrt::VictoryLauncher::implementation
         dialog.CloseButtonText(hstring(L"取消"));
         dialog.DefaultButton(ContentDialogButton::Close);
         dialog.Content(content);
-        auto result = co_await dialog.ShowAsync();
+        ContentDialogResult result = co_await dialog.ShowAsync();
         if (result != ContentDialogResult::Primary)
         {
             co_return;
@@ -696,7 +695,12 @@ namespace winrt::VictoryLauncher::implementation
         ConfirmSafeModeAsync();
     }
 
-    winrt::fire_and_forget DiagnosticsPage::OnExportSupportClick(IInspectable const&, RoutedEventArgs const&)
+    void DiagnosticsPage::OnExportSupportClick(IInspectable const&, RoutedEventArgs const&)
+    {
+        ConfirmExportSupportAsync();
+    }
+
+    winrt::fire_and_forget DiagnosticsPage::ConfirmExportSupportAsync()
     {
         auto lifetime = get_strong();
         ContentDialog dialog;
@@ -709,7 +713,7 @@ namespace winrt::VictoryLauncher::implementation
         content.TextWrapping(TextWrapping::Wrap);
         content.Text(hstring(L"会收集启动器日志、崩溃日志、state.json、victory-settings.txt、最近游戏日志、运行环境和校验结果，并压缩成 zip。\n\n支持包可能包含本机路径、显卡信息和日志内容；发送给他人前请先检查。"));
         dialog.Content(content);
-        auto result = co_await dialog.ShowAsync();
+        ContentDialogResult result = co_await dialog.ShowAsync();
         if (result != ContentDialogResult::Primary)
         {
             co_return;
