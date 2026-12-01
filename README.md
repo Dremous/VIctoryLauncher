@@ -9,7 +9,7 @@ A native Windows launcher for [VIctory-NVIDIA](https://github.com/trustno1-coder
 - **Update** with one click: downloads `victory.exe` from the upstream release, verifies its SHA-256 against the digest GitHub publishes, keeps a backup of the old build and swaps it in.
 - **Configure the picture**: Series X / Series S, 2560x1440 / 1080p-to-1440p / 4K, DLSS mode, DLSS / FSR frame generation, frame cap, borderless fullscreen, lighting estimate, grey shadow lift, ray tracing, texture budget, pipeline workers, shader preload and the rest of the F1 switches.
 - **Keep the game's F1 menu in step**: optionally writes the chosen values to `victory-settings.txt` (with a backup), so the game menu does not silently override the launcher.
-- **Logs**: reads the play logs `victory.exe` writes and opens their folder.
+- **Logs**: reads the play logs `victory.exe` writes, and keeps a launcher diagnostics log for startup, update, download and crash troubleshooting.
 
 The launcher contains no game files, no game assets and no upstream binaries. It only downloads the upstream `victory.exe` at your request.
 
@@ -17,7 +17,11 @@ The launcher contains no game files, no game assets and no upstream binaries. It
 
 The build produces exactly one file: `VictoryLauncher.exe` (about 22 MB). Put it directly in the game folder and run it. It looks for `game_scarlett_master.exe` and `victory.exe` next to itself and preselects that folder.
 
-The WinUI 3 app and its self-contained Windows App SDK runtime are embedded in the exe as a compressed payload. On first launch the stub unpacks them to `VictoryLauncher.runtime\0.3.1` next to the exe; nothing is installed and no registry entries are written. There are no separate DLLs to distribute and no runtime installer.
+The WinUI 3 app and its self-contained Windows App SDK runtime are embedded in the exe as a compressed payload. The stub always unpacks them to one fixed folder, `VictoryLauncher.runtime\app`, next to the exe. A fingerprint marker means a newer exe replaces that folder in place instead of creating a new `0.4.0`/`0.5.0` folder for every build, so launcher updates do not keep growing the disk footprint. Nothing is installed and no registry entries are written.
+
+## Diagnostics
+
+Logs live beside the exe at `VictoryLauncher.runtime\log\launcher.log`. They include stub unpacking, app startup, window/DPI setup, page navigation, GitHub requests, update download/verification/replacement and unhandled exceptions. The file rotates at 2 MB and keeps five files; Settings → 诊断日志 → 打开目录 opens it directly. The old `%LOCALAPPDATA%\VictoryLauncher\crash.log` is still written as a fallback.
 
 ## Requirements
 

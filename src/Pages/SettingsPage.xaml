@@ -119,10 +119,28 @@
             </Border>
 
             <Border Style="{StaticResource AppCard}" Padding="20,16">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="诊断日志" Style="{StaticResource AppCardTitle}" />
+                    <Rectangle Height="1" Fill="{ThemeResource App.DividerBrush}" />
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="120" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="日志目录" Style="{StaticResource AppCaption}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="LogPathText" Grid.Column="1" Style="{StaticResource AppBody}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <Button Grid.Column="2" Content="打开目录" Style="{StaticResource AppSecondaryButton}" Click="OnOpenLogFolderClick" />
+                    </Grid>
+                    <TextBlock Text="启动、版本检查、下载校验、替换文件和未处理异常都会追加到 launcher.log；文件超过 2 MB 会自动轮转，最多保留 5 份。" Style="{StaticResource AppCaption}" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource AppCard}" Padding="20,16">
                 <StackPanel Spacing="8">
                     <TextBlock Text="关于" Style="{StaticResource AppCardTitle}" />
                     <Rectangle Height="1" Fill="{ThemeResource App.DividerBrush}" />
-                    <TextBlock Text="VIctory Launcher 0.3.1" FontSize="15" FontWeight="SemiBold" />
+                    <TextBlock Text="VIctory Launcher 0.4.0" FontSize="15" FontWeight="SemiBold" />
                     <TextBlock Text="C++/WinRT · WinUI 3 · 自包含 x64；界面语言参考 PCL。" Style="{StaticResource AppCaption}" />
                     <TextBlock Text="这是一个独立前端：它只启动上游的 victory.exe，并读写它公开的设置文件；不包含也不下载任何游戏文件。" Style="{StaticResource AppCaption}" />
                     <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">

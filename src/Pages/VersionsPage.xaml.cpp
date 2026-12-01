@@ -4,6 +4,7 @@
 
 #include "Core/AppContext.h"
 #include "Core/Hash.h"
+#include "Core/Log.h"
 #include "Core/Paths.h"
 #include "Core/Util.h"
 #include "Core/Version.h"
@@ -46,10 +47,12 @@ namespace winrt::VictoryLauncher::implementation
         bool InstallRuntimeFile(const std::wstring& downloaded, const ReleaseInfo& release,
                                 const std::wstring& sha256, std::wstring& error)
         {
+            LogInfo(L"InstallRuntimeFile: tag=" + release.tag + L", sha256=" + sha256);
             auto& context = AppContext::Get();
             if (IsProcessRunning(L"victory.exe"))
             {
                 error = L"victory.exe 正在运行，请先关闭游戏。";
+                LogWarn(L"InstallRuntimeFile refused: victory.exe is running");
                 return false;
             }
 
@@ -63,9 +66,11 @@ namespace winrt::VictoryLauncher::implementation
                 target = JoinPath(RuntimeInstallDirectory(), L"victory.exe");
             }
             std::wstring targetDir = ParentDirectory(target);
+            LogInfo(L"InstallRuntimeFile target: " + target);
             if (!EnsureDirectory(targetDir))
             {
                 error = L"无法创建运行库目录：" + targetDir;
+                LogError(L"InstallRuntimeFile: " + error);
                 return false;
             }
 
@@ -73,6 +78,7 @@ namespace winrt::VictoryLauncher::implementation
             if (!CopyFileW(downloaded.c_str(), staged.c_str(), FALSE))
             {
                 error = Fmt(L"无法写入新版本（%lu）。目标目录可能需要管理员权限。", GetLastError());
+                LogError(L"InstallRuntimeFile: " + error);
                 return false;
             }
 
@@ -98,6 +104,7 @@ namespace winrt::VictoryLauncher::implementation
                     DWORD code = GetLastError();
                     DeleteFileW(staged.c_str());
                     error = Fmt(L"替换 victory.exe 失败（%lu）。请确认游戏未运行，且目录可写。", code);
+                    LogError(L"InstallRuntimeFile ReplaceFile failed: " + error);
                     return false;
                 }
             }
@@ -109,6 +116,7 @@ namespace winrt::VictoryLauncher::implementation
                     DWORD code = GetLastError();
                     DeleteFileW(staged.c_str());
                     error = Fmt(L"写入 victory.exe 失败（%lu）。", code);
+                    LogError(L"InstallRuntimeFile MoveFile failed: " + error);
                     return false;
                 }
             }
@@ -119,6 +127,7 @@ namespace winrt::VictoryLauncher::implementation
             context.State().installedAt = NowStamp();
             context.Save();
             context.RefreshRuntime();
+            LogInfo(L"InstallRuntimeFile completed: " + release.tag);
             return true;
         }
     }
@@ -202,6 +211,8 @@ namespace winrt::VictoryLauncher::implementation
 
     void VersionsPage::CheckUpdates()
     {
+        LogInfo(L"CheckUpdates: start, includePrerelease=" +
+                std::to_wstring(AppContext::Get().State().includePrereleases ? 1 : 0));
         checked_ = true;
         CheckButton().IsEnabled(false);
         LatestStatusText().Text(L"正在检查上游 releases…");
@@ -224,10 +235,19 @@ namespace winrt::VictoryLauncher::implementation
             {
                 result = FetchReleases(includePrerelease);
             }
-            catch (...)
+            catch (winrt::hresult_error const& error)
             {
+                LogException(L"FetchReleases failed", error);
                 result.error = L"检查更新时发生异常，请稍后重试。";
             }
+            catch (...)
+            {
+                LogError(L"FetchReleases failed with unknown exception");
+                result.error = L"检查更新时发生异常，请稍后重试。";
+            }
+            LogInfo(L"CheckUpdates: ok=" + std::to_wstring(result.ok ? 1 : 0) +
+                    L", releases=" + std::to_wstring(result.releases.size()) +
+                    L", error=" + result.error);
             queue.TryEnqueue([weak, result]()
             {
                 if (auto page = weak.get())
@@ -238,10 +258,12 @@ namespace winrt::VictoryLauncher::implementation
                     }
                     catch (winrt::hresult_error const& error)
                     {
+                        LogException(L"ApplyReleases failed", error);
                         page->LatestStatusText().Text(error.message());
                     }
                     catch (...)
                     {
+                        LogError(L"ApplyReleases failed with unknown exception");
                         page->LatestStatusText().Text(L"读取发布信息失败。");
                     }
                 }
@@ -252,6 +274,8 @@ namespace winrt::VictoryLauncher::implementation
     void VersionsPage::ApplyReleases(ReleaseQuery const& query)
     {
         CheckButton().IsEnabled(true);
+        LogInfo(L"ApplyReleases: ok=" + std::to_wstring(query.ok ? 1 : 0) +
+                L", count=" + std::to_wstring(query.releases.size()) + L", error=" + query.error);
         if (!query.ok)
         {
             LatestStatusText().Text(hstring(query.error));
@@ -440,6 +464,8 @@ namespace winrt::VictoryLauncher::implementation
             co_return;
         }
         ReleaseAsset asset = release.assets[assetIndex];
+        LogInfo(L"UpdateToAsync: tag=" + release.tag + L", asset=" + asset.name +
+                L", size=" + std::to_wstring(asset.size) + L", digest=" + asset.digest);
 
         TextBlock notes;
         notes.Text(hstring(CleanNotes(release.body)));
@@ -460,10 +486,17 @@ namespace winrt::VictoryLauncher::implementation
         {
             result = co_await dialog.ShowAsync();
         }
-        catch (...)
+        catch (winrt::hresult_error const& error)
         {
+            LogException(L"Update confirmation dialog failed", error);
             co_return;
         }
+        catch (...)
+        {
+            LogError(L"Update confirmation dialog failed with unknown exception");
+            co_return;
+        }
+        LogInfo(L"UpdateToAsync: dialog result=" + std::to_wstring(static_cast<int>(result)));
         if (result != ContentDialogResult::Primary)
         {
             co_return;
@@ -484,8 +517,15 @@ namespace winrt::VictoryLauncher::implementation
         auto strong = get_strong();
         auto queue = DispatcherQueue();
         std::wstring temp = JoinPath(GetEnv(L"TEMP"), Fmt(L"VictoryLauncher\\victory-%ls.exe", release.tag.c_str()));
-        DownloadProgress progress = [queue, strong](int percent, uint64_t received, uint64_t total)
+        DownloadProgress progress = [queue, strong, logged = 0](int percent, uint64_t received, uint64_t total) mutable
         {
+            if (percent >= logged + 10 || percent == 100)
+            {
+                LogInfo(Fmt(L"Download progress %d%% (%llu / %llu)", percent,
+                            static_cast<unsigned long long>(received),
+                            static_cast<unsigned long long>(total)));
+                logged = percent;
+            }
             queue.TryEnqueue([strong, percent, received, total]()
             {
                 auto self = strong;
@@ -506,19 +546,33 @@ namespace winrt::VictoryLauncher::implementation
             std::wstring error;
             std::wstring sha;
             bool ok = false;
+            LogInfo(L"Download thread started: " + asset.url + L" -> " + temp);
             try
             {
                 ok = DownloadReleaseAsset(asset, temp, progress, cancel, error, sha);
+                LogInfo(L"Download finished: ok=" + std::to_wstring(ok ? 1 : 0) +
+                        L", sha256=" + sha + L", error=" + error);
                 if (ok)
                 {
                     ok = InstallRuntimeFile(temp, release, sha, error);
                     DeleteFileW(temp.c_str());
                 }
             }
-            catch (...)
+            catch (winrt::hresult_error const& exception)
             {
+                LogException(L"Download/install thread failed", exception);
                 ok = false;
                 error = L"更新过程中发生异常，旧版本未被替换。";
+            }
+            catch (...)
+            {
+                LogError(L"Download/install thread failed with unknown exception");
+                ok = false;
+                error = L"更新过程中发生异常，旧版本未被替换。";
+            }
+            if (!ok)
+            {
+                LogError(L"Update failed: " + error);
             }
             queue.TryEnqueue([strong, ok, error, release, sha]()
             {

@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "App.xaml.h"
 #include "MainWindow.xaml.h"
+#include "Core/Log.h"
 #include "Core/Paths.h"
 #include "Core/Util.h"
 
@@ -10,6 +11,9 @@ namespace winrt::VictoryLauncher::implementation
 {
     App::App()
     {
+        ::VictoryLauncher::Core::InitializeLogging(::VictoryLauncher::Core::LauncherLogDirectory(), L"0.4.0");
+        ::VictoryLauncher::Core::InstallCrashHandlers();
+        ::VictoryLauncher::Core::LogInfo(L"App constructor: logging initialized");
         InitializeComponent();
         UnhandledException([](IInspectable const&, UnhandledExceptionEventArgs const& args)
         {
@@ -21,6 +25,7 @@ namespace winrt::VictoryLauncher::implementation
 #endif
             try
             {
+                ::VictoryLauncher::Core::LogCrash(L"WinUI UnhandledException: " + std::wstring(args.Message()));
                 std::wstring path = ::VictoryLauncher::Core::JoinPath(::VictoryLauncher::Core::StateDirectory(), L"crash.log");
                 ::VictoryLauncher::Core::WriteTextFile(path, std::wstring(args.Message()));
             }
@@ -32,6 +37,7 @@ namespace winrt::VictoryLauncher::implementation
 
     void App::OnLaunched(LaunchActivatedEventArgs const&)
     {
+        ::VictoryLauncher::Core::LogInfo(L"OnLaunched: creating main window");
         auto window = winrt::make<MainWindow>();
         window.Activate();
     }

@@ -3,6 +3,7 @@
 #include "SettingsPage.g.cpp"
 
 #include "Core/AppContext.h"
+#include "Core/Log.h"
 #include "Core/Paths.h"
 #include "Core/Util.h"
 #include "MainWindow.xaml.h"
@@ -27,6 +28,7 @@ namespace winrt::VictoryLauncher::implementation
         GamePathText().Text(hstring(state.gameDir.empty() ? L"未选择" : state.gameDir));
         HomePathText().Text(hstring(state.victoryHome.empty() ? Fmt(L"默认：%ls", DefaultVictoryHome().c_str()) : state.victoryHome));
         StatePathText().Text(hstring(StateDirectory()));
+        LogPathText().Text(hstring(LauncherLogDirectory()));
         AutoCheckToggle().IsOn(state.autoUpdateCheck);
         PrereleaseToggle().IsOn(state.includePrereleases);
         if (state.theme == L"dark")
@@ -104,6 +106,12 @@ namespace winrt::VictoryLauncher::implementation
     {
         EnsureDirectory(StateDirectory());
         OpenFolder(StateDirectory());
+    }
+
+    void SettingsPage::OnOpenLogFolderClick(IInspectable const&, RoutedEventArgs const&)
+    {
+        EnsureDirectory(LauncherLogDirectory());
+        OpenFolder(LauncherLogDirectory());
     }
 
     void SettingsPage::OnAutoCheckToggled(IInspectable const&, RoutedEventArgs const&)

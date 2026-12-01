@@ -2,6 +2,7 @@
 #include "Core/AppContext.h"
 #include "Core/F1Settings.h"
 #include "Core/Hash.h"
+#include "Core/Log.h"
 #include "Core/Paths.h"
 #include "Core/Util.h"
 
@@ -112,7 +113,9 @@ namespace VictoryLauncher::Core
 
     void AppContext::Initialize()
     {
+        LogInfo(L"AppContext::Initialize, state file " + StateFile());
         state_ = LoadState(StateFile());
+        LogInfo(L"State loaded: gameDir=" + state_.gameDir + L", runtimePath=" + state_.runtimePath);
 
         // Portable use, PCL style: when the launcher exe sits in the game
         // folder, that folder wins over a stale saved path (unless the saved
@@ -141,12 +144,23 @@ namespace VictoryLauncher::Core
         }
         system_ = ProbeSystem();
         RefreshRuntime();
-        Save();
+        LogInfo(L"Runtime resolved: found=" + std::to_wstring(runtime_.found ? 1 : 0) +
+                L", path=" + runtime_.path + L", bytes=" + std::to_wstring(runtime_.bytes) +
+                L", build=" + runtime_.buildTime + L", tag=" + runtime_.tag);
+        if (!Save())
+        {
+            LogWarn(L"Failed to persist state on initialize: " + StateFile());
+        }
     }
 
     bool AppContext::Save()
     {
-        return SaveState(StateFile(), state_);
+        bool ok = SaveState(StateFile(), state_);
+        if (!ok)
+        {
+            LogWarn(L"Failed to save state: " + StateFile());
+        }
+        return ok;
     }
 
     void AppContext::SetRuntimePath(const std::wstring& path)
@@ -190,6 +204,7 @@ namespace VictoryLauncher::Core
         runtime_.bytes = FileSize(state_.runtimePath);
         ReadPeBuildTime(state_.runtimePath, runtime_.buildTime);
         runtime_.sha256 = Sha256File(state_.runtimePath);
+        LogInfo(L"Runtime SHA-256 " + runtime_.sha256 + L" for " + state_.runtimePath);
         if (!state_.installedSha256.empty() && _wcsicmp(runtime_.sha256.c_str(), state_.installedSha256.c_str()) == 0)
         {
             runtime_.tag = state_.installedTag;
@@ -467,6 +482,7 @@ namespace VictoryLauncher::Core
             return false;
         }
         std::wstring commandLine = QuoteArgument(runtime_.path) + L" " + arguments;
+        LogInfo(L"RunTool: " + commandLine);
         std::wstring environment = BuildEnvironmentBlock();
         std::wstring workingDirectory = ParentDirectory(runtime_.path);
         STARTUPINFOW startup{};
@@ -477,8 +493,10 @@ namespace VictoryLauncher::Core
                             workingDirectory.c_str(), &startup, &process))
         {
             error = Fmt(L"启动失败（错误 %lu）：%ls", GetLastError(), commandLine.c_str());
+            LogError(L"RunTool failed: " + error);
             return false;
         }
+        LogInfo(L"RunTool started, pid " + std::to_wstring(process.dwProcessId));
         CloseHandle(process.hThread);
         CloseHandle(process.hProcess);
         return true;
@@ -516,11 +534,14 @@ namespace VictoryLauncher::Core
             if (!SyncF1Settings(syncError) && !syncError.empty())
             {
                 error = L"无法同步 F1 设置：" + syncError;
+                LogError(L"Launch failed while syncing F1 settings: " + syncError);
                 return false;
             }
+            LogInfo(L"F1 settings synchronized");
         }
 
         std::wstring commandLine = BuildCommandLine(preload);
+        LogInfo(L"Launch command: " + commandLine);
         std::wstring environment = BuildEnvironmentBlock();
         std::wstring workingDirectory = ParentDirectory(runtime_.path);
         STARTUPINFOW startup{};
@@ -530,8 +551,11 @@ namespace VictoryLauncher::Core
         if (!CreateProcessW(runtime_.path.c_str(), commandLine.data(), nullptr, nullptr, FALSE, flags, environment.data(), workingDirectory.c_str(), &startup, &process))
         {
             error = Fmt(L"启动失败（错误 %lu）：%ls", GetLastError(), commandLine.c_str());
+            LogError(L"Launch failed: " + error);
             return false;
         }
+        LogInfo(L"Game launched, pid " + std::to_wstring(process.dwProcessId) +
+                L", working dir " + workingDirectory);
         CloseHandle(process.hThread);
         {
             std::lock_guard<std::mutex> lock(processMutex_);

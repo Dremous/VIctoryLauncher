@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "Core/GitHubClient.h"
 #include "Core/Hash.h"
+#include "Core/Log.h"
 #include "Core/Util.h"
 
 using namespace winrt::Windows::Data::Json;
@@ -99,6 +100,9 @@ namespace VictoryLauncher::Core
     ReleaseQuery FetchReleases(bool includePrerelease, int maxCount)
     {
         ReleaseQuery result;
+        LogInfo(L"FetchReleases: request api.github.com" + std::wstring(kRepoApiPath) +
+                L", includePrerelease=" + std::to_wstring(includePrerelease ? 1 : 0) +
+                L", GITHUB_TOKEN=" + std::to_wstring(GetEnv(L"GITHUB_TOKEN").empty() ? 0 : 1));
         HttpHandle session;
         session.handle = WinHttpOpen(L"VictoryLauncher/1.0 (+https://github.com/Dremous/VIctoryLauncher)",
                                      WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
@@ -106,6 +110,7 @@ namespace VictoryLauncher::Core
         if (!session.handle)
         {
             result.error = Fmt(L"WinHTTP 初始化失败（%lu）", GetLastError());
+            LogError(L"FetchReleases: " + result.error);
             return result;
         }
         WinHttpSetTimeouts(session.handle, 15000, 15000, 30000, 60000);
@@ -115,6 +120,7 @@ namespace VictoryLauncher::Core
         if (!connect.handle)
         {
             result.error = Fmt(L"无法连接 api.github.com（%lu）", GetLastError());
+            LogError(L"FetchReleases: " + result.error);
             return result;
         }
         HttpHandle request;
@@ -123,6 +129,7 @@ namespace VictoryLauncher::Core
         if (!request.handle)
         {
             result.error = Fmt(L"创建请求失败（%lu）", GetLastError());
+            LogError(L"FetchReleases: " + result.error);
             return result;
         }
 
@@ -139,9 +146,11 @@ namespace VictoryLauncher::Core
             !WinHttpReceiveResponse(request.handle, nullptr))
         {
             result.error = Fmt(L"请求 GitHub 失败（%lu）", GetLastError());
+            LogError(L"FetchReleases: " + result.error);
             return result;
         }
         result.status = QueryStatus(request.handle);
+        LogInfo(L"FetchReleases: HTTP status " + std::to_wstring(result.status));
         std::wstring body = ReadResponse(request.handle, result.error);
         if (!result.error.empty())
         {
@@ -151,6 +160,7 @@ namespace VictoryLauncher::Core
         {
             result.error = Fmt(L"GitHub 返回 HTTP %d。%ls", result.status,
                                result.status == 403 || result.status == 429 ? L"API 速率受限，可设置 GITHUB_TOKEN 环境变量后重试。" : L"");
+            LogError(L"FetchReleases: " + result.error);
             return result;
         }
 
@@ -201,9 +211,11 @@ namespace VictoryLauncher::Core
                 }
             }
             result.ok = true;
+            LogInfo(L"FetchReleases: parsed " + std::to_wstring(result.releases.size()) + L" release(s)");
         }
-        catch (winrt::hresult_error const&)
+        catch (winrt::hresult_error const& exception)
         {
+            LogException(L"Parse GitHub releases failed", exception);
             result.error = L"GitHub 返回内容无法解析为 release 列表。";
         }
         return result;
@@ -260,9 +272,11 @@ namespace VictoryLauncher::Core
             return false;
         }
         int status = QueryStatus(request.handle);
+        LogInfo(L"DownloadReleaseAsset: HTTP " + std::to_wstring(status) + L", url " + asset.downloadUrl);
         if (status != 200)
         {
             error = Fmt(L"下载返回 HTTP %d。", status);
+            LogError(L"DownloadReleaseAsset: " + error);
             return false;
         }
 

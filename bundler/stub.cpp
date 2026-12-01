@@ -1,15 +1,17 @@
 // Single-file launcher stub.
 // The WinUI 3 app and its self-contained Windows App SDK runtime live inside
-// this executable as one RCDATA payload. On first launch the payload is
-// unpacked to VictoryLauncher.runtime\<version> beside the exe, then the UI process
-// is started with VICTORY_LAUNCHER_DIR pointing back at the folder the user
-// actually put this exe in (normally the game folder).
+// this executable as one RCDATA payload. The payload is unpacked once into a
+// FIXED folder: <exe dir>\VictoryLauncher.runtime\app. A fingerprint marker
+// makes a new exe replace that folder instead of creating a new versioned one.
+// Logs from both this stub and the UI live in VictoryLauncher.runtime\log.
 
 #include <windows.h>
 #include <shellapi.h>
 #include <shlobj.h>
 #include <shlwapi.h>
 
+#include <filesystem>
+#include <fstream>
 #include <iterator>
 #include <string>
 #include <vector>
@@ -17,7 +19,8 @@
 namespace
 {
     constexpr int kPayloadResourceId = 256;
-    constexpr wchar_t kAppVersion[] = L"0.3.1";
+    constexpr wchar_t kAppVersion[] = L"0.4.0";
+    constexpr const char* kAppVersionUtf8 = "0.4.0";
 
     std::wstring Join(const std::wstring& a, const std::wstring& b)
     {
@@ -49,6 +52,41 @@ namespace
         return CreateDirectoryW(path.c_str(), nullptr) != FALSE || GetLastError() == ERROR_ALREADY_EXISTS;
     }
 
+    std::string Utf8FromWide(const std::wstring& text)
+    {
+        if (text.empty()) return {};
+        int bytes = WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()),
+                                        nullptr, 0, nullptr, nullptr);
+        std::string out(static_cast<size_t>(bytes), '\0');
+        WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()),
+                            out.data(), bytes, nullptr, nullptr);
+        return out;
+    }
+
+    void AppendLog(const std::wstring& logDirectory, const wchar_t* level, const std::wstring& message)
+    {
+        EnsureDirectory(logDirectory);
+
+        SYSTEMTIME time{};
+        GetLocalTime(&time);
+        wchar_t stamp[64]{};
+        swprintf_s(stamp, L"%04u-%02u-%02u %02u:%02u:%02u.%03u",
+                   time.wYear, time.wMonth, time.wDay, time.wHour, time.wMinute,
+                   time.wSecond, time.wMilliseconds);
+
+        std::wstring line = std::wstring(stamp) + L" [" + level + L"] [stub] " + message + L"\r\n";
+        std::string utf8 = Utf8FromWide(line);
+
+        const std::wstring path = Join(logDirectory, L"launcher.log");
+        HANDLE file = CreateFileW(path.c_str(), FILE_APPEND_DATA,
+                                  FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                  nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (file == INVALID_HANDLE_VALUE) return;
+        DWORD written = 0;
+        WriteFile(file, utf8.data(), static_cast<DWORD>(utf8.size()), &written, nullptr);
+        CloseHandle(file);
+    }
+
     std::string ReadResource(int id, DWORD& size)
     {
         HRSRC resource = FindResourceW(nullptr, MAKEINTRESOURCEW(id), RT_RCDATA);
@@ -72,75 +110,187 @@ namespace
         return ok && static_cast<size_t>(written) == bytes.size();
     }
 
-    bool RunProcess(std::wstring commandLine, const std::wstring& workingDirectory)
+    std::string ReadFileBytes(const std::wstring& path)
+    {
+        std::ifstream stream(std::filesystem::path(path), std::ios::binary);
+        if (!stream) return {};
+        return std::string(std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>());
+    }
+
+    std::string Fingerprint(const std::string& payload)
+    {
+        uint64_t hash = 1469598103934665603ull;
+        for (unsigned char byte : payload)
+        {
+            hash ^= byte;
+            hash *= 1099511628211ull;
+        }
+        char buffer[64]{};
+        sprintf_s(buffer, "%s|%zu|%016llX", kAppVersionUtf8, payload.size(),
+                  static_cast<unsigned long long>(hash));
+        return buffer;
+    }
+
+    bool RunProcess(std::wstring commandLine, const std::wstring& workingDirectory, DWORD& exitCode)
     {
         STARTUPINFOW startup{};
         startup.cb = sizeof(startup);
         PROCESS_INFORMATION process{};
         std::wstring mutableCommand = commandLine;
+        exitCode = 1;
         if (!CreateProcessW(nullptr, mutableCommand.data(), nullptr, nullptr, FALSE,
                             CREATE_NO_WINDOW, nullptr, workingDirectory.c_str(),
                             &startup, &process))
         {
+            exitCode = GetLastError();
             return false;
         }
         WaitForSingleObject(process.hProcess, INFINITE);
-        DWORD exitCode = 1;
         GetExitCodeProcess(process.hProcess, &exitCode);
         CloseHandle(process.hThread);
         CloseHandle(process.hProcess);
         return exitCode == 0;
     }
 
-    bool ExtractPayload(const std::wstring& appDirectory, const std::wstring& workDirectory)
-    {
-        const std::wstring marker = Join(appDirectory, L".payload-" + std::wstring(kAppVersion));
-        if (FileExists(marker) && FileExists(Join(appDirectory, L"VictoryLauncher.exe")))
-        {
-            return true;
-        }
 
-        if (!EnsureDirectory(appDirectory) || !EnsureDirectory(workDirectory))
+    bool LooksLikeLegacyVersionFolder(const std::wstring& name)
+    {
+        if (name.empty())
         {
             return false;
         }
+        bool hasDigit = false;
+        for (wchar_t ch : name)
+        {
+            if (ch >= L'0' && ch <= L'9')
+            {
+                hasDigit = true;
+            }
+            else if (ch != L'.')
+            {
+                return false;
+            }
+        }
+        return hasDigit;
+    }
 
+    void CleanLegacyRuntimeFolders(const std::wstring& workDirectory, const std::wstring& logDirectory)
+    {
+        std::vector<std::filesystem::path> removable;
+        std::error_code error;
+        for (auto it = std::filesystem::directory_iterator(std::filesystem::path(workDirectory), error);
+             !error && it != std::filesystem::directory_iterator(); it.increment(error))
+        {
+            const auto& entry = *it;
+            const std::wstring name = entry.path().filename().wstring();
+            if (entry.is_directory(error))
+            {
+                if (LooksLikeLegacyVersionFolder(name))
+                {
+                    removable.push_back(entry.path());
+                }
+            }
+            else if (name.rfind(L"payload-", 0) == 0 && entry.path().extension() == L".zip")
+            {
+                removable.push_back(entry.path());
+            }
+        }
+        for (const auto& path : removable)
+        {
+            std::filesystem::remove_all(path, error);
+            AppendLog(logDirectory, L"INFO", L"removed legacy runtime entry " + path.wstring());
+        }
+    }
+
+    bool ExtractPayload(const std::wstring& appDirectory, const std::wstring& workDirectory,
+                        const std::wstring& logDirectory)
+    {
         DWORD payloadSize = 0;
         std::string payload = ReadResource(kPayloadResourceId, payloadSize);
         if (payload.empty())
         {
+            AppendLog(logDirectory, L"ERROR", L"RCDATA payload 256 is missing or empty");
             return false;
         }
 
-        const std::wstring zipPath = Join(workDirectory, L"payload-" + std::wstring(kAppVersion) + L".zip");
+        const std::string expected = Fingerprint(payload);
+        const std::wstring marker = Join(appDirectory, L".payload");
+        const bool appPresent = FileExists(Join(appDirectory, L"VictoryLauncher.exe"));
+        if (appPresent && ReadFileBytes(marker) == expected)
+        {
+            AppendLog(logDirectory, L"INFO", L"runtime payload is current, reusing " + appDirectory);
+            return true;
+        }
+
+        AppendLog(logDirectory, L"INFO",
+                  L"runtime payload changed (or first run), preparing fixed app dir " + appDirectory);
+
+        std::error_code removeError;
+        std::filesystem::remove_all(std::filesystem::path(appDirectory), removeError);
+        if (removeError || FileExists(appDirectory))
+        {
+            AppendLog(logDirectory, L"ERROR",
+                      L"cannot clear old runtime; another launcher may still be running. error " +
+                          std::to_wstring(removeError.value()));
+            return false;
+        }
+        if (!EnsureDirectory(appDirectory) || !EnsureDirectory(workDirectory))
+        {
+            AppendLog(logDirectory, L"ERROR", L"cannot create runtime directories");
+            return false;
+        }
+        CleanLegacyRuntimeFolders(workDirectory, logDirectory);
+
+        const std::wstring zipPath = Join(workDirectory, L"payload.zip");
         const std::wstring tarPath = L"C:\\Windows\\System32\\tar.exe";
         const std::wstring powershell = L"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe";
 
         bool ok = false;
-        if (WriteFileBytes(zipPath, payload))
+        DWORD exitCode = 0;
+        if (!WriteFileBytes(zipPath, payload))
         {
-            if (FileExists(tarPath))
-            {
-                ok = RunProcess(L"\"" + tarPath + L"\" -xf \"" + zipPath + L"\" -C \"" + appDirectory + L"\"",
-                                workDirectory);
-            }
-            else if (FileExists(powershell))
-            {
-                ok = RunProcess(L"\"" + powershell + L"\" -NoProfile -NonInteractive -Command \"Expand-Archive -LiteralPath '" +
-                                    zipPath + L"' -DestinationPath '" + appDirectory + L"' -Force\"",
-                                workDirectory);
-            }
-            DeleteFileW(zipPath.c_str());
+            AppendLog(logDirectory, L"ERROR", L"cannot write temporary payload.zip, error " +
+                                                   std::to_wstring(GetLastError()));
         }
-
-        if (!ok || !FileExists(Join(appDirectory, L"VictoryLauncher.exe")))
+        else if (FileExists(tarPath))
         {
+            AppendLog(logDirectory, L"INFO", L"extracting payload with tar.exe");
+            ok = RunProcess(L"\"" + tarPath + L"\" -xf \"" + zipPath + L"\" -C \"" + appDirectory + L"\"",
+                            workDirectory, exitCode);
+            if (!ok)
+            {
+                AppendLog(logDirectory, L"ERROR", L"tar extraction failed, exit code " + std::to_wstring(exitCode));
+            }
+        }
+        else if (FileExists(powershell))
+        {
+            AppendLog(logDirectory, L"INFO", L"extracting payload with Expand-Archive fallback");
+            ok = RunProcess(L"\"" + powershell + L"\" -NoProfile -NonInteractive -Command \"Expand-Archive -LiteralPath '" +
+                                zipPath + L"' -DestinationPath '" + appDirectory + L"' -Force\"",
+                            workDirectory, exitCode);
+            if (!ok)
+            {
+                AppendLog(logDirectory, L"ERROR", L"Expand-Archive failed, exit code " + std::to_wstring(exitCode));
+            }
+        }
+        else
+        {
+            AppendLog(logDirectory, L"ERROR", L"neither tar.exe nor powershell.exe is available");
+        }
+        DeleteFileW(zipPath.c_str());
+
+        const std::wstring appExe = Join(appDirectory, L"VictoryLauncher.exe");
+        if (!ok || !FileExists(appExe))
+        {
+            AppendLog(logDirectory, L"ERROR", L"runtime extraction incomplete; missing " + appExe);
             return false;
         }
 
-        HANDLE markerFile = CreateFileW(marker.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
-                                        FILE_ATTRIBUTE_NORMAL, nullptr);
-        if (markerFile != INVALID_HANDLE_VALUE) CloseHandle(markerFile);
+        if (!WriteFileBytes(marker, expected))
+        {
+            AppendLog(logDirectory, L"WARN", L"cannot write payload fingerprint marker; next launch will unpack again");
+        }
+        AppendLog(logDirectory, L"INFO", L"runtime unpacked successfully, fingerprint " + std::wstring(expected.begin(), expected.end()));
         return true;
     }
 }
@@ -158,12 +308,18 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
     }
 
     const std::wstring workDirectory = Join(launcherDirectory, L"VictoryLauncher.runtime");
-    const std::wstring appDirectory = Join(workDirectory, kAppVersion);
+    const std::wstring appDirectory = Join(workDirectory, L"app");
+    const std::wstring logDirectory = Join(workDirectory, L"log");
+    SetEnvironmentVariableW(L"VICTORY_LAUNCHER_LOG_DIR", logDirectory.c_str());
 
-    if (!ExtractPayload(appDirectory, workDirectory))
+    AppendLog(logDirectory, L"INFO", L"stub starting, launcher dir " + launcherDirectory);
+
+    if (!ExtractPayload(appDirectory, workDirectory, logDirectory))
     {
+        AppendLog(logDirectory, L"ERROR", L"runtime preparation failed, launcher cannot start");
         MessageBoxW(nullptr,
-                    L"无法解包启动器运行时。\r\n请确认启动器所在目录可写，且系统的 tar.exe 可用。",
+                    L"无法解包启动器运行时。\r\n请确认启动器所在目录可写，且系统的 tar.exe 可用。\r\n"
+                    L"如果启动器已经打开，请先关闭再试。\r\n\r\n诊断日志：VictoryLauncher.runtime\\log\\launcher.log",
                     L"VIctory Launcher", MB_ICONERROR);
         return 1;
     }
@@ -189,10 +345,15 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
     if (!CreateProcessW(nullptr, commandLine.data(), nullptr, nullptr, FALSE, 0, nullptr,
                         appDirectory.c_str(), &startup, &process))
     {
-        MessageBoxW(nullptr, L"无法启动 VIctory Launcher 界面进程。", L"VIctory Launcher", MB_ICONERROR);
+        const DWORD error = GetLastError();
+        AppendLog(logDirectory, L"ERROR", L"failed to start UI process, error " + std::to_wstring(error));
+        MessageBoxW(nullptr,
+                    L"无法启动 VIctory Launcher 界面进程。\r\n诊断日志：VictoryLauncher.runtime\\log\\launcher.log",
+                    L"VIctory Launcher", MB_ICONERROR);
         return 1;
     }
 
+    AppendLog(logDirectory, L"INFO", L"UI process started, pid " + std::to_wstring(process.dwProcessId));
     CloseHandle(process.hThread);
     CloseHandle(process.hProcess);
     return 0;

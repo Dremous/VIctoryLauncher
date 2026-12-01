@@ -2,6 +2,7 @@
 #include "Pages/LogsPage.xaml.h"
 #include "LogsPage.g.cpp"
 
+#include "Core/Log.h"
 #include "Core/Paths.h"
 #include "Core/SystemProbe.h"
 #include "Core/Util.h"
@@ -38,10 +39,14 @@ namespace winrt::VictoryLauncher::implementation
 
         std::wstring directory = JoinPath(DefaultVictoryHome(), L"logs");
         std::vector<LogEntry> entries;
-        WIN32_FIND_DATAW data{};
-        HANDLE find = FindFirstFileW(JoinPath(directory, L"*.log").c_str(), &data);
-        if (find != INVALID_HANDLE_VALUE)
+        auto scan = [&entries](const std::wstring& folder, const std::wstring& prefix)
         {
+            WIN32_FIND_DATAW data{};
+            HANDLE find = FindFirstFileW(JoinPath(folder, L"*.log").c_str(), &data);
+            if (find == INVALID_HANDLE_VALUE)
+            {
+                return;
+            }
             do
             {
                 if (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
@@ -49,14 +54,16 @@ namespace winrt::VictoryLauncher::implementation
                     continue;
                 }
                 LogEntry entry;
-                entry.name = data.cFileName;
-                entry.path = JoinPath(directory, data.cFileName);
+                entry.name = prefix + data.cFileName;
+                entry.path = JoinPath(folder, data.cFileName);
                 entry.size = (static_cast<uint64_t>(data.nFileSizeHigh) << 32) | data.nFileSizeLow;
                 entry.modified = data.ftLastWriteTime;
                 entries.push_back(entry);
             } while (FindNextFileW(find, &data));
             FindClose(find);
-        }
+        };
+        scan(directory, L"");
+        scan(LauncherLogDirectory(), L"[启动器] ");
         std::sort(entries.begin(), entries.end(), [](const LogEntry& a, const LogEntry& b)
         {
             return CompareFileTime(&a.modified, &b.modified) > 0;
@@ -79,7 +86,7 @@ namespace winrt::VictoryLauncher::implementation
             loading_ = false;
             LogTitleText().Text(L"还没有日志");
             LogPathText().Text(hstring(directory));
-            LogText().Text(L"启动一次游戏后，victory.exe 会在这里写入日志。");
+            LogText().Text(L"启动一次游戏，或打开启动器后，这里会出现对应的日志。");
         }
     }
 
@@ -139,6 +146,12 @@ namespace winrt::VictoryLauncher::implementation
         std::wstring directory = JoinPath(DefaultVictoryHome(), L"logs");
         EnsureDirectory(directory);
         OpenFolder(directory);
+    }
+
+    void LogsPage::OnOpenLauncherFolderClick(IInspectable const&, RoutedEventArgs const&)
+    {
+        EnsureDirectory(LauncherLogDirectory());
+        OpenFolder(LauncherLogDirectory());
     }
 
     void LogsPage::OnLogSelectionChanged(IInspectable const&, SelectionChangedEventArgs const&)

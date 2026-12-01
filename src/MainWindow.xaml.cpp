@@ -3,6 +3,7 @@
 #include "MainWindow.g.cpp"
 
 #include "Core/AppContext.h"
+#include "Core/Log.h"
 #include "Core/Paths.h"
 #include "Core/Util.h"
 #include "Pages/LaunchPage.xaml.h"
@@ -38,9 +39,11 @@ namespace winrt::VictoryLauncher::implementation
 
     MainWindow::MainWindow()
     {
+        LogInfo(L"MainWindow: InitializeComponent");
         InitializeComponent();
         g_current = this;
 
+        LogInfo(L"MainWindow: initializing app context");
         AppContext::Get().Initialize();
         ApplyTheme();
 
@@ -52,6 +55,7 @@ namespace winrt::VictoryLauncher::implementation
         // window keeps the same logical size on 1080p, 1440p and 4K displays
         // instead of shrinking to a postage stamp at 150%/200% scaling.
         const double scale = static_cast<double>(GetDpiForWindow(WindowHandle())) / 96.0;
+        LogInfo(Fmt(L"MainWindow: dpi scale %.2f, work area %dx%d", scale, work.Width, work.Height));
         int width = static_cast<int>(1280.0 * scale);
         int height = static_cast<int>(820.0 * scale);
         width = (std::min)(width, work.Width - 24);
@@ -60,6 +64,7 @@ namespace winrt::VictoryLauncher::implementation
         height = (std::max)(height, 620);
         window.Resize({width, height});
         window.Move({work.X + (work.Width - width) / 2, work.Y + (work.Height - height) / 2});
+        LogInfo(Fmt(L"MainWindow: final window %dx%d physical pixels", width, height));
 
         ExtendsContentIntoTitleBar(true);
         SetTitleBar(TitleBarDragRegion());
@@ -115,6 +120,7 @@ namespace winrt::VictoryLauncher::implementation
 
     void MainWindow::SelectPage(int index)
     {
+        LogInfo(Fmt(L"Navigate: page index %d", index));
         std::array<Button, 6> buttons{NavLaunch(), NavVersions(), NavGraphics(), NavAdvanced(), NavLogs(), NavSettings()};
         for (size_t i = 0; i < buttons.size(); ++i)
         {
@@ -192,13 +198,16 @@ namespace winrt::VictoryLauncher::implementation
     void MainWindow::StartGame(bool preload)
     {
         auto& context = AppContext::Get();
+        LogInfo(Fmt(L"Launch requested: preload=%d", preload ? 1 : 0));
         if (!context.CanLaunch())
         {
+            LogWarn(L"Launch rejected: runtime or game directory is not configured");
             ShowMessage(L"还不能启动", L"请先选择 victory.exe，并选择包含 game_scarlett_master.exe 的游戏目录。");
             return;
         }
         if (context.IsGameRunning())
         {
+            LogWarn(L"Launch rejected: game already running");
             ShowMessage(L"游戏已在运行", L"请先关闭当前的游戏窗口。");
             return;
         }
@@ -206,6 +215,7 @@ namespace winrt::VictoryLauncher::implementation
         std::wstring error;
         if (!context.Launch(preload, error))
         {
+            LogError(L"Launch failed: " + error);
             ShowMessage(L"启动失败", error);
             UpdateLeftPanel();
             return;
@@ -216,6 +226,7 @@ namespace winrt::VictoryLauncher::implementation
         TitleStatusText().Text(preload ? L"预载着色器" : L"游戏运行中");
 
         DWORD pid = context.LastProcessId();
+        LogInfo(L"Launch succeeded, game pid " + std::to_wstring(pid));
         auto queue = DispatcherQueue();
         std::thread([this, pid, queue]()
         {
@@ -225,6 +236,7 @@ namespace winrt::VictoryLauncher::implementation
                 WaitForSingleObject(process, INFINITE);
                 CloseHandle(process);
             }
+            LogInfo(L"Game process exited");
             queue.TryEnqueue([this]()
             {
                 OnGameExited();
@@ -331,6 +343,7 @@ namespace winrt::VictoryLauncher::implementation
 
     winrt::fire_and_forget MainWindow::ShowMessage(std::wstring title, std::wstring text)
     {
+        LogWarn(L"Dialog: " + title + L" - " + text);
         ContentDialog dialog;
         dialog.Title(box_value(hstring(title)));
         dialog.Content(box_value(hstring(text)));
@@ -343,8 +356,13 @@ namespace winrt::VictoryLauncher::implementation
         {
             co_await dialog.ShowAsync();
         }
+        catch (winrt::hresult_error const& error)
+        {
+            LogException(L"ContentDialog.ShowAsync failed", error);
+        }
         catch (...)
         {
+            LogError(L"ContentDialog.ShowAsync failed with unknown exception");
         }
     }
 }

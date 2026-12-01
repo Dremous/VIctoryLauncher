@@ -20,11 +20,12 @@
             </Grid.RowDefinitions>
             <StackPanel Spacing="3">
                 <TextBlock Text="日志" Style="{StaticResource AppSectionTitle}" />
-                <TextBlock Text="victory.exe 每次启动都会写一份日志。" Style="{StaticResource AppPageDescription}" />
+                <TextBlock Text="这里同时列出 victory.exe 的运行日志和启动器自身的诊断日志。" Style="{StaticResource AppPageDescription}" />
             </StackPanel>
             <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
                 <Button Content="刷新" Style="{StaticResource AppSecondaryButton}" Click="OnRefreshClick" />
-                <Button Content="打开目录" Style="{StaticResource AppSecondaryButton}" Click="OnOpenFolderClick" />
+                <Button Content="游戏日志目录" Style="{StaticResource AppSecondaryButton}" Click="OnOpenFolderClick" />
+                <Button Content="启动器日志目录" Style="{StaticResource AppSecondaryButton}" Click="OnOpenLauncherFolderClick" />
             </StackPanel>
             <Border Grid.Row="2" Style="{StaticResource AppCard}" Padding="0">
                 <Grid>
