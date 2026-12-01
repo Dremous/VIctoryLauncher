@@ -10,12 +10,13 @@
 #include "MainWindow.xaml.h"
 
 using namespace winrt;
+using namespace winrt::Microsoft::UI;
 using namespace winrt::Microsoft::UI::Xaml;
 using namespace winrt::Microsoft::UI::Xaml::Controls;
 using namespace winrt::Microsoft::UI::Xaml::Controls::Primitives;
 using namespace winrt::Microsoft::UI::Xaml::Media;
-using namespace winrt::Windows::UI;
-using namespace VictoryLauncher::Core;
+using winrt::Windows::UI::ColorHelper;
+using namespace ::VictoryLauncher::Core;
 
 namespace winrt::VictoryLauncher::implementation
 {
@@ -83,7 +84,6 @@ namespace winrt::VictoryLauncher::implementation
         RtToggle().IsOn(g.rayTracing);
         HwRtToggle().IsOn(g.hardwareRayTracing);
         PreloadToggle().IsOn(g.preloadShaders);
-        Fix8gbToggle().IsOn(g.fix8gb);
         MfgToggle().IsOn(g.mfgUnlocker);
         ForceMfgToggle().IsOn(g.forceMfg);
         MovieGateToggle().IsOn(g.movieGate);
@@ -219,7 +219,6 @@ namespace winrt::VictoryLauncher::implementation
         else if (name == L"rt") g.rayTracing = on;
         else if (name == L"hwrt") g.hardwareRayTracing = on;
         else if (name == L"preload") g.preloadShaders = on;
-        else if (name == L"fix8gb") g.fix8gb = on;
         else if (name == L"mfg") g.mfgUnlocker = on;
         else if (name == L"forcefg") g.forceMfg = on;
         else if (name == L"moviegate") g.movieGate = on;

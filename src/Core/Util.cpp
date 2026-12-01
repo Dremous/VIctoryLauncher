@@ -223,7 +223,9 @@ namespace VictoryLauncher::Core
         {
             return {};
         }
-        std::string bytes((std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()));
+        std::istreambuf_iterator<char> bytesBegin(stream);
+        std::istreambuf_iterator<char> bytesEnd;
+        std::string bytes(bytesBegin, bytesEnd);
         if (bytes.size() >= 3 && bytes[0] == '\xEF' && bytes[1] == '\xBB' && bytes[2] == '\xBF')
         {
             bytes.erase(0, 3);

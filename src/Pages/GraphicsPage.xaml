@@ -253,7 +253,7 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel Spacing="2">
                             <TextBlock Text="纹理预算" FontSize="13" />
-                            <TextBlock Text="VICTORY_TEXTURE_ROOM_PERCENT；自动时交给游戏判断。" Style="{StaticResource AppCaption}" />
+                            <TextBlock Text="VICTORY_TEXTURE_ROOM_PERCENT；8 GB 显存建议 75–80%。" Style="{StaticResource AppCaption}" />
                         </StackPanel>
                         <ComboBox Grid.Column="1" x:Name="TextureCombo" Tag="texture" SelectionChanged="OnComboChanged" HorizontalAlignment="Stretch">
                             <ComboBoxItem Content="自动" Tag="0" />
@@ -292,13 +292,6 @@
                         <ToggleSwitch x:Name="PreloadToggle" Tag="preload" Toggled="OnToggleChanged" HorizontalAlignment="Right" />
                     </Grid>
 
-                    <Grid>
-                        <StackPanel Spacing="2">
-                            <TextBlock Text="8 GB 显存修复" FontSize="13" />
-                            <TextBlock Text="强制纹理降级与灰色 NULL 颜色，牺牲一点画质换稳定。" Style="{StaticResource AppCaption}" />
-                        </StackPanel>
-                        <ToggleSwitch x:Name="Fix8gbToggle" Tag="fix8gb" Toggled="OnToggleChanged" HorizontalAlignment="Right" />
-                    </Grid>
                 </StackPanel>
             </Border>
 

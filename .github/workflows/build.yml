@@ -25,6 +25,18 @@ jobs:
       - name: Build (Release x64)
         run: msbuild VictoryLauncher.sln -p:Configuration=Release -p:Platform=x64 -p:WindowsAppSDKSelfContained=true -m
 
+
+      - name: Dump generated XAML headers
+        if: always()
+        shell: pwsh
+        run: |
+          Get-ChildItem -Recurse "src/Generated Files" -Filter *.g.h -ErrorAction SilentlyContinue | Select-Object FullName, Length
+          $page = Get-ChildItem -Recurse src -Filter "AdvancedPage*.g.h" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($page) {
+            Write-Host "PAGE HEADER: $($page.FullName)"
+            Get-Content $page.FullName -TotalCount 100
+          }
+
       - name: Collect output
         shell: pwsh
         run: |

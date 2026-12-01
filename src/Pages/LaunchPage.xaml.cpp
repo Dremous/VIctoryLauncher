@@ -10,11 +10,12 @@
 #include "MainWindow.xaml.h"
 
 using namespace winrt;
+using namespace winrt::Microsoft::UI;
 using namespace winrt::Microsoft::UI::Xaml;
 using namespace winrt::Microsoft::UI::Xaml::Media;
 using namespace winrt::Microsoft::UI::Xaml::Shapes;
-using namespace winrt::Windows::UI;
-using namespace VictoryLauncher::Core;
+using winrt::Windows::UI::ColorHelper;
+using namespace ::VictoryLauncher::Core;
 
 namespace winrt::VictoryLauncher::implementation
 {
@@ -129,7 +130,6 @@ namespace winrt::VictoryLauncher::implementation
             graphics.fullscreen = true;
             graphics.textureRoomPercent = 0;
             graphics.pipelineWorkers = 0;
-            graphics.fix8gb = false;
         }
         else if (preset == 1)
         {
@@ -142,7 +142,6 @@ namespace winrt::VictoryLauncher::implementation
             graphics.fullscreen = true;
             graphics.textureRoomPercent = 80;
             graphics.pipelineWorkers = 4;
-            graphics.fix8gb = false;
         }
         else
         {
@@ -153,9 +152,8 @@ namespace winrt::VictoryLauncher::implementation
             graphics.frameGenerationType = L"auto";
             graphics.fpsCap = 30;
             graphics.fullscreen = false;
-            graphics.textureRoomPercent = 0;
-            graphics.pipelineWorkers = 0;
-            graphics.fix8gb = false;
+            graphics.textureRoomPercent = 70;
+            graphics.pipelineWorkers = 4;
         }
         context.Save();
         Reload();

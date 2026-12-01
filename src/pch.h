@@ -12,6 +12,7 @@
 #include <restrictederrorinfo.h>
 #include <hstring.h>
 #include <shobjidl_core.h>
+#include <shellapi.h>
 #include <winternl.h>
 #include <bcrypt.h>
 #include <dxgi1_6.h>

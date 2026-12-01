@@ -3,18 +3,87 @@
     x:Class="VictoryLauncher.AdvancedPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Background="{ThemeResource App.WindowBackgroundBrush}">
+    Background="{ThemeResource App.WindowBackgroundBrush}"
+    Loaded="OnLoaded">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="24,20,24,28" Spacing="16" MaxWidth="1020" HorizontalAlignment="Left">
             <StackPanel Spacing="3">
                 <TextBlock Text="高级" Style="{StaticResource AppSectionTitle}" />
-                <TextBlock Text="F1 菜单的全部开关与自定义环境变量。" Style="{StaticResource AppPageDescription}" />
+                <TextBlock Text="给愿意读日志的人：原生命令行、额外环境变量与维护操作。" Style="{StaticResource AppPageDescription}" />
             </StackPanel>
-            <Border Style="{StaticResource AppCard}" Padding="20">
-                <StackPanel Spacing="8">
-                    <TextBlock Text="高级页正在接入" Style="{StaticResource AppCardTitle}" />
-                    <TextBlock Text="这里将按「画面 / 显示 / 光照 / 性能 / 实验」分组列出开关，并提供额外参数与 NAME=VALUE 环境变量编辑。" Style="{StaticResource AppBody}" />
+
+            <Border Style="{StaticResource AppCard}" Padding="20,16">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="原生尺寸覆盖" Style="{StaticResource AppCardTitle}" />
+                    <TextBlock Text="对应 VICTORY_NATIVE_SIZE=WxH，范围 1280–7680。留空表示交给游戏根据档位决定。" Style="{StaticResource AppCaption}" />
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="200" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="NativeSizeBox" PlaceholderText="例如 1920x1080" />
+                        <Button Grid.Column="1" Content="应用" Style="{StaticResource AppSecondaryButton}" Click="OnApplyNativeSizeClick" />
+                        <TextBlock x:Name="NativeSizeStatus" Grid.Column="2" Style="{StaticResource AppCaption}" VerticalAlignment="Center" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource AppCard}" Padding="20,16">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="额外环境变量" Style="{StaticResource AppCardTitle}" />
+                    <TextBlock Text="每行一条 NAME=VALUE。只对 victory.exe 生效，不会污染系统环境；未知变量可能让游戏崩溃，请按日志说明使用。" Style="{StaticResource AppCaption}" />
+                    <TextBox x:Name="EnvBox" AcceptsReturn="True" TextWrapping="Wrap" Height="120" FontFamily="Cascadia Mono, Consolas" FontSize="12" PlaceholderText="VICTORY_ASYNC_LOG=1" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="保存环境变量" Style="{StaticResource AppPrimaryButton}" Click="OnSaveEnvClick" />
+                        <Button Content="清空" Style="{StaticResource AppSecondaryButton}" Click="OnClearEnvClick" />
+                        <TextBlock x:Name="EnvStatus" Style="{StaticResource AppCaption}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource AppCard}" Padding="20,16">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="额外 --set 开关" Style="{StaticResource AppCardTitle}" />
+                    <TextBlock Text="每行一条 VICTORY_NAME=VALUE，会作为 --set 追加到播放命令。适合 F1 菜单里还没有暴露的实验开关。" Style="{StaticResource AppCaption}" />
+                    <TextBox x:Name="SwitchesBox" AcceptsReturn="True" TextWrapping="Wrap" Height="120" FontFamily="Cascadia Mono, Consolas" FontSize="12" PlaceholderText="VICTORY_CARD_ROOM_FOR_BUFFERS=1" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="保存开关" Style="{StaticResource AppPrimaryButton}" Click="OnSaveSwitchesClick" />
+                        <TextBlock x:Name="SwitchesStatus" Style="{StaticResource AppCaption}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource AppCard}" Padding="20,16">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="额外命令行参数" Style="{StaticResource AppCardTitle}" />
+                    <TextBlock Text="直接追加到 victory.exe play 之后，优先级最高。参数写错会导致无法启动，请一次只加一项。" Style="{StaticResource AppCaption}" />
+                    <TextBox x:Name="ArgsBox" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas" FontSize="12" PlaceholderText="--fps 120" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="保存参数" Style="{StaticResource AppPrimaryButton}" Click="OnSaveArgsClick" />
+                        <TextBlock x:Name="ArgsStatus" Style="{StaticResource AppCaption}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource AppCard}" Padding="20,16">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="维护" Style="{StaticResource AppCardTitle}" />
+                    <TextBlock Text="清除着色器缓存后会重新翻译并构建一次，耗时较长，但能解决部分着色器错误。" Style="{StaticResource AppCaption}" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="清除着色器缓存" Style="{StaticResource AppSecondaryButton}" Click="OnClearShadersClick" />
+                        <Button Content="重置画面设置" Style="{StaticResource AppSecondaryButton}" Click="OnResetGraphicsClick" />
+                        <Button Content="打开配置目录" Style="{StaticResource AppSecondaryButton}" Click="OnOpenHomeClick" />
+                    </StackPanel>
+                    <TextBlock x:Name="MaintenanceStatus" Style="{StaticResource AppCaption}" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource AppCard}" Padding="16,12">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="开关以 victory.exe 的文档为准" Style="{StaticResource AppCardTitle}" FontSize="13" />
+                    <TextBlock Style="{StaticResource AppCaption}" Text="这里只暴露当前版本真正读取的变量；F1 菜单会自动保存它认识的键。看不到的选项请先查上游 README 与日志，不要凭猜测填写。" />
                 </StackPanel>
             </Border>
         </StackPanel>

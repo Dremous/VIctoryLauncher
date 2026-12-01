@@ -26,13 +26,13 @@ namespace winrt::VictoryLauncher::implementation
 
         void RefreshLocal();
         void CheckUpdates();
-        void ApplyReleases(Core::ReleaseQuery const& query);
+        void ApplyReleases(::VictoryLauncher::Core::ReleaseQuery const& query);
         void PopulateOlderRows();
-        int FindExeAsset(const Core::ReleaseInfo& release) const;
-        std::wstring MetaLine(const Core::ReleaseInfo& release) const;
+        int FindExeAsset(const ::VictoryLauncher::Core::ReleaseInfo& release) const;
+        std::wstring MetaLine(const ::VictoryLauncher::Core::ReleaseInfo& release) const;
         void UpdateLeftPanel();
 
-        std::vector<Core::ReleaseInfo> releases_;
+        std::vector<::VictoryLauncher::Core::ReleaseInfo> releases_;
         int latestAsset_ = -1;
         std::atomic<bool> cancel_{false};
         bool checked_ = false;

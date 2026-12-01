@@ -32,6 +32,76 @@ namespace VictoryLauncher::Core
         {
             return Fmt(L"%ls", graphics.dlss.c_str());
         }
+
+        struct WindowSearch
+        {
+            DWORD pid = 0;
+            HWND window = nullptr;
+        };
+
+        BOOL CALLBACK FindProcessWindow(HWND hwnd, LPARAM parameter)
+        {
+            auto* search = reinterpret_cast<WindowSearch*>(parameter);
+            if (!IsWindowVisible(hwnd))
+            {
+                return TRUE;
+            }
+            DWORD pid = 0;
+            GetWindowThreadProcessId(hwnd, &pid);
+            if (pid != search->pid)
+            {
+                return TRUE;
+            }
+            RECT rect{};
+            GetWindowRect(hwnd, &rect);
+            if (rect.right - rect.left < 320 || rect.bottom - rect.top < 240)
+            {
+                return TRUE;
+            }
+            LONG_PTR style = GetWindowLongPtrW(hwnd, GWL_STYLE);
+            if ((style & WS_CHILD) != 0)
+            {
+                return TRUE;
+            }
+            search->window = hwnd;
+            return FALSE;
+        }
+
+        void ForceBorderless(HWND window)
+        {
+            LONG_PTR style = GetWindowLongPtrW(window, GWL_STYLE);
+            style &= ~(WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX);
+            style |= WS_POPUP | WS_VISIBLE;
+            SetWindowLongPtrW(window, GWL_STYLE, style);
+
+            HMONITOR monitor = MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST);
+            MONITORINFO info{};
+            info.cbSize = sizeof(info);
+            if (GetMonitorInfoW(monitor, &info))
+            {
+                SetWindowPos(window, HWND_TOP,
+                             info.rcMonitor.left, info.rcMonitor.top,
+                             info.rcMonitor.right - info.rcMonitor.left,
+                             info.rcMonitor.bottom - info.rcMonitor.top,
+                             SWP_FRAMECHANGED | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
+            }
+        }
+
+        void WatchForBorderless(DWORD pid)
+        {
+            for (int attempt = 0; attempt < 240; ++attempt)
+            {
+                WindowSearch search;
+                search.pid = pid;
+                EnumWindows(FindProcessWindow, reinterpret_cast<LPARAM>(&search));
+                if (search.window)
+                {
+                    ForceBorderless(search.window);
+                    return;
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds(250));
+            }
+        }
     }
 
     AppContext& AppContext::Get()
@@ -254,11 +324,6 @@ namespace VictoryLauncher::Core
         set(L"VICTORY_FORCE_MFG_RTX40", graphics.forceMfg ? L"1" : L"0");
         set(L"VICTORY_FPS_LINE", graphics.fpsLine ? L"1" : L"0");
         set(L"VICTORY_PANEL", graphics.statsPanel ? L"1" : L"0");
-        if (graphics.fix8gb)
-        {
-            set(L"VICTORY_TEXTURE_DROP_MIPS", L"2");
-            set(L"VICTORY_NULL_COLOR", L"grey");
-        }
         for (const auto& [name, value] : graphics.switches)
         {
             set(name.c_str(), value);
@@ -380,6 +445,32 @@ namespace VictoryLauncher::Core
         return true;
     }
 
+    bool AppContext::RunTool(const std::wstring& arguments, std::wstring& error)
+    {
+        error.clear();
+        if (!runtime_.found)
+        {
+            error = L"还没有选择 victory.exe。";
+            return false;
+        }
+        std::wstring commandLine = QuoteArgument(runtime_.path) + L" " + arguments;
+        std::wstring environment = BuildEnvironmentBlock();
+        std::wstring workingDirectory = ParentDirectory(runtime_.path);
+        STARTUPINFOW startup{};
+        startup.cb = sizeof(startup);
+        PROCESS_INFORMATION process{};
+        if (!CreateProcessW(runtime_.path.c_str(), commandLine.data(), nullptr, nullptr, FALSE,
+                            CREATE_NEW_CONSOLE | CREATE_UNICODE_ENVIRONMENT, environment.data(),
+                            workingDirectory.c_str(), &startup, &process))
+        {
+            error = Fmt(L"启动失败（错误 %lu）：%ls", GetLastError(), commandLine.c_str());
+            return false;
+        }
+        CloseHandle(process.hThread);
+        CloseHandle(process.hProcess);
+        return true;
+    }
+
     bool AppContext::Launch(bool preload, std::wstring& error)
     {
         error.clear();
@@ -433,6 +524,11 @@ namespace VictoryLauncher::Core
             std::lock_guard<std::mutex> lock(processMutex_);
             process_ = process.hProcess;
             processId_ = process.dwProcessId;
+        }
+        if (!preload && state_.graphics.fullscreen && state_.graphics.forceBorderless)
+        {
+            DWORD pid = process.dwProcessId;
+            std::thread([pid]() { WatchForBorderless(pid); }).detach();
         }
         return true;
     }

@@ -12,11 +12,11 @@ namespace winrt::VictoryLauncher::implementation
         static MainWindow* Current();
         void UpdateLeftPanel();
         void NavigateTo(int index);
+        void ApplyTheme();
         HWND Handle() { return WindowHandle(); }
         winrt::fire_and_forget ShowMessage(std::wstring title, std::wstring text);
 
     private:
-        void ApplyTheme();
         void SelectPage(int index);
         void StartGame(bool preload);
         void OnGameExited();

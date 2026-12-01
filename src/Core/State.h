@@ -28,7 +28,6 @@ namespace VictoryLauncher::Core
         bool movieGate = false;
         bool mfgUnlocker = false;
         bool forceMfg = false;
-        bool fix8gb = false;
         std::wstring nativeSize;
         std::wstring extraEnv;
         std::wstring extraArgs;

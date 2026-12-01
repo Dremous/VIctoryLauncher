@@ -108,7 +108,6 @@ namespace VictoryLauncher::Core
             graphics.movieGate = GetBool(object, L"movieGate", graphics.movieGate);
             graphics.mfgUnlocker = GetBool(object, L"mfgUnlocker", graphics.mfgUnlocker);
             graphics.forceMfg = GetBool(object, L"forceMfg", graphics.forceMfg);
-            graphics.fix8gb = GetBool(object, L"fix8gb", graphics.fix8gb);
             graphics.nativeSize = GetString(object, L"nativeSize", graphics.nativeSize);
             graphics.extraEnv = GetString(object, L"extraEnv", graphics.extraEnv);
             graphics.extraArgs = GetString(object, L"extraArgs", graphics.extraArgs);
@@ -165,7 +164,6 @@ namespace VictoryLauncher::Core
             object.Insert(L"movieGate", JsonValue::CreateBooleanValue(graphics.movieGate));
             object.Insert(L"mfgUnlocker", JsonValue::CreateBooleanValue(graphics.mfgUnlocker));
             object.Insert(L"forceMfg", JsonValue::CreateBooleanValue(graphics.forceMfg));
-            object.Insert(L"fix8gb", JsonValue::CreateBooleanValue(graphics.fix8gb));
             SetString(object, L"nativeSize", graphics.nativeSize);
             SetString(object, L"extraEnv", graphics.extraEnv);
             SetString(object, L"extraArgs", graphics.extraArgs);

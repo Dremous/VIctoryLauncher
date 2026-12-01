@@ -42,6 +42,7 @@ namespace VictoryLauncher::Core
         std::wstring BuildCommandLine(bool preload) const;
 
         bool SyncF1Settings(std::wstring& error);
+        bool RunTool(const std::wstring& arguments, std::wstring& error);
         bool Launch(bool preload, std::wstring& error);
         bool IsGameRunning() const;
         DWORD LastProcessId() const;

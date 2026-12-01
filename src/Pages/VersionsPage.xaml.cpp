@@ -12,11 +12,12 @@
 #include "MainWindow.xaml.h"
 
 using namespace winrt;
+using namespace winrt::Microsoft::UI;
 using namespace winrt::Microsoft::UI::Xaml;
 using namespace winrt::Microsoft::UI::Xaml::Controls;
 using namespace winrt::Microsoft::UI::Xaml::Media;
-using namespace winrt::Windows::UI;
-using namespace VictoryLauncher::Core;
+using winrt::Windows::UI::ColorHelper;
+using namespace ::VictoryLauncher::Core;
 
 namespace winrt::VictoryLauncher::implementation
 {

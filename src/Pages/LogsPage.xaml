@@ -3,20 +3,61 @@
     x:Class="VictoryLauncher.LogsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Background="{ThemeResource App.WindowBackgroundBrush}">
+    Background="{ThemeResource App.WindowBackgroundBrush}"
+    Loaded="OnLoaded">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="24,20,24,28" Spacing="16" MaxWidth="1020" HorizontalAlignment="Left">
+    <Grid Margin="24,20,24,20" ColumnSpacing="16">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="280" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <Grid RowSpacing="12">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
             <StackPanel Spacing="3">
                 <TextBlock Text="日志" Style="{StaticResource AppSectionTitle}" />
                 <TextBlock Text="victory.exe 每次启动都会写一份日志。" Style="{StaticResource AppPageDescription}" />
             </StackPanel>
-            <Border Style="{StaticResource AppCard}" Padding="20">
-                <StackPanel Spacing="8">
-                    <TextBlock Text="日志页正在接入" Style="{StaticResource AppCardTitle}" />
-                    <TextBlock Text="这里将列出 %LOCALAPPDATA%\\victory\\logs 下的日志，支持尾读、复制路径和打开目录。" Style="{StaticResource AppBody}" />
-                </StackPanel>
+            <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
+                <Button Content="刷新" Style="{StaticResource AppSecondaryButton}" Click="OnRefreshClick" />
+                <Button Content="打开目录" Style="{StaticResource AppSecondaryButton}" Click="OnOpenFolderClick" />
+            </StackPanel>
+            <Border Grid.Row="2" Style="{StaticResource AppCard}" Padding="0">
+                <Grid>
+                    <ListView x:Name="LogList" SelectionChanged="OnLogSelectionChanged" Padding="6" />
+                    <TextBlock x:Name="EmptyText" Text="还没有日志。启动一次游戏后会出现。" Style="{StaticResource AppCaption}" Margin="14" VerticalAlignment="Top" Visibility="Collapsed" />
+                </Grid>
             </Border>
-        </StackPanel>
-    </ScrollViewer>
+        </Grid>
+
+        <Grid Grid.Column="1" RowSpacing="10">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Border Style="{StaticResource AppCard}" Padding="16,12">
+                <Grid>
+                    <StackPanel Spacing="3">
+                        <TextBlock x:Name="LogTitleText" Text="选择一份日志" Style="{StaticResource AppCardTitle}" />
+                        <TextBlock x:Name="LogPathText" Text="" Style="{StaticResource AppCaption}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button Content="复制路径" Style="{StaticResource AppSecondaryButton}" Click="OnCopyPathClick" />
+                        <Button Content="用记事本打开" Style="{StaticResource AppSecondaryButton}" Click="OnOpenFileClick" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <TextBlock Grid.Row="1" Text="只读取文件末尾 256 KB，避免大日志卡住界面。" Style="{StaticResource AppCaption}" />
+            <Border Grid.Row="2" Style="{StaticResource AppCard}" Padding="2">
+                <TextBox x:Name="LogText" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
+                         FontFamily="Cascadia Mono, Consolas" FontSize="12" BorderThickness="0"
+                         HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />
+            </Border>
+        </Grid>
+    </Grid>
 </Page>

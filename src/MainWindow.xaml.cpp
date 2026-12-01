@@ -19,8 +19,8 @@ using namespace winrt::Microsoft::UI;
 using namespace winrt::Microsoft::UI::Xaml;
 using namespace winrt::Microsoft::UI::Xaml::Controls;
 using namespace winrt::Microsoft::UI::Xaml::Media;
-using namespace winrt::Windows::UI;
-using namespace VictoryLauncher::Core;
+using winrt::Windows::UI::ColorHelper;
+using namespace ::VictoryLauncher::Core;
 
 namespace winrt::VictoryLauncher::implementation
 {
@@ -82,7 +82,9 @@ namespace winrt::VictoryLauncher::implementation
     {
         if (!hwnd_)
         {
-            this->as<IWindowNative>()->get_WindowHandle(&hwnd_);
+            winrt::com_ptr<::IWindowNative> native;
+            winrt::check_hresult(winrt::get_unknown(*this)->QueryInterface(winrt::guid_of<::IWindowNative>(), native.put_void()));
+            native->get_WindowHandle(&hwnd_);
         }
         return hwnd_;
     }
