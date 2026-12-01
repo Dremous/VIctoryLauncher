@@ -133,6 +133,10 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
+    <Page Include="Pages\F1Page.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
     <Page Include="Pages\AdvancedPage.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
@@ -165,6 +169,9 @@
     <ClInclude Include="Pages\GraphicsPage.xaml.h">
       <DependentUpon>Pages\GraphicsPage.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="Pages\F1Page.xaml.h">
+      <DependentUpon>Pages\F1Page.xaml</DependentUpon>
+    </ClInclude>
     <ClInclude Include="Pages\AdvancedPage.xaml.h">
       <DependentUpon>Pages\AdvancedPage.xaml</DependentUpon>
     </ClInclude>
@@ -195,6 +202,9 @@
     </ClCompile>
     <ClCompile Include="Pages\GraphicsPage.xaml.cpp">
       <DependentUpon>Pages\GraphicsPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\F1Page.xaml.cpp">
+      <DependentUpon>Pages\F1Page.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Pages\AdvancedPage.xaml.cpp">
       <DependentUpon>Pages\AdvancedPage.xaml</DependentUpon>

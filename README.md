@@ -9,6 +9,7 @@ A native Windows launcher for [VIctory-NVIDIA](https://github.com/trustno1-coder
 - **Update** with one click: downloads `victory.exe` from the upstream release, verifies its SHA-256 against the digest GitHub publishes, keeps a backup of the old build and swaps it in.
 - **Update the launcher itself**: checks `Dremous/VIctoryLauncher` releases, downloads the new single-file `VictoryLauncher.exe`, verifies SHA-256, and replaces the outer exe. Restart the launcher to unpack the new runtime.
 - **Configure the picture**: Series X / Series S, 2560x1440 / 1080p-to-1440p / 1080p-to-4K / 4K, DLSS mode, DLSS / FSR frame generation, frame cap, borderless fullscreen, lighting estimate, grey shadow lift, ray tracing, texture budget, pipeline workers, shader preload and the rest of the F1 switches.
+- **Set every F1 row**: a dedicated F1 page covers every settings row of the upstream F1 menu, grouped by PICTURE, LIGHTING, MEMORY, FRAME GENERATION, DISPLAY AND INFO, STATS PANEL, CONTROLS and ADVANCED. Each row shows the exact `VICTORY_` key, what it changes, what it costs in performance, and whether it is live in the game. The page writes values to the launch command and, with F1 sync on, to `victory-settings.txt`.
 - **Keep the game's F1 menu in step**: optionally writes the chosen values to `victory-settings.txt` (with a backup), so the game menu does not silently override the launcher.
 - **Logs**: reads the play logs `victory.exe` writes, and keeps a launcher diagnostics log for startup, update, download and crash troubleshooting.
 
@@ -60,7 +61,7 @@ The UI build output is `out\Release\x64\VictoryLauncher.exe` plus its self-conta
 ```
 src/
   Core/       state, paths, GitHub release client, download and hash, PE/version helpers, process launch
-  Pages/      Launch, Versions, Graphics, Advanced, Logs, Settings
+  Pages/      Launch, Versions, Graphics, F1, Advanced, Logs, Settings
   MainWindow  shell: title bar, tabs, left launch panel
 ```
 

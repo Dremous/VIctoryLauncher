@@ -540,6 +540,23 @@ namespace VictoryLauncher::Core
         updates[L"VICTORY_FORCE_MFG_RTX40"] = graphics.forceMfg ? L"1" : L"";
         updates[L"VICTORY_FPS_LINE"] = graphics.fpsLine ? L"1" : L"0";
         updates[L"VICTORY_PANEL"] = graphics.statsPanel ? L"1" : L"0";
+
+        // The F1 page keeps most rows in the generic --set map. Write those
+        // into victory-settings.txt as well, otherwise a value saved earlier
+        // by the game's own F1 menu would override the launcher on next start.
+        std::set<std::wstring> managed;
+        for (const auto& [name, value] : updates)
+        {
+            managed.insert(ToLower(name));
+        }
+        for (const auto& [name, value] : graphics.switches)
+        {
+            if (StartsWithInsensitive(name, L"VICTORY_") && managed.insert(ToLower(name)).second)
+            {
+                updates[name] = value;
+            }
+        }
+
         std::wstring menuPath = MenuFilePath(state_.victoryHome);
         EnsureDirectory(ParentDirectory(menuPath));
         if (!WriteF1Settings(menuPath, updates, error))
