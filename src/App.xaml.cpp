@@ -14,7 +14,20 @@ namespace winrt::VictoryLauncher::implementation
         ::VictoryLauncher::Core::InitializeLogging(::VictoryLauncher::Core::LauncherLogDirectory(), L"0.4.0");
         ::VictoryLauncher::Core::InstallCrashHandlers();
         ::VictoryLauncher::Core::LogInfo(L"App constructor: logging initialized");
-        InitializeComponent();
+        try
+        {
+            InitializeComponent();
+        }
+        catch (winrt::hresult_error const& error)
+        {
+            ::VictoryLauncher::Core::LogException(L"App::InitializeComponent failed", error);
+            throw;
+        }
+        catch (...)
+        {
+            ::VictoryLauncher::Core::LogError(L"App::InitializeComponent failed with unknown exception");
+            throw;
+        }
         UnhandledException([](IInspectable const&, UnhandledExceptionEventArgs const& args)
         {
 #if defined _DEBUG && !defined DISABLE_XAML_GENERATED_BREAK_ON_UNHANDLED_EXCEPTION
