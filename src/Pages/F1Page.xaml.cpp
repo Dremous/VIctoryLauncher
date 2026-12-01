@@ -522,7 +522,6 @@ namespace winrt::VictoryLauncher::implementation
         if (item->live)
         {
             Border badge;
-            badge.CornerRadius(CornerRadius(3));
             badge.Padding(Thickness{6, 1, 6, 2});
             badge.VerticalAlignment(VerticalAlignment::Center);
             badge.Background(ResourceBrush(L"App.AccentSoftBrush"));
@@ -539,7 +538,6 @@ namespace winrt::VictoryLauncher::implementation
         TextBlock keyText;
         keyText.Text(hstring(item->key));
         keyText.FontSize(10);
-        keyText.FontFamily(FontFamily(hstring(L"Cascadia Mono, Consolas")));
         keyText.Foreground(ResourceBrush(L"App.TextTertiaryBrush"));
         text.Children().Append(keyText);
 
