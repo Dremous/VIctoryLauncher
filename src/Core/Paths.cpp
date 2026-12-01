@@ -38,14 +38,9 @@ namespace VictoryLauncher::Core
 
     std::wstring DefaultVictoryHome()
     {
-        std::wstring home = GetEnv(L"VICTORY_HOME");
-        if (!home.empty())
-        {
-            return home;
-        }
-        // Keep the upstream tool's settings and play logs beside the launcher
-        // instead of in %LOCALAPPDATA%. BuildEnvironmentBlock also forwards
-        // this path as VICTORY_HOME to victory.exe.
+        // Ignore a stray process-level VICTORY_HOME here: the portable default
+        // must stay beside the exe. A user-chosen path in state.json still wins
+        // and is forwarded by BuildEnvironmentBlock.
         return JoinPath(LauncherDirectory(), L"VictoryLauncher.runtime\\victory-home");
     }
 

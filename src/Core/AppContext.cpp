@@ -145,7 +145,7 @@ namespace VictoryLauncher::Core
 
     void MigrateLegacyVictoryHome(const AppState& state)
     {
-        if (!state.victoryHome.empty() || !GetEnv(L"VICTORY_HOME").empty())
+        if (!state.victoryHome.empty())
         {
             return;
         }
