@@ -4,6 +4,7 @@
 #include "Core/Log.h"
 #include "Core/Paths.h"
 #include "Core/Util.h"
+#include "Core/Version.h"
 
 using namespace winrt::Microsoft::UI::Xaml;
 
@@ -11,7 +12,7 @@ namespace winrt::VictoryLauncher::implementation
 {
     App::App()
     {
-        ::VictoryLauncher::Core::InitializeLogging(::VictoryLauncher::Core::LauncherLogDirectory(), L"0.5.6");
+        ::VictoryLauncher::Core::InitializeLogging(::VictoryLauncher::Core::LauncherLogDirectory(), ::VictoryLauncher::Core::kLauncherVersion);
         ::VictoryLauncher::Core::InstallCrashHandlers();
         ::VictoryLauncher::Core::LogInfo(L"App constructor: logging initialized");
         try

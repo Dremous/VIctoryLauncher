@@ -31,6 +31,7 @@ namespace VictoryLauncher::Core
     };
 
     ReleaseQuery FetchReleases(bool includePrerelease, int maxCount = 20);
+    ReleaseQuery FetchLauncherReleases(bool includePrerelease, int maxCount = 10);
 
     using DownloadProgress = std::function<void(int percent, uint64_t received, uint64_t total)>;
 

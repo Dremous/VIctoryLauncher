@@ -6,6 +6,7 @@
 #include "Core/Log.h"
 #include "Core/Paths.h"
 #include "Core/Util.h"
+#include "Core/Version.h"
 #include "MainWindow.xaml.h"
 
 using namespace winrt;
@@ -29,6 +30,7 @@ namespace winrt::VictoryLauncher::implementation
         HomePathText().Text(hstring(state.victoryHome.empty() ? Fmt(L"默认：%ls", DefaultVictoryHome().c_str()) : state.victoryHome));
         StatePathText().Text(hstring(StateDirectory()));
         LogPathText().Text(hstring(LauncherLogDirectory()));
+        AboutVersionText().Text(hstring(Fmt(L"VIctory Launcher %ls", kLauncherVersion)));
         AutoCheckToggle().IsOn(state.autoUpdateCheck);
         PrereleaseToggle().IsOn(state.includePrereleases);
         if (state.theme == L"dark")

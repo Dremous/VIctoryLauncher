@@ -76,6 +76,22 @@ namespace winrt::VictoryLauncher::implementation
         titleBar.ButtonPressedBackgroundColor(ColorHelper::FromArgb(0x33, 0xFF, 0xFF, 0xFF));
         titleBar.ButtonInactiveForegroundColor(ColorHelper::FromArgb(0xB4, 0xFF, 0xFF, 0xFF));
 
+        // The UI exe carries the same V icon as the single-file stub. Setting
+        // WM_SETICON explicitly keeps the taskbar/Alt-Tab icon correct even
+        // when WinUI creates its window class before the shell queries it.
+        HICON largeIcon = reinterpret_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1),
+                                                             IMAGE_ICON, 32, 32, LR_SHARED));
+        HICON smallIcon = reinterpret_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1),
+                                                             IMAGE_ICON, 16, 16, LR_SHARED));
+        if (largeIcon)
+        {
+            SendMessageW(WindowHandle(), WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(largeIcon));
+        }
+        if (smallIcon)
+        {
+            SendMessageW(WindowHandle(), WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(smallIcon));
+        }
+
         SelectPage(0);
     }
 

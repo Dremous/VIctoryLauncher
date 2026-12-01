@@ -10,7 +10,8 @@ namespace VictoryLauncher::Core
 {
     namespace
     {
-        constexpr wchar_t kRepoApiPath[] = L"/repos/trustno1-coder/VIctory-NVIDIA/releases?per_page=30";
+        constexpr wchar_t kUpstreamRepoApiPath[] = L"/repos/trustno1-coder/VIctory-NVIDIA/releases?per_page=30";
+        constexpr wchar_t kLauncherRepoApiPath[] = L"/repos/Dremous/VIctoryLauncher/releases?per_page=20";
 
         struct HttpHandle
         {
@@ -97,10 +98,12 @@ namespace VictoryLauncher::Core
         }
     }
 
-    ReleaseQuery FetchReleases(bool includePrerelease, int maxCount)
+    ReleaseQuery FetchReleasesFrom(std::wstring_view apiPath, std::wstring_view source,
+                                   bool includePrerelease, int maxCount)
     {
+        std::wstring requestPath(apiPath);
         ReleaseQuery result;
-        LogInfo(L"FetchReleases: request api.github.com" + std::wstring(kRepoApiPath) +
+        LogInfo(L"FetchReleasesFrom[" + std::wstring(source) + L"]: request api.github.com" + requestPath +
                 L", includePrerelease=" + std::to_wstring(includePrerelease ? 1 : 0) +
                 L", GITHUB_TOKEN=" + std::to_wstring(GetEnv(L"GITHUB_TOKEN").empty() ? 0 : 1));
         HttpHandle session;
@@ -110,7 +113,7 @@ namespace VictoryLauncher::Core
         if (!session.handle)
         {
             result.error = Fmt(L"WinHTTP 初始化失败（%lu）", GetLastError());
-            LogError(L"FetchReleases: " + result.error);
+            LogError(L"FetchReleasesFrom: " + result.error);
             return result;
         }
         WinHttpSetTimeouts(session.handle, 15000, 15000, 30000, 60000);
@@ -120,16 +123,16 @@ namespace VictoryLauncher::Core
         if (!connect.handle)
         {
             result.error = Fmt(L"无法连接 api.github.com（%lu）", GetLastError());
-            LogError(L"FetchReleases: " + result.error);
+            LogError(L"FetchReleasesFrom: " + result.error);
             return result;
         }
         HttpHandle request;
-        request.handle = WinHttpOpenRequest(connect.handle, L"GET", kRepoApiPath, nullptr,
+        request.handle = WinHttpOpenRequest(connect.handle, L"GET", requestPath.c_str(), nullptr,
                                             WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);
         if (!request.handle)
         {
             result.error = Fmt(L"创建请求失败（%lu）", GetLastError());
-            LogError(L"FetchReleases: " + result.error);
+            LogError(L"FetchReleasesFrom: " + result.error);
             return result;
         }
 
@@ -146,11 +149,11 @@ namespace VictoryLauncher::Core
             !WinHttpReceiveResponse(request.handle, nullptr))
         {
             result.error = Fmt(L"请求 GitHub 失败（%lu）", GetLastError());
-            LogError(L"FetchReleases: " + result.error);
+            LogError(L"FetchReleasesFrom: " + result.error);
             return result;
         }
         result.status = QueryStatus(request.handle);
-        LogInfo(L"FetchReleases: HTTP status " + std::to_wstring(result.status));
+        LogInfo(L"FetchReleasesFrom: HTTP status " + std::to_wstring(result.status));
         std::wstring body = ReadResponse(request.handle, result.error);
         if (!result.error.empty())
         {
@@ -160,7 +163,7 @@ namespace VictoryLauncher::Core
         {
             result.error = Fmt(L"GitHub 返回 HTTP %d。%ls", result.status,
                                result.status == 403 || result.status == 429 ? L"API 速率受限，可设置 GITHUB_TOKEN 环境变量后重试。" : L"");
-            LogError(L"FetchReleases: " + result.error);
+            LogError(L"FetchReleasesFrom: " + result.error);
             return result;
         }
 
@@ -211,7 +214,7 @@ namespace VictoryLauncher::Core
                 }
             }
             result.ok = true;
-            LogInfo(L"FetchReleases: parsed " + std::to_wstring(result.releases.size()) + L" release(s)");
+            LogInfo(L"FetchReleasesFrom: parsed " + std::to_wstring(result.releases.size()) + L" release(s)");
         }
         catch (winrt::hresult_error const& exception)
         {
@@ -219,6 +222,16 @@ namespace VictoryLauncher::Core
             result.error = L"GitHub 返回内容无法解析为 release 列表。";
         }
         return result;
+    }
+
+    ReleaseQuery FetchReleases(bool includePrerelease, int maxCount)
+    {
+        return FetchReleasesFrom(kUpstreamRepoApiPath, L"upstream", includePrerelease, maxCount);
+    }
+
+    ReleaseQuery FetchLauncherReleases(bool includePrerelease, int maxCount)
+    {
+        return FetchReleasesFrom(kLauncherRepoApiPath, L"launcher", includePrerelease, maxCount);
     }
 
     bool DownloadReleaseAsset(const ReleaseAsset& asset, std::wstring_view destination,

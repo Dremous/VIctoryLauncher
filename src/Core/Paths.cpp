@@ -36,6 +36,19 @@ namespace VictoryLauncher::Core
         return ParentDirectory(buffer);
     }
 
+    std::wstring LauncherExecutable()
+    {
+        // The stub passes the exact single-file exe path, which matters when
+        // the user renamed VictoryLauncher.exe. Fall back to the canonical
+        // name for older stubs that do not set VICTORY_LAUNCHER_EXE yet.
+        std::wstring explicitPath = GetEnv(L"VICTORY_LAUNCHER_EXE");
+        if (!explicitPath.empty() && FileExists(explicitPath))
+        {
+            return explicitPath;
+        }
+        return JoinPath(LauncherDirectory(), L"VictoryLauncher.exe");
+    }
+
     std::wstring DefaultVictoryHome()
     {
         // Ignore a stray process-level VICTORY_HOME here: the portable default

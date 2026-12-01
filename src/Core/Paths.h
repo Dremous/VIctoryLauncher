@@ -7,6 +7,7 @@ namespace VictoryLauncher::Core
     std::wstring StateFile();
     std::wstring RuntimeInstallDirectory();
     std::wstring LauncherDirectory();
+    std::wstring LauncherExecutable();
     std::wstring DefaultVictoryHome();
 
     std::wstring GuessRuntimePath(const std::wstring& gameDir, const std::wstring& savedPath);

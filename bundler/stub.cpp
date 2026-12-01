@@ -19,8 +19,8 @@
 namespace
 {
     constexpr int kPayloadResourceId = 256;
-    constexpr wchar_t kAppVersion[] = L"0.5.6";
-    constexpr const char* kAppVersionUtf8 = "0.5.6";
+    constexpr wchar_t kAppVersion[] = L"0.5.7";
+    constexpr const char* kAppVersionUtf8 = "0.5.7";
 
     std::wstring Join(const std::wstring& a, const std::wstring& b)
     {
@@ -326,6 +326,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
 
     SetEnvironmentVariableW(L"VICTORY_LAUNCHER_DIR", launcherDirectory.c_str());
     SetEnvironmentVariableW(L"VICTORY_LAUNCHER_APP_DIR", appDirectory.c_str());
+    // Keep the exact outer exe path: the UI replaces this file for self-update,
+    // and the user may have renamed the single-file launcher.
+    SetEnvironmentVariableW(L"VICTORY_LAUNCHER_EXE", modulePath);
     SetCurrentDirectoryW(appDirectory.c_str());
 
     std::wstring commandLine = L"\"" + Join(appDirectory, L"VictoryLauncher.exe") + L"\"";
