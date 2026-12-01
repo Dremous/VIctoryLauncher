@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="VictoryLauncher.VersionsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="{ThemeResource App.WindowBackgroundBrush}">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="24,20,24,28" Spacing="16" MaxWidth="1020" HorizontalAlignment="Left">
+            <StackPanel Spacing="3">
+                <TextBlock Text="版本与更新" Style="{StaticResource AppSectionTitle}" />
+                <TextBlock Text="检查本机 victory.exe 与上游 release 的差异，并安全替换。" Style="{StaticResource AppPageDescription}" />
+            </StackPanel>
+            <Border Style="{StaticResource AppCard}" Padding="20">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="版本页正在接入" Style="{StaticResource AppCardTitle}" />
+                    <TextBlock Text="这里将显示已安装版本、可用 release 列表、更新日志、SHA-256 校验与下载进度。" Style="{StaticResource AppBody}" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

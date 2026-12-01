@@ -1,0 +1,13 @@
+.vs/
+out/
+packages/
+*.user
+*.suo
+*.VC.db
+*.VC.opendb
+*.ilk
+*.pdb
+*.obj
+*.tlog
+*.ipch
+src/Generated Files/

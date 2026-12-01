@@ -1,0 +1,333 @@
+#include "pch.h"
+#include "MainWindow.xaml.h"
+#if __has_include("MainWindow.g.cpp")
+#include "MainWindow.g.cpp"
+#endif
+
+#include "Core/AppContext.h"
+#include "Core/Paths.h"
+#include "Core/Util.h"
+#include "Pages/LaunchPage.xaml.h"
+#include "Pages/VersionsPage.xaml.h"
+#include "Pages/GraphicsPage.xaml.h"
+#include "Pages/AdvancedPage.xaml.h"
+#include "Pages/LogsPage.xaml.h"
+#include "Pages/SettingsPage.xaml.h"
+
+using namespace winrt;
+using namespace winrt::Microsoft::UI;
+using namespace winrt::Microsoft::UI::Xaml;
+using namespace winrt::Microsoft::UI::Xaml::Controls;
+using namespace winrt::Microsoft::UI::Xaml::Media;
+using namespace winrt::Windows::UI;
+using namespace VictoryLauncher::Core;
+
+namespace winrt::VictoryLauncher::implementation
+{
+    namespace
+    {
+        MainWindow* g_current = nullptr;
+
+        Brush StatusBrush(bool ok)
+        {
+            if (ok)
+            {
+                return SolidColorBrush(ColorHelper::FromArgb(0xFF, 0x1F, 0x88, 0x3D));
+            }
+            return SolidColorBrush(ColorHelper::FromArgb(0xFF, 0xCE, 0x21, 0x11));
+        }
+    }
+
+    MainWindow::MainWindow()
+    {
+        InitializeComponent();
+        g_current = this;
+
+        AppContext::Get().Initialize();
+        ApplyTheme();
+
+        auto window = AppWindow();
+        window.Resize({1180, 760});
+        auto area = winrt::Microsoft::UI::Windowing::DisplayArea::GetFromWindowId(window.Id(), winrt::Microsoft::UI::Windowing::DisplayAreaFallback::Primary);
+        auto work = area.WorkArea();
+        window.Move({work.X + (work.Width - 1180) / 2, work.Y + (work.Height - 760) / 2});
+
+        ExtendsContentIntoTitleBar(true);
+        SetTitleBar(TitleBarDragRegion());
+        auto titleBar = window.TitleBar();
+        titleBar.ButtonBackgroundColor(Colors::Transparent());
+        titleBar.ButtonInactiveBackgroundColor(Colors::Transparent());
+        titleBar.ButtonForegroundColor(Colors::White());
+        titleBar.ButtonHoverBackgroundColor(ColorHelper::FromArgb(0x22, 0xFF, 0xFF, 0xFF));
+        titleBar.ButtonPressedBackgroundColor(ColorHelper::FromArgb(0x33, 0xFF, 0xFF, 0xFF));
+        titleBar.ButtonInactiveForegroundColor(ColorHelper::FromArgb(0xB4, 0xFF, 0xFF, 0xFF));
+
+        SelectPage(0);
+    }
+
+    MainWindow::~MainWindow()
+    {
+        if (g_current == this)
+        {
+            g_current = nullptr;
+        }
+    }
+
+    MainWindow* MainWindow::Current()
+    {
+        return g_current;
+    }
+
+    HWND MainWindow::WindowHandle()
+    {
+        if (!hwnd_)
+        {
+            this->as<IWindowNative>()->get_WindowHandle(&hwnd_);
+        }
+        return hwnd_;
+    }
+
+    void MainWindow::ApplyTheme()
+    {
+        std::wstring theme = AppContext::Get().State().theme;
+        ElementTheme value = ElementTheme::Default;
+        if (theme == L"light")
+        {
+            value = ElementTheme::Light;
+        }
+        else if (theme == L"dark")
+        {
+            value = ElementTheme::Dark;
+        }
+        RootGrid().RequestedTheme(value);
+    }
+
+    void MainWindow::SelectPage(int index)
+    {
+        std::array<Button, 6> buttons{NavLaunch(), NavVersions(), NavGraphics(), NavAdvanced(), NavLogs(), NavSettings()};
+        for (size_t i = 0; i < buttons.size(); ++i)
+        {
+            if (static_cast<int>(i) == index)
+            {
+                buttons[i].Background(SolidColorBrush(ColorHelper::FromArgb(0x30, 0xFF, 0xFF, 0xFF)));
+            }
+            else
+            {
+                buttons[i].Background(SolidColorBrush(Colors::Transparent()));
+            }
+        }
+
+        switch (index)
+        {
+        case 0:
+            ContentFrame().Navigate(xaml_typename<winrt::VictoryLauncher::LaunchPage>());
+            break;
+        case 1:
+            ContentFrame().Navigate(xaml_typename<winrt::VictoryLauncher::VersionsPage>());
+            break;
+        case 2:
+            ContentFrame().Navigate(xaml_typename<winrt::VictoryLauncher::GraphicsPage>());
+            break;
+        case 3:
+            ContentFrame().Navigate(xaml_typename<winrt::VictoryLauncher::AdvancedPage>());
+            break;
+        case 4:
+            ContentFrame().Navigate(xaml_typename<winrt::VictoryLauncher::LogsPage>());
+            break;
+        case 5:
+            ContentFrame().Navigate(xaml_typename<winrt::VictoryLauncher::SettingsPage>());
+            break;
+        default:
+            break;
+        }
+        UpdateLeftPanel();
+    }
+
+    void MainWindow::NavigateTo(int index)
+    {
+        SelectPage(index);
+    }
+
+    void MainWindow::UpdateLeftPanel()
+    {
+        auto& context = AppContext::Get();
+        RuntimeVersionText().Text(hstring(context.RuntimeVersionLabel()));
+        RuntimePathText().Text(hstring(context.Runtime().path.empty() ? L"请选择上游 releases 里的 victory.exe" : context.Runtime().path));
+        RuntimeDot().Fill(StatusBrush(context.Runtime().found));
+
+        std::wstring gameExe = context.GameExe();
+        GameFolderText().Text(hstring(context.State().gameDir.empty() ? L"未选择游戏目录" : context.State().gameDir));
+        GameExeText().Text(hstring(gameExe.empty() ? L"需要包含 game_scarlett_master.exe" : gameExe));
+        GameDot().Fill(StatusBrush(!gameExe.empty()));
+
+        bool running = context.IsGameRunning();
+        LaunchButton().IsEnabled(context.CanLaunch() && !running);
+        if (running)
+        {
+            LaunchButtonSub().Text(L"游戏运行中…");
+        }
+        else if (!context.CanLaunch())
+        {
+            LaunchButtonSub().Text(L"请先选择 victory.exe 与游戏目录");
+        }
+        else
+        {
+            LaunchButtonSub().Text(hstring(context.ProfileSummary()));
+        }
+        ProfileSummaryText().Text(hstring(context.ProfileSummary()));
+        TitleStatusText().Text(hstring(running ? L"游戏运行中" : (context.CanLaunch() ? L"就绪" : L"待配置")));
+    }
+
+    void MainWindow::StartGame(bool preload)
+    {
+        auto& context = AppContext::Get();
+        if (!context.CanLaunch())
+        {
+            ShowMessage(L"还不能启动", L"请先选择 victory.exe，并选择包含 game_scarlett_master.exe 的游戏目录。");
+            return;
+        }
+        if (context.IsGameRunning())
+        {
+            ShowMessage(L"游戏已在运行", L"请先关闭当前的游戏窗口。");
+            return;
+        }
+
+        std::wstring error;
+        if (!context.Launch(preload, error))
+        {
+            ShowMessage(L"启动失败", error);
+            UpdateLeftPanel();
+            return;
+        }
+
+        LaunchButton().IsEnabled(false);
+        LaunchButtonSub().Text(preload ? L"正在预载着色器…" : L"游戏运行中…");
+        TitleStatusText().Text(preload ? L"预载着色器" : L"游戏运行中");
+
+        DWORD pid = context.LastProcessId();
+        auto queue = DispatcherQueue();
+        std::thread([this, pid, queue]()
+        {
+            HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, pid);
+            if (process)
+            {
+                WaitForSingleObject(process, INFINITE);
+                CloseHandle(process);
+            }
+            queue.TryEnqueue([this]()
+            {
+                OnGameExited();
+            });
+        }).detach();
+    }
+
+    void MainWindow::OnGameExited()
+    {
+        UpdateLeftPanel();
+        auto current = ContentFrame().Content();
+        if (current)
+        {
+            auto page = current.try_as<winrt::VictoryLauncher::LaunchPage>();
+            if (page)
+            {
+                auto implementation = winrt::get_self<winrt::VictoryLauncher::implementation::LaunchPage>(page);
+                implementation->Reload();
+            }
+        }
+    }
+
+    void MainWindow::OnLoaded(IInspectable const&, RoutedEventArgs const&)
+    {
+        UpdateLeftPanel();
+    }
+
+    void MainWindow::OnNavClick(IInspectable const& sender, RoutedEventArgs const&)
+    {
+        auto button = sender.try_as<Button>();
+        if (!button)
+        {
+            return;
+        }
+        auto tag = unbox_value<hstring>(button.Tag());
+        SelectPage(_wtoi(tag.c_str()));
+    }
+
+    void MainWindow::OnLaunchClick(IInspectable const&, RoutedEventArgs const&)
+    {
+        StartGame(false);
+    }
+
+    void MainWindow::OnPreloadClick(IInspectable const&, RoutedEventArgs const&)
+    {
+        StartGame(true);
+    }
+
+    void MainWindow::OnOpenLogsClick(IInspectable const&, RoutedEventArgs const&)
+    {
+        std::wstring logs = JoinPath(DefaultVictoryHome(), L"logs");
+        Core::OpenFolder(logs);
+    }
+
+    void MainWindow::OnPickRuntimeClick(IInspectable const&, RoutedEventArgs const&)
+    {
+        PickRuntimeAsync();
+    }
+
+    void MainWindow::OnPickGameClick(IInspectable const&, RoutedEventArgs const&)
+    {
+        PickGameAsync();
+    }
+
+    winrt::fire_and_forget MainWindow::PickRuntimeAsync()
+    {
+        winrt::Windows::Storage::Pickers::FileOpenPicker picker;
+        picker.SuggestedStartLocation(winrt::Windows::Storage::Pickers::PickerLocationId::ComputerFolder);
+        picker.FileTypeFilter().Append(L".exe");
+        picker.as<IInitializeWithWindow>()->Initialize(WindowHandle());
+        auto file = co_await picker.PickSingleFileAsync();
+        if (!file)
+        {
+            co_return;
+        }
+        auto& context = AppContext::Get();
+        context.SetRuntimePath(std::wstring(file.Path()));
+        UpdateLeftPanel();
+        if (!context.CanLaunch())
+        {
+            ShowMessage(L"已选择运行库", L"还没有找到游戏本体。请选择包含 game_scarlett_master.exe 的目录。");
+        }
+    }
+
+    winrt::fire_and_forget MainWindow::PickGameAsync()
+    {
+        winrt::Windows::Storage::Pickers::FolderPicker picker;
+        picker.SuggestedStartLocation(winrt::Windows::Storage::Pickers::PickerLocationId::ComputerFolder);
+        picker.FileTypeFilter().Append(L"*");
+        picker.as<IInitializeWithWindow>()->Initialize(WindowHandle());
+        auto folder = co_await picker.PickSingleFolderAsync();
+        if (!folder)
+        {
+            co_return;
+        }
+        auto& context = AppContext::Get();
+        context.SetGameDirectory(std::wstring(folder.Path()));
+        UpdateLeftPanel();
+        if (context.GameExe().empty())
+        {
+            ShowMessage(L"目录里没有游戏本体", L"这个目录里没有 game_scarlett_master.exe。请选择 title 的 Xbox Series 构建 v1.0.2.1 所在的目录。");
+        }
+    }
+
+    winrt::fire_and_forget MainWindow::ShowMessage(std::wstring title, std::wstring text)
+    {
+        ContentDialog dialog;
+        dialog.Title(box_value(hstring(title)));
+        dialog.Content(box_value(hstring(text)));
+        dialog.CloseButtonText(L"确定");
+        if (auto root = Content().XamlRoot())
+        {
+            dialog.XamlRoot(root);
+        }
+        co_await dialog.ShowAsync();
+    }
+}

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="VictoryLauncher.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="{ThemeResource App.WindowBackgroundBrush}">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="24,20,24,28" Spacing="16" MaxWidth="1020" HorizontalAlignment="Left">
+            <StackPanel Spacing="3">
+                <TextBlock Text="设置" Style="{StaticResource AppSectionTitle}" />
+                <TextBlock Text="路径、更新通道与外观。" Style="{StaticResource AppPageDescription}" />
+            </StackPanel>
+            <Border Style="{StaticResource AppCard}" Padding="20">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="设置页正在接入" Style="{StaticResource AppCardTitle}" />
+                    <TextBlock Text="这里将提供运行库/游戏目录/VICTORY_HOME、自动更新、预发布通道、主题与关于信息。" Style="{StaticResource AppBody}" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

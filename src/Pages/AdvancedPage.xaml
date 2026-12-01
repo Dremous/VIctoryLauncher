@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="VictoryLauncher.AdvancedPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="{ThemeResource App.WindowBackgroundBrush}">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="24,20,24,28" Spacing="16" MaxWidth="1020" HorizontalAlignment="Left">
+            <StackPanel Spacing="3">
+                <TextBlock Text="高级" Style="{StaticResource AppSectionTitle}" />
+                <TextBlock Text="F1 菜单的全部开关与自定义环境变量。" Style="{StaticResource AppPageDescription}" />
+            </StackPanel>
+            <Border Style="{StaticResource AppCard}" Padding="20">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="高级页正在接入" Style="{StaticResource AppCardTitle}" />
+                    <TextBlock Text="这里将按「画面 / 显示 / 光照 / 性能 / 实验」分组列出开关，并提供额外参数与 NAME=VALUE 环境变量编辑。" Style="{StaticResource AppBody}" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

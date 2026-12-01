@@ -1,0 +1,451 @@
+#include "pch.h"
+#include "Core/AppContext.h"
+#include "Core/F1Settings.h"
+#include "Core/Hash.h"
+#include "Core/Paths.h"
+#include "Core/Util.h"
+
+#include <iomanip>
+#include <locale>
+
+namespace VictoryLauncher::Core
+{
+    namespace
+    {
+        struct CaseInsensitiveLess
+        {
+            bool operator()(const std::wstring& left, const std::wstring& right) const
+            {
+                return _wcsicmp(left.c_str(), right.c_str()) < 0;
+            }
+        };
+
+        std::wstring FormatNumber(double value)
+        {
+            std::wostringstream stream;
+            stream.imbue(std::locale::classic());
+            stream << std::setprecision(6) << value;
+            return Trim(stream.str());
+        }
+
+        std::wstring DllsText(const GraphicsConfig& graphics)
+        {
+            return Fmt(L"%ls", graphics.dlss.c_str());
+        }
+    }
+
+    AppContext& AppContext::Get()
+    {
+        static AppContext context;
+        return context;
+    }
+
+    void AppContext::Initialize()
+    {
+        state_ = LoadState(StateFile());
+        state_.runtimePath = GuessRuntimePath(state_.gameDir, state_.runtimePath);
+        if (state_.gameDir.empty() && !state_.runtimePath.empty())
+        {
+            std::wstring beside = ParentDirectory(state_.runtimePath);
+            if (!GameExeInDirectory(beside).empty())
+            {
+                state_.gameDir = beside;
+            }
+        }
+        if (state_.runtimePath.empty() && !state_.gameDir.empty())
+        {
+            state_.runtimePath = RuntimeBesideGame(state_.gameDir);
+        }
+        system_ = ProbeSystem();
+        RefreshRuntime();
+        Save();
+    }
+
+    bool AppContext::Save()
+    {
+        return SaveState(StateFile(), state_);
+    }
+
+    void AppContext::SetRuntimePath(const std::wstring& path)
+    {
+        state_.runtimePath = path;
+        state_.installedTag.clear();
+        state_.installedSha256.clear();
+        state_.installedAt.clear();
+        if (state_.gameDir.empty() && !path.empty())
+        {
+            std::wstring beside = ParentDirectory(path);
+            if (!GameExeInDirectory(beside).empty())
+            {
+                state_.gameDir = beside;
+            }
+        }
+        RefreshRuntime();
+        Save();
+    }
+
+    void AppContext::SetGameDirectory(const std::wstring& directory)
+    {
+        state_.gameDir = directory;
+        if (state_.runtimePath.empty())
+        {
+            state_.runtimePath = RuntimeBesideGame(directory);
+        }
+        RefreshRuntime();
+        Save();
+    }
+
+    void AppContext::RefreshRuntime()
+    {
+        runtime_ = RuntimeInfo{};
+        if (state_.runtimePath.empty() || !FileExists(state_.runtimePath))
+        {
+            return;
+        }
+        runtime_.found = true;
+        runtime_.path = state_.runtimePath;
+        runtime_.bytes = FileSize(state_.runtimePath);
+        ReadPeBuildTime(state_.runtimePath, runtime_.buildTime);
+        runtime_.sha256 = Sha256File(state_.runtimePath);
+        if (!state_.installedSha256.empty() && _wcsicmp(runtime_.sha256.c_str(), state_.installedSha256.c_str()) == 0)
+        {
+            runtime_.tag = state_.installedTag;
+        }
+        else if (!state_.installedTag.empty() && !state_.installedSha256.empty())
+        {
+            runtime_.tag = L"本地构建";
+        }
+        else if (!state_.installedTag.empty())
+        {
+            runtime_.tag = state_.installedTag;
+        }
+    }
+
+    std::wstring AppContext::GameExe() const
+    {
+        return GameExeInDirectory(state_.gameDir);
+    }
+
+    bool AppContext::CanLaunch() const
+    {
+        return runtime_.found && !GameExe().empty();
+    }
+
+    std::wstring AppContext::ProfileSummary() const
+    {
+        const GraphicsConfig& graphics = state_.graphics;
+        std::wstring console = graphics.seriesS ? L"Series S" : L"Series X";
+        std::wstring resolution = graphics.seriesS ? graphics.seriesSResolution : graphics.resolution;
+        std::wstring dlss;
+        if (graphics.dlss == L"off")
+        {
+            dlss = L"DLSS 关";
+        }
+        else if (graphics.dlss == L"dlaa")
+        {
+            dlss = L"DLAA";
+        }
+        else if (graphics.dlss == L"quality")
+        {
+            dlss = L"DLSS 质量";
+        }
+        else if (graphics.dlss == L"balanced")
+        {
+            dlss = L"DLSS 平衡";
+        }
+        else if (graphics.dlss == L"performance")
+        {
+            dlss = L"DLSS 性能";
+        }
+        else if (graphics.dlss == L"ultraperformance")
+        {
+            dlss = L"DLSS 超性能";
+        }
+        else
+        {
+            dlss = graphics.dlss;
+        }
+        std::wstring frameGeneration = graphics.frameGeneration > 1 ? Fmt(L"补帧 %d×", graphics.frameGeneration) : L"补帧关";
+        std::wstring display = resolution;
+        if (!graphics.seriesS)
+        {
+            if (display == L"1080to1440")
+            {
+                display = L"1080p→1440p";
+            }
+            else if (display == L"4k")
+            {
+                display = L"4K";
+            }
+        }
+        return Fmt(L"%ls · %ls · %ls · %ls", console.c_str(), display.c_str(), dlss.c_str(), frameGeneration.c_str());
+    }
+
+    std::wstring AppContext::RuntimeVersionLabel() const
+    {
+        if (!runtime_.found)
+        {
+            return L"未找到 victory.exe";
+        }
+        if (!runtime_.tag.empty())
+        {
+            return runtime_.tag;
+        }
+        return L"本地构建";
+    }
+
+    std::wstring AppContext::BuildArguments(bool preload) const
+    {
+        const GraphicsConfig& graphics = state_.graphics;
+        std::wstring arguments;
+        std::wstring game = GameExe();
+        if (game.empty())
+        {
+            game = L"game_scarlett_master.exe";
+        }
+        arguments = (preload ? L"preload " : L"play ") + QuoteArgument(game);
+        if (!preload)
+        {
+            if (graphics.seriesS)
+            {
+                arguments += L" --series-s";
+            }
+            else
+            {
+                arguments += L" --res " + graphics.resolution;
+            }
+            arguments += L" --dlss " + graphics.dlss;
+            if (graphics.frameGeneration >= 2)
+            {
+                arguments += Fmt(L" --framegen %d", graphics.frameGeneration);
+            }
+            arguments += L" --fg-type " + graphics.frameGenerationType;
+            arguments += Fmt(L" --fps %d", graphics.fpsCap);
+            if (graphics.preloadShaders)
+            {
+                arguments += L" --preload";
+            }
+        }
+
+        std::map<std::wstring, std::wstring, CaseInsensitiveLess> switches;
+        auto set = [&switches](const wchar_t* name, const std::wstring& value)
+        {
+            switches[name] = value;
+        };
+        set(L"VICTORY_FULLSCREEN", graphics.fullscreen ? L"1" : L"0");
+        set(L"VICTORY_BVH_BUILDER", graphics.rayTracing ? L"1" : L"0");
+        set(L"VICTORY_HW_RT", graphics.hardwareRayTracing ? L"1" : L"0");
+        set(L"VICTORY_AMBIENT", graphics.ambientOff ? L"" : FormatNumber(graphics.ambient));
+        set(L"VICTORY_SHADOW_LIFT", FormatNumber(graphics.shadowLift));
+        if (graphics.textureRoomPercent > 0)
+        {
+            set(L"VICTORY_TEXTURE_ROOM_PERCENT", Fmt(L"%d", graphics.textureRoomPercent));
+        }
+        if (graphics.pipelineWorkers > 0)
+        {
+            set(L"VICTORY_PIPELINE_WORKERS", Fmt(L"%d", graphics.pipelineWorkers));
+        }
+        if (!graphics.nativeSize.empty())
+        {
+            set(L"VICTORY_NATIVE_SIZE", graphics.nativeSize);
+        }
+        set(L"VICTORY_MOVIE_GATE", graphics.movieGate ? L"1" : L"0");
+        set(L"VICTORY_MFG_UNLOCKER", graphics.mfgUnlocker ? L"1" : L"0");
+        set(L"VICTORY_FORCE_MFG_RTX40", graphics.forceMfg ? L"1" : L"0");
+        set(L"VICTORY_FPS_LINE", graphics.fpsLine ? L"1" : L"0");
+        set(L"VICTORY_PANEL", graphics.statsPanel ? L"1" : L"0");
+        if (graphics.fix8gb)
+        {
+            set(L"VICTORY_TEXTURE_DROP_MIPS", L"2");
+            set(L"VICTORY_NULL_COLOR", L"grey");
+        }
+        for (const auto& [name, value] : graphics.switches)
+        {
+            set(name.c_str(), value);
+        }
+
+        for (const auto& [name, value] : switches)
+        {
+            if (name.empty())
+            {
+                continue;
+            }
+            arguments += L" --set " + name + L"=" + value;
+        }
+
+        std::wstring extra = Trim(graphics.extraArgs);
+        if (!extra.empty())
+        {
+            arguments += L" " + extra;
+        }
+        return arguments;
+    }
+
+    std::wstring AppContext::BuildCommandLine(bool preload) const
+    {
+        std::wstring runtime = runtime_.found ? runtime_.path : (state_.runtimePath.empty() ? L"victory.exe" : state_.runtimePath);
+        return QuoteArgument(runtime) + L" " + BuildArguments(preload);
+    }
+
+    std::wstring AppContext::BuildEnvironmentBlock() const
+    {
+        std::map<std::wstring, std::wstring, CaseInsensitiveLess> overrides;
+        if (!state_.victoryHome.empty())
+        {
+            overrides[L"VICTORY_HOME"] = state_.victoryHome;
+        }
+        for (const auto& line : SplitLines(state_.graphics.extraEnv))
+        {
+            size_t equals = line.find(L'=');
+            if (equals == std::wstring::npos || equals == 0)
+            {
+                continue;
+            }
+            std::wstring name = Trim(line.substr(0, equals));
+            std::wstring value = Trim(line.substr(equals + 1));
+            if (!name.empty())
+            {
+                overrides[name] = value;
+            }
+        }
+
+        std::vector<std::wstring> entries;
+        LPWCH block = GetEnvironmentStringsW();
+        if (block)
+        {
+            for (LPWCH cursor = block; *cursor; cursor += wcslen(cursor) + 1)
+            {
+                std::wstring entry(cursor);
+                if (entry.empty())
+                {
+                    continue;
+                }
+                size_t equals = entry.find(L'=');
+                std::wstring name = equals == std::wstring::npos ? entry : entry.substr(0, equals);
+                if (equals == 0)
+                {
+                    entries.push_back(entry);
+                    continue;
+                }
+                overrides.erase(name);
+                entries.push_back(entry);
+            }
+            FreeEnvironmentStringsW(block);
+        }
+        for (const auto& [name, value] : overrides)
+        {
+            entries.push_back(name + L"=" + value);
+        }
+        std::wstring result;
+        for (const auto& entry : entries)
+        {
+            result += entry;
+            result.push_back(L'\0');
+        }
+        result.push_back(L'\0');
+        return result;
+    }
+
+    bool AppContext::SyncF1Settings(std::wstring& error)
+    {
+        if (!state_.graphics.syncF1)
+        {
+            return true;
+        }
+        const GraphicsConfig& graphics = state_.graphics;
+        std::map<std::wstring, std::wstring> updates;
+        updates[L"VICTORY_MENU_CONSOLE"] = graphics.seriesS ? L"series-s" : L"series-x";
+        updates[L"VICTORY_MENU_RES"] = graphics.resolution;
+        updates[L"VICTORY_MENU_S_RES"] = graphics.seriesSResolution;
+        updates[L"VICTORY_MENU_DLSS"] = graphics.dlss;
+        updates[L"VICTORY_MENU_FRAMEGEN"] = Fmt(L"%d", graphics.frameGeneration);
+        updates[L"VICTORY_MENU_FG_TYPE"] = graphics.frameGenerationType;
+        updates[L"VICTORY_MENU_FPS"] = Fmt(L"%d", graphics.fpsCap);
+        updates[L"VICTORY_FULLSCREEN"] = graphics.fullscreen ? L"1" : L"";
+        updates[L"VICTORY_BVH_BUILDER"] = graphics.rayTracing ? L"1" : L"";
+        updates[L"VICTORY_HW_RT"] = graphics.hardwareRayTracing ? L"1" : L"";
+        updates[L"VICTORY_AMBIENT"] = graphics.ambientOff ? L"" : FormatNumber(graphics.ambient);
+        updates[L"VICTORY_SHADOW_LIFT"] = FormatNumber(graphics.shadowLift);
+        updates[L"VICTORY_MOVIE_GATE"] = graphics.movieGate ? L"1" : L"";
+        updates[L"VICTORY_MFG_UNLOCKER"] = graphics.mfgUnlocker ? L"1" : L"";
+        updates[L"VICTORY_FORCE_MFG_RTX40"] = graphics.forceMfg ? L"1" : L"";
+        updates[L"VICTORY_FPS_LINE"] = graphics.fpsLine ? L"1" : L"0";
+        updates[L"VICTORY_PANEL"] = graphics.statsPanel ? L"1" : L"0";
+        std::wstring menuPath = MenuFilePath(state_.victoryHome);
+        EnsureDirectory(ParentDirectory(menuPath));
+        if (!WriteF1Settings(menuPath, updates, error))
+        {
+            return false;
+        }
+        return true;
+    }
+
+    bool AppContext::Launch(bool preload, std::wstring& error)
+    {
+        error.clear();
+        {
+            std::lock_guard<std::mutex> lock(processMutex_);
+            if (process_ && WaitForSingleObject(process_, 0) == WAIT_TIMEOUT)
+            {
+                error = L"游戏正在运行。";
+                return false;
+            }
+            if (process_)
+            {
+                CloseHandle(process_);
+                process_ = nullptr;
+            }
+        }
+        if (!runtime_.found)
+        {
+            error = L"还没有选择 victory.exe。";
+            return false;
+        }
+        if (!preload && GameExe().empty())
+        {
+            error = L"游戏目录里没有 game_scarlett_master.exe。请选择包含游戏本体的目录。";
+            return false;
+        }
+        if (!preload)
+        {
+            std::wstring syncError;
+            if (!SyncF1Settings(syncError) && !syncError.empty())
+            {
+                error = L"无法同步 F1 设置：" + syncError;
+                return false;
+            }
+        }
+
+        std::wstring commandLine = BuildCommandLine(preload);
+        std::wstring environment = BuildEnvironmentBlock();
+        std::wstring workingDirectory = ParentDirectory(runtime_.path);
+        STARTUPINFOW startup{};
+        startup.cb = sizeof(startup);
+        PROCESS_INFORMATION process{};
+        DWORD flags = CREATE_NEW_CONSOLE | CREATE_UNICODE_ENVIRONMENT;
+        if (!CreateProcessW(runtime_.path.c_str(), commandLine.data(), nullptr, nullptr, FALSE, flags, environment.data(), workingDirectory.c_str(), &startup, &process))
+        {
+            error = Fmt(L"启动失败（错误 %lu）：%ls", GetLastError(), commandLine.c_str());
+            return false;
+        }
+        CloseHandle(process.hThread);
+        {
+            std::lock_guard<std::mutex> lock(processMutex_);
+            process_ = process.hProcess;
+            processId_ = process.dwProcessId;
+        }
+        return true;
+    }
+
+    bool AppContext::IsGameRunning() const
+    {
+        std::lock_guard<std::mutex> lock(processMutex_);
+        return process_ && WaitForSingleObject(process_, 0) == WAIT_TIMEOUT;
+    }
+
+    DWORD AppContext::LastProcessId() const
+    {
+        std::lock_guard<std::mutex> lock(processMutex_);
+        return processId_;
+    }
+}
