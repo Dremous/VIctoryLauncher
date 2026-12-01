@@ -228,4 +228,3 @@ namespace winrt::VictoryLauncher::implementation
         Reload();
     }
 }
-#include "SettingsPage.xaml.g.hpp"

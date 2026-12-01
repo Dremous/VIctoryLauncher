@@ -171,4 +171,3 @@ namespace winrt::VictoryLauncher::implementation
         }
     }
 }
-#include "LogsPage.xaml.g.hpp"

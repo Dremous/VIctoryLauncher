@@ -135,7 +135,6 @@
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="App.xaml.cpp" />
-    <ClCompile Include="main.cpp" />
     <ClCompile Include="MainWindow.xaml.cpp" />
     <ClCompile Include="Core\*.cpp" />
     <ClCompile Include="Pages\*.cpp" />
