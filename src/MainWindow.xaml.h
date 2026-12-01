@@ -16,7 +16,7 @@ namespace winrt::VictoryLauncher::implementation
         HWND Handle() { return WindowHandle(); }
         winrt::fire_and_forget ShowMessage(std::wstring title, std::wstring text);
 
-    private:
+    public:
         void SelectPage(int index);
         void StartGame(bool preload);
         void OnGameExited();
