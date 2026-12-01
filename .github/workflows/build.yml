@@ -36,6 +36,10 @@ jobs:
           Write-Host "MAINWINDOW_G_CPP_B64_BEGIN"
           Write-Host ([Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path $f))))
           Write-Host "MAINWINDOW_G_CPP_B64_END"
+          $f = "src/Generated Files/MainWindow.xaml.g.h"
+          Write-Host "MAINWINDOW_XAML_G_H_B64_BEGIN"
+          Write-Host ([Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path $f))))
+          Write-Host "MAINWINDOW_XAML_G_H_B64_END"
           $f = "src/Generated Files/MainWindow.g.h"
           Write-Host "MAINWINDOW_G_H_B64_BEGIN"
           Write-Host ([Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path $f))))
