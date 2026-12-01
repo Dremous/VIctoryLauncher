@@ -30,7 +30,12 @@ jobs:
       - name: List generated cpp
         if: always()
         shell: pwsh
-        run: Get-ChildItem -Recurse "src/Generated Files" -Filter *.g.cpp | Select-Object FullName, Length
+        run: |
+          Get-ChildItem -Recurse "src/Generated Files" -Filter *.g.cpp | Select-Object FullName, Length
+          Write-Host "=== MainWindow.xaml.g.h ==="
+          Get-Content "src/Generated Files/MainWindow.xaml.g.h" | Select-Object -First 120
+          Write-Host "=== AdvancedPage.xaml.g.h ==="
+          Get-Content "src/Generated Files/Pages/AdvancedPage.xaml.g.h" | Select-Object -First 80
 
       - name: Collect output
         shell: pwsh
