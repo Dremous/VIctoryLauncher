@@ -10,7 +10,35 @@ permissions:
   contents: read
 
 jobs:
+  tests:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Add MSBuild to PATH
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build core tests (Release x64)
+        run: msbuild tests\VictoryLauncher.Tests.vcxproj -p:Configuration=Release -p:Platform=x64 -m
+
+      - name: Run functional tests
+        shell: pwsh
+        run: |
+          $exe = "out\tests\Release\x64\VictoryLauncher.Tests.exe"
+          if (!(Test-Path $exe)) { throw "core test executable was not produced" }
+          & $exe --functional
+          if ($LASTEXITCODE -ne 0) { throw "functional tests failed with exit code $LASTEXITCODE" }
+
+      - name: Run stability tests
+        shell: pwsh
+        run: |
+          $exe = "out\tests\Release\x64\VictoryLauncher.Tests.exe"
+          & $exe --stability
+          if ($LASTEXITCODE -ne 0) { throw "stability tests failed with exit code $LASTEXITCODE" }
+
   build:
+    needs: tests
     runs-on: windows-latest
     timeout-minutes: 45
     steps:

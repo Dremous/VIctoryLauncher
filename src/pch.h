@@ -1,5 +1,9 @@
 #pragma once
 
+#if defined(VICTORY_CORE_TEST)
+#include "Core/CorePch.h"
+#else
+
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -86,3 +90,5 @@
 #include "Pages/DiagnosticsPage.xaml.h"
 #include "Pages/LogsPage.xaml.h"
 #include "Pages/SettingsPage.xaml.h"
+
+#endif
