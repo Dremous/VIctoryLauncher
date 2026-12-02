@@ -70,7 +70,7 @@ msbuild tests\VictoryLauncher.Tests.vcxproj -p:Configuration=Release -p:Platform
 .\out\tests\Release\x64\VictoryLauncher.Tests.exe --stability
 ```
 
-The functional suite covers validation rules, safe mode, shader-cache discovery, support-bundle zip creation, F1 settings read/write/backup, argument quoting, line splitting, version comparison and SHA-256. The stability suite repeats validation, safe mode and F1 round-trips 40 times and fails on any exception, hang beyond 60 seconds or failed assertion.
+The functional suite covers validation rules, safe mode, shader-cache discovery, support-bundle zip creation, F1 settings read/write/backup, argument quoting, line splitting, version comparison and SHA-256. The stability suite repeats validation, safe mode and F1 round-trips 100 times, adds four concurrent workers doing 50 more iterations each, and checks working-set growth, handle count, exceptions and total runtime. It fails on any hang beyond 60 seconds or failed assertion.
 
 Both `.github/workflows/build.yml` and `.github/workflows/release.yml` run a separate `tests` job before the build/release job; a failing test blocks the artifact and the release.
 

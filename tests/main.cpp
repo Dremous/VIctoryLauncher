@@ -5,8 +5,11 @@
 #include "Core/Util.h"
 #include "Core/Version.h"
 
+#include <atomic>
 #include <chrono>
 #include <cstring>
+#include <psapi.h>
+#include <thread>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -251,7 +254,12 @@ namespace
     void TestStability(const std::wstring& root)
     {
         Section(L"Stability loop");
-        const int loops = 40;
+        PROCESS_MEMORY_COUNTERS_EX memoryBefore{};
+        const bool memoryMeasured = GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&memoryBefore), sizeof(memoryBefore)) != FALSE;
+        DWORD handlesBefore = 0;
+        GetProcessHandleCount(GetCurrentProcess(), &handlesBefore);
+
+        const int loops = 100;
         const auto started = std::chrono::steady_clock::now();
         for (int i = 0; i < loops; ++i)
         {
@@ -279,8 +287,62 @@ namespace
             auto read = ReadF1Settings(f1);
             Check(read[L"VICTORY_A"] == L"9" && read[L"VICTORY_C"] == std::to_wstring(i), L"F1 round-trip in stability loop");
         }
+
+        std::atomic<int> workerFailures{0};
+        std::vector<std::thread> workers;
+        for (int worker = 0; worker < 4; ++worker)
+        {
+            workers.emplace_back([&, worker]()
+            {
+                try
+                {
+                    for (int i = 0; i < 50; ++i)
+                    {
+                        GraphicsConfig graphics;
+                        graphics.seriesS = (i % 2) == 0;
+                        graphics.dlss = (i % 3 == 0) ? L"dlaa" : L"quality";
+                        graphics.hardwareRayTracing = (i % 5 == 0);
+                        ApplySafeMode(graphics);
+                        auto issues = ValidateGraphics(graphics, MakeSystem(L"NVIDIA GeForce RTX 3060", 8ull << 30));
+                        if (CountLevel(issues, CheckLevel::Error) != 0)
+                        {
+                            ++workerFailures;
+                        }
+                        std::wstring f1 = JoinPath(root, L"thread-" + std::to_wstring(worker) + L"-" + std::to_wstring(i) + L".txt");
+                        WriteTextFile(f1, L"VICTORY_A=1\r\nVICTORY_B=2\r\n");
+                        std::map<std::wstring, std::wstring> updates{{L"VICTORY_A", L"9"}, {L"VICTORY_C", std::to_wstring(worker)}};
+                        std::wstring error;
+                        if (!WriteF1Settings(f1, updates, error))
+                        {
+                            ++workerFailures;
+                        }
+                    }
+                }
+                catch (...)
+                {
+                    ++workerFailures;
+                }
+            });
+        }
+        for (std::thread& worker : workers)
+        {
+            worker.join();
+        }
+        Check(workerFailures.load() == 0, L"Concurrent validation and F1 writes stay stable");
+
         const auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - started).count();
-        std::wcout << L"Stability loops: " << loops << L", elapsed: " << elapsed << L" s\n";
+        PROCESS_MEMORY_COUNTERS_EX memoryAfter{};
+        bool memoryAfterMeasured = GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&memoryAfter), sizeof(memoryAfter)) != FALSE;
+        if (memoryMeasured && memoryAfterMeasured)
+        {
+            const SIZE_T growth = memoryAfter.WorkingSetSize > memoryBefore.WorkingSetSize ? memoryAfter.WorkingSetSize - memoryBefore.WorkingSetSize : 0;
+            Check(growth < 64ull * 1024 * 1024, L"Working set growth stays below 64 MB");
+        }
+        DWORD handlesAfter = 0;
+        GetProcessHandleCount(GetCurrentProcess(), &handlesAfter);
+        Check(handlesAfter <= handlesBefore + 32, L"Handle count does not grow unexpectedly");
+
+        std::wcout << L"Stability loops: " << loops << L" sequential + 4x50 concurrent, elapsed: " << elapsed << L" s\n";
         Check(elapsed < 60, L"Stability loop completes within 60 seconds");
     }
 }
