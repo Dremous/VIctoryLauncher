@@ -60,6 +60,20 @@ msbuild VictoryLauncher.sln -p:Configuration=Release -p:Platform=x64
 
 The UI build output is `out\Release\x64\VictoryLauncher.exe` plus its self-contained runtime folder. CI packs that folder into the single-file stub and uploads only `VictoryLauncher.exe` as the artifact and release asset.
 
+## Tests
+
+Core logic is covered without starting WinUI or touching the user's real state. The test project compiles the same `src\Core` sources with a lightweight test precompiled header and writes everything under the OS temp folder.
+
+```powershell
+msbuild tests\VictoryLauncher.Tests.vcxproj -p:Configuration=Release -p:Platform=x64
+.\out\tests\Release\x64\VictoryLauncher.Tests.exe --functional
+.\out\tests\Release\x64\VictoryLauncher.Tests.exe --stability
+```
+
+The functional suite covers validation rules, safe mode, shader-cache discovery, support-bundle zip creation, F1 settings read/write/backup, argument quoting, line splitting, version comparison and SHA-256. The stability suite repeats validation, safe mode and F1 round-trips 40 times and fails on any exception, hang beyond 60 seconds or failed assertion.
+
+Both `.github/workflows/build.yml` and `.github/workflows/release.yml` run a separate `tests` job before the build/release job; a failing test blocks the artifact and the release.
+
 ## Layout
 
 ```
@@ -67,6 +81,13 @@ src/
   Core/       state, paths, GitHub release client, download and hash, PE/version helpers, process launch
   Pages/      Launch, Versions, Graphics, F1, Advanced, Diagnostics, Logs, Settings
   MainWindow  shell: title bar, tabs, left launch panel
+  Core/CorePch.h  lightweight test precompiled header selected by VICTORY_CORE_TEST
+```
+
+```
+tests/
+  main.cpp                 core functional and stability harness
+  VictoryLauncher.Tests.vcxproj  console test project
 ```
 
 ## Legal
