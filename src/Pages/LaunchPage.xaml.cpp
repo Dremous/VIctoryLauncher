@@ -205,7 +205,7 @@ namespace winrt::VictoryLauncher::implementation
         {
             return;
         }
-        std::wstring mode = unbox_value<hstring>(item.Tag());
+        std::wstring mode = unbox_value<hstring>(item.Tag()).c_str();
         auto& context = AppContext::Get();
         context.State().workingDirectory = mode;
         context.Save();
