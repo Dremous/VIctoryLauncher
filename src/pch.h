@@ -83,6 +83,7 @@
 // include them here so the generated metadata provider sees the types.
 #include "MainWindow.xaml.h"
 #include "Pages/LaunchPage.xaml.h"
+#include "Pages/ProjectsPage.xaml.h"
 #include "Pages/VersionsPage.xaml.h"
 #include "Pages/GraphicsPage.xaml.h"
 #include "Pages/F1Page.xaml.h"

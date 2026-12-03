@@ -10,12 +10,12 @@
         <StackPanel Margin="28,24,28,32" Spacing="18" MaxWidth="1080" HorizontalAlignment="Left">
             <Grid>
                 <StackPanel Spacing="3">
-                    <TextBlock Text="版本与更新" Style="{StaticResource AppSectionTitle}" />
-                    <TextBlock Text="读取本机运行库与启动器版本，与 GitHub Releases 对比，校验后替换。" Style="{StaticResource AppPageDescription}" />
+                    <TextBlock Text="更新" Style="{StaticResource AppSectionTitle}" />
+                    <TextBlock Text="只维护启动器自身。各个 PortWatch 项目由它们自己的作者发布，启动器不会替你更新运行库。" Style="{StaticResource AppPageDescription}" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Top">
-                    <Button Content="上游 Releases" Style="{StaticResource AppSecondaryButton}" Click="OnOpenReleasesClick" />
-                    <Button x:Name="CheckButton" Content="检查运行库更新" Style="{StaticResource AppPrimaryButton}" Click="OnCheckClick" />
+                    <Button Content="启动器仓库" Style="{StaticResource AppSecondaryButton}" Click="OnOpenLauncherRepoClick" />
+                    <Button x:Name="LauncherCheckButton" Content="检查启动器更新" Style="{StaticResource AppPrimaryButton}" Click="OnCheckLauncherClick" />
                 </StackPanel>
             </Grid>
 
@@ -29,19 +29,19 @@
                                     <TextBlock Text="SELF-UPDATE" FontSize="9" FontWeight="SemiBold" Foreground="{ThemeResource App.AccentBrush}" CharacterSpacing="120" />
                                 </Border>
                             </StackPanel>
-                            <TextBlock x:Name="LauncherVersionText" Text="当前版本 0.5.7" Style="{StaticResource AppCaption}" />
+                            <TextBlock x:Name="LauncherVersionText" Text="当前版本" Style="{StaticResource AppCaption}" />
                         </StackPanel>
                         <TextBlock x:Name="LauncherLatestText" Text="尚未检查" Style="{StaticResource AppCaption}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                     </Grid>
-                    <TextBlock Text="从 GitHub 下载新的单文件 VictoryLauncher.exe。只替换启动器本身，不会改动运行库、游戏或配置。" Style="{StaticResource AppCaption}" />
+                    <TextBlock Text="从 GitHub 下载新的单文件 VictoryLauncher.exe，只替换启动器本身，不会改动任何移植项目、游戏或配置。" Style="{StaticResource AppCaption}" />
                     <Grid ColumnSpacing="12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <Button x:Name="LauncherCheckButton" Content="检查启动器更新" Style="{StaticResource AppSecondaryButton}" Click="OnCheckLauncherClick" />
-                        <Button Grid.Column="1" x:Name="LauncherUpdateButton" Content="下载并更新" Style="{StaticResource AppPrimaryButton}" IsEnabled="False" Click="OnUpdateLauncherClick" />
+                        <Button x:Name="LauncherUpdateButton" Content="下载并更新" Style="{StaticResource AppPrimaryButton}" IsEnabled="False" Click="OnUpdateLauncherClick" />
+                        <Button Grid.Column="1" Content="查看发布页" Style="{StaticResource AppSecondaryButton}" Click="OnOpenReleasesClick" />
                         <TextBlock Grid.Column="2" x:Name="LauncherStatusText" Text="需要手动检查；不会在后台下载。" Style="{StaticResource AppCaption}" VerticalAlignment="Center" TextWrapping="Wrap" />
                     </Grid>
                     <ProgressBar x:Name="LauncherProgress" Value="0" Maximum="100" Visibility="Collapsed" Height="6" />
@@ -50,91 +50,12 @@
             </Border>
 
             <Border Style="{StaticResource AppCard}" Padding="22,18">
-                <StackPanel Spacing="10">
-                    <TextBlock Text="本机运行库" Style="{StaticResource AppCardTitle}" />
-                    <Rectangle Height="1" Fill="{ThemeResource App.DividerBrush}" />
-                    <Grid>
-                        <StackPanel Spacing="4">
-                            <TextBlock x:Name="LocalTagText" Text="未安装" FontSize="18" FontWeight="Bold" />
-                            <TextBlock x:Name="LocalMetaText" Text="选择上游 releases 里的 victory.exe" Style="{StaticResource AppBody}" Foreground="{ThemeResource App.TextSecondaryBrush}" />
-                            <TextBlock x:Name="LocalPathText" Text="" Style="{StaticResource AppCaption}" TextTrimming="CharacterEllipsis" />
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center">
-                            <Button Content="重新检查" Style="{StaticResource AppSecondaryButton}" Click="OnRefreshLocalClick" />
-                            <Button Content="选择 victory.exe" Style="{StaticResource AppSecondaryButton}" Click="OnPickRuntimeClick" />
-                            <Button Content="打开目录" Style="{StaticResource AppSecondaryButton}" Click="OnOpenRuntimeFolderClick" />
-                        </StackPanel>
-                    </Grid>
-                </StackPanel>
-            </Border>
-
-            <Border Style="{StaticResource AppCard}" Padding="22,18">
-                <StackPanel Spacing="10">
-                    <Grid>
-                        <TextBlock Text="最新发布" Style="{StaticResource AppCardTitle}" VerticalAlignment="Center" />
-                        <Border x:Name="LatestBadge" Background="{ThemeResource App.AccentSoftBrush}" CornerRadius="4" Padding="8,3" HorizontalAlignment="Right" VerticalAlignment="Center">
-                            <TextBlock x:Name="LatestTagText" Text="—" FontSize="11" Foreground="{ThemeResource App.AccentBrush}" />
-                        </Border>
-                    </Grid>
-                    <TextBlock x:Name="LatestDateText" Text="还没有检查上游版本" Style="{StaticResource AppCaption}" />
-                    <TextBlock x:Name="LatestNotesText" Text="点击右上角「检查更新」读取 GitHub Releases。" Style="{StaticResource AppBody}" MaxHeight="150" TextTrimming="CharacterEllipsis" />
-                    <Grid ColumnSpacing="12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock x:Name="LatestStatusText" Text="" Style="{StaticResource AppCaption}" VerticalAlignment="Center" />
-                        <Button Grid.Column="1" x:Name="LatestUpdateButton" Content="下载并更新" Style="{StaticResource AppPrimaryButton}" IsEnabled="False" Click="OnUpdateLatestClick" />
-                        <Button Grid.Column="2" Content="查看发布页" Style="{StaticResource AppSecondaryButton}" Click="OnOpenReleasesClick" />
-                    </Grid>
-                    <ProgressBar x:Name="UpdateProgress" Value="0" Maximum="100" Visibility="Collapsed" Height="6" />
-                    <TextBlock x:Name="UpdateProgressText" Text="" Style="{StaticResource AppCaption}" Visibility="Collapsed" />
-                </StackPanel>
-            </Border>
-
-            <Border Style="{StaticResource AppCard}" Padding="22,18">
                 <StackPanel Spacing="8">
-                    <TextBlock Text="更早的版本" Style="{StaticResource AppCardTitle}" />
-                    <TextBlock Text="如果最新版本在你的机器上表现异常，可以下载之前的 release 替换回去。" Style="{StaticResource AppCaption}" />
-
-                    <Border x:Name="OlderRow1" BorderBrush="{ThemeResource App.DividerBrush}" BorderThickness="0,1,0,0" Padding="0,10,0,0" Visibility="Collapsed">
-                        <Grid>
-                            <StackPanel Spacing="2">
-                                <TextBlock x:Name="Older1Tag" FontSize="13" FontWeight="SemiBold" />
-                                <TextBlock x:Name="Older1Meta" Style="{StaticResource AppCaption}" />
-                            </StackPanel>
-                            <Button x:Name="Older1Button" Content="下载" Style="{StaticResource AppSecondaryButton}" HorizontalAlignment="Right" VerticalAlignment="Center" Click="OnOlder1Click" />
-                        </Grid>
-                    </Border>
-                    <Border x:Name="OlderRow2" BorderBrush="{ThemeResource App.DividerBrush}" BorderThickness="0,1,0,0" Padding="0,10,0,0" Visibility="Collapsed">
-                        <Grid>
-                            <StackPanel Spacing="2">
-                                <TextBlock x:Name="Older2Tag" FontSize="13" FontWeight="SemiBold" />
-                                <TextBlock x:Name="Older2Meta" Style="{StaticResource AppCaption}" />
-                            </StackPanel>
-                            <Button x:Name="Older2Button" Content="下载" Style="{StaticResource AppSecondaryButton}" HorizontalAlignment="Right" VerticalAlignment="Center" Click="OnOlder2Click" />
-                        </Grid>
-                    </Border>
-                    <Border x:Name="OlderRow3" BorderBrush="{ThemeResource App.DividerBrush}" BorderThickness="0,1,0,0" Padding="0,10,0,0" Visibility="Collapsed">
-                        <Grid>
-                            <StackPanel Spacing="2">
-                                <TextBlock x:Name="Older3Tag" FontSize="13" FontWeight="SemiBold" />
-                                <TextBlock x:Name="Older3Meta" Style="{StaticResource AppCaption}" />
-                            </StackPanel>
-                            <Button x:Name="Older3Button" Content="下载" Style="{StaticResource AppSecondaryButton}" HorizontalAlignment="Right" VerticalAlignment="Center" Click="OnOlder3Click" />
-                        </Grid>
-                    </Border>
-                    <TextBlock x:Name="OlderEmptyText" Text="检查更新后显示。" Style="{StaticResource AppCaption}" />
-                </StackPanel>
-            </Border>
-
-            <Border Style="{StaticResource AppCard}" Padding="16,12">
-                <StackPanel Spacing="4">
-                    <TextBlock Text="更新规则" Style="{StaticResource AppCardTitle}" FontSize="13" />
-                    <TextBlock Style="{StaticResource AppCaption}" Text="• 运行库更新只替换 victory.exe；启动器自身更新只替换顶层的 VictoryLauncher.exe。" />
-                    <TextBlock Style="{StaticResource AppCaption}" Text="• 两个入口都会在下载后按 GitHub 公布的 SHA-256 摘要校验，再写入目标位置；旧版本备份在 exe 旁的 VictoryLauncher.runtime\data\backups。" />
-                    <TextBlock Style="{StaticResource AppCaption}" Text="• 更新启动器后请关闭当前窗口再重新打开，让新版本重新解包运行时；更新运行库前请关闭游戏。" />
+                    <TextBlock Text="更新规则" Style="{StaticResource AppCardTitle}" />
+                    <TextBlock Style="{StaticResource AppBody}" Text="• 下载后按 GitHub 公布的 SHA-256 摘要校验，再替换顶层的 VictoryLauncher.exe。" TextWrapping="Wrap" />
+                    <TextBlock Style="{StaticResource AppBody}" Text="• 旧版本备份在 exe 旁的 VictoryLauncher.runtime\data\backups。" TextWrapping="Wrap" />
+                    <TextBlock Style="{StaticResource AppBody}" Text="• 更新后请关闭当前窗口并重新打开，让新版本重新解包运行时。" TextWrapping="Wrap" />
+                    <TextBlock Style="{StaticResource AppBody}" Text="• PortWatch 目录和项目评分会在「项目」页刷新；运行库更新请到对应项目自己的发布渠道。" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
         </StackPanel>

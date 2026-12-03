@@ -46,6 +46,12 @@ namespace VictoryLauncher::Core
         std::wstring installedTag;
         std::wstring installedSha256;
         std::wstring installedAt;
+        std::wstring projectId;
+        std::wstring argumentsTemplate;
+        bool customArguments = false;
+        std::wstring extraArgs;
+        std::wstring extraEnv;
+        std::wstring workingDirectory = L"runtime";
         GraphicsConfig graphics;
     };
 

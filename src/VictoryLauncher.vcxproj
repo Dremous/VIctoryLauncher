@@ -125,6 +125,10 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
+    <Page Include="Pages\ProjectsPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="Pages\VersionsPage.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
@@ -167,6 +171,9 @@
     <ClInclude Include="Pages\LaunchPage.xaml.h">
       <DependentUpon>Pages\LaunchPage.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="Pages\ProjectsPage.xaml.h">
+      <DependentUpon>Pages\ProjectsPage.xaml</DependentUpon>
+    </ClInclude>
     <ClInclude Include="Pages\VersionsPage.xaml.h">
       <DependentUpon>Pages\VersionsPage.xaml</DependentUpon>
     </ClInclude>
@@ -203,6 +210,9 @@
     <ClCompile Include="Core\*.cpp" />
     <ClCompile Include="Pages\LaunchPage.xaml.cpp">
       <DependentUpon>Pages\LaunchPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\ProjectsPage.xaml.cpp">
+      <DependentUpon>Pages\ProjectsPage.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Pages\VersionsPage.xaml.cpp">
       <DependentUpon>Pages\VersionsPage.xaml</DependentUpon>

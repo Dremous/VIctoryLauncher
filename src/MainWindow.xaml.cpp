@@ -7,9 +7,9 @@
 #include "Core/Paths.h"
 #include "Core/Util.h"
 #include "Pages/LaunchPage.xaml.h"
+#include "Pages/ProjectsPage.xaml.h"
 #include "Pages/VersionsPage.xaml.h"
-#include "Pages/GraphicsPage.xaml.h"
-#include "Pages/AdvancedPage.xaml.h"
+#include "Pages/DiagnosticsPage.xaml.h"
 #include "Pages/LogsPage.xaml.h"
 #include "Pages/SettingsPage.xaml.h"
 
@@ -137,7 +137,7 @@ namespace winrt::VictoryLauncher::implementation
     void MainWindow::SelectPage(int index)
     {
         LogInfo(Fmt(L"Navigate: page index %d", index));
-        std::array<Button, 8> buttons{NavLaunch(), NavVersions(), NavGraphics(), NavF1(), NavAdvanced(), NavDiagnostics(), NavLogs(), NavSettings()};
+        std::array<Button, 6> buttons{NavLaunch(), NavProjects(), NavVersions(), NavDiagnostics(), NavLogs(), NavSettings()};
         for (size_t i = 0; i < buttons.size(); ++i)
         {
             if (static_cast<int>(i) == index)
@@ -156,24 +156,18 @@ namespace winrt::VictoryLauncher::implementation
             ContentFrame().Navigate(xaml_typename<winrt::VictoryLauncher::LaunchPage>());
             break;
         case 1:
-            ContentFrame().Navigate(xaml_typename<winrt::VictoryLauncher::VersionsPage>());
+            ContentFrame().Navigate(xaml_typename<winrt::VictoryLauncher::ProjectsPage>());
             break;
         case 2:
-            ContentFrame().Navigate(xaml_typename<winrt::VictoryLauncher::GraphicsPage>());
+            ContentFrame().Navigate(xaml_typename<winrt::VictoryLauncher::VersionsPage>());
             break;
         case 3:
-            ContentFrame().Navigate(xaml_typename<winrt::VictoryLauncher::F1Page>());
-            break;
-        case 4:
-            ContentFrame().Navigate(xaml_typename<winrt::VictoryLauncher::AdvancedPage>());
-            break;
-        case 5:
             ContentFrame().Navigate(xaml_typename<winrt::VictoryLauncher::DiagnosticsPage>());
             break;
-        case 6:
+        case 4:
             ContentFrame().Navigate(xaml_typename<winrt::VictoryLauncher::LogsPage>());
             break;
-        case 7:
+        case 5:
             ContentFrame().Navigate(xaml_typename<winrt::VictoryLauncher::SettingsPage>());
             break;
         default:
@@ -190,8 +184,15 @@ namespace winrt::VictoryLauncher::implementation
     void MainWindow::UpdateLeftPanel()
     {
         auto& context = AppContext::Get();
+        const PortProject* project = context.SelectedProject();
+        ProjectNameText().Text(hstring(project ? project->name : L"未选择项目"));
+        ProjectScoreText().Text(hstring(project ? Fmt(L"%.1f%%", project->score.score) : L"—"));
+        ProjectStageText().Text(hstring(project ? project->score.reachedLabel : L"PortWatch 可游玩度"));
+        ProjectAdapterText().Text(hstring(project ? project->adapter.label : L"选择一个项目开始"));
+        ProjectDot().Fill(StatusBrush(project != nullptr));
+
         RuntimeVersionText().Text(hstring(context.RuntimeVersionLabel()));
-        RuntimePathText().Text(hstring(context.Runtime().path.empty() ? L"请选择上游 releases 里的 victory.exe" : context.Runtime().path));
+        RuntimePathText().Text(hstring(context.Runtime().path.empty() ? L"选择项目对应的运行库 exe" : context.Runtime().path));
         RuntimeDot().Fill(StatusBrush(context.Runtime().found));
 
         std::wstring gameExe = context.GameExe();
@@ -205,13 +206,21 @@ namespace winrt::VictoryLauncher::implementation
         {
             LaunchButtonSub().Text(L"游戏运行中…");
         }
-        else if (!context.CanLaunch())
+        else if (!project)
         {
-            LaunchButtonSub().Text(L"请先选择 victory.exe 与游戏目录");
+            LaunchButtonSub().Text(L"请先选择一个 PortWatch 项目");
+        }
+        else if (!context.Runtime().found)
+        {
+            LaunchButtonSub().Text(L"请选择这个项目对应的运行库");
+        }
+        else if (gameExe.empty())
+        {
+            LaunchButtonSub().Text(L"请选择包含游戏本体的目录");
         }
         else
         {
-            LaunchButtonSub().Text(hstring(context.ProfileSummary()));
+            LaunchButtonSub().Text(hstring(project->adapter.label + L" · " + project->score.reachedLabel));
         }
         ProfileSummaryText().Text(hstring(context.ProfileSummary()));
         TitleStatusText().Text(hstring(running ? L"游戏运行中" : (context.CanLaunch() ? L"就绪" : L"待配置")));
@@ -223,8 +232,8 @@ namespace winrt::VictoryLauncher::implementation
         LogInfo(Fmt(L"Launch requested: preload=%d", preload ? 1 : 0));
         if (!context.CanLaunch())
         {
-            LogWarn(L"Launch rejected: runtime or game directory is not configured");
-            ShowMessage(L"还不能启动", L"请先选择 victory.exe，并选择包含 game_scarlett_master.exe 的游戏目录。");
+            LogWarn(L"Launch rejected: project, runtime or game directory is not configured");
+            ShowMessage(L"还不能启动", L"请先在项目库里选择项目，再选择对应的运行库和包含 game_scarlett_master.exe 的游戏目录。");
             return;
         }
         if (context.IsGameRunning())
@@ -244,8 +253,8 @@ namespace winrt::VictoryLauncher::implementation
         }
 
         LaunchButton().IsEnabled(false);
-        LaunchButtonSub().Text(preload ? L"正在预载着色器…" : L"游戏运行中…");
-        TitleStatusText().Text(preload ? L"预载着色器" : L"游戏运行中");
+        LaunchButtonSub().Text(L"游戏运行中…");
+        TitleStatusText().Text(L"游戏运行中");
 
         DWORD pid = context.LastProcessId();
         LogInfo(L"Launch succeeded, game pid " + std::to_wstring(pid));
@@ -309,8 +318,12 @@ namespace winrt::VictoryLauncher::implementation
 
     void MainWindow::OnOpenLogsClick(IInspectable const&, RoutedEventArgs const&)
     {
-        std::wstring logs = JoinPath(DefaultVictoryHome(), L"logs");
-        ::VictoryLauncher::Core::OpenFolder(logs);
+        ::VictoryLauncher::Core::OpenFolder(LauncherLogDirectory());
+    }
+
+    void MainWindow::OnOpenProjectsClick(IInspectable const&, RoutedEventArgs const&)
+    {
+        NavigateTo(1);
     }
 
     void MainWindow::OnPickRuntimeClick(IInspectable const&, RoutedEventArgs const&)
@@ -359,7 +372,7 @@ namespace winrt::VictoryLauncher::implementation
         UpdateLeftPanel();
         if (context.GameExe().empty())
         {
-            ShowMessage(L"目录里没有游戏本体", L"这个目录里没有 game_scarlett_master.exe。请选择 title 的 Xbox Series 构建 v1.0.2.1 所在的目录。");
+            ShowMessage(L"目录里没有游戏本体", L"这个目录里没有 game_scarlett_master.exe。请选择包含游戏本体的目录。");
         }
     }
 

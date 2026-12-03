@@ -27,10 +27,9 @@ namespace winrt::VictoryLauncher::implementation
         auto& state = AppContext::Get().State();
         RuntimePathText().Text(hstring(state.runtimePath.empty() ? L"未选择" : state.runtimePath));
         GamePathText().Text(hstring(state.gameDir.empty() ? L"未选择" : state.gameDir));
-        HomePathText().Text(hstring(state.victoryHome.empty() ? Fmt(L"默认：%ls", DefaultVictoryHome().c_str()) : state.victoryHome));
         StatePathText().Text(hstring(StateDirectory()));
         LogPathText().Text(hstring(LauncherLogDirectory()));
-        AboutVersionText().Text(hstring(Fmt(L"VIctory Launcher %ls", kLauncherVersion)));
+        AboutVersionText().Text(hstring(Fmt(L"VI Port Launcher %ls", kLauncherVersion)));
         AutoCheckToggle().IsOn(state.autoUpdateCheck);
         PrereleaseToggle().IsOn(state.includePrereleases);
         if (state.theme == L"dark")
@@ -55,8 +54,7 @@ namespace winrt::VictoryLauncher::implementation
 
     void SettingsPage::UpdateLeftPanel()
     {
-        auto window = MainWindow::Current();
-        if (window)
+        if (auto window = MainWindow::Current())
         {
             window->UpdateLeftPanel();
         }
@@ -72,23 +70,10 @@ namespace winrt::VictoryLauncher::implementation
         PickGameAsync();
     }
 
-    void SettingsPage::OnPickHomeClick(IInspectable const&, RoutedEventArgs const&)
-    {
-        PickHomeAsync();
-    }
-
-    void SettingsPage::OnResetHomeClick(IInspectable const&, RoutedEventArgs const&)
-    {
-        AppContext::Get().State().victoryHome.clear();
-        AppContext::Get().Save();
-        Reload();
-    }
-
     void SettingsPage::OnOpenRuntimeFolderClick(IInspectable const&, RoutedEventArgs const&)
     {
-        std::wstring path = AppContext::Get().Runtime().path.empty()
-                                ? RuntimeInstallDirectory()
-                                : ParentDirectory(AppContext::Get().Runtime().path);
+        std::wstring path = AppContext::Get().Runtime().path;
+        path = path.empty() ? RuntimeInstallDirectory() : ParentDirectory(path);
         EnsureDirectory(path);
         OpenFolder(path);
     }
@@ -98,7 +83,10 @@ namespace winrt::VictoryLauncher::implementation
         std::wstring path = AppContext::Get().State().gameDir;
         if (path.empty())
         {
-            MainWindow::Current()->ShowMessage(L"还没有游戏目录", L"请先选择包含 game_scarlett_master.exe 的目录。");
+            if (auto window = MainWindow::Current())
+            {
+                window->ShowMessage(L"还没有游戏目录", L"请先选择包含 game_scarlett_master.exe 的目录。");
+            }
             return;
         }
         OpenFolder(path);
@@ -146,19 +134,9 @@ namespace winrt::VictoryLauncher::implementation
         std::wstring theme = index == 1 ? L"dark" : (index == 2 ? L"system" : L"light");
         AppContext::Get().State().theme = theme;
         AppContext::Get().Save();
-        auto window = MainWindow::Current();
-        if (window)
+        if (auto window = MainWindow::Current())
         {
             window->ApplyTheme();
-        }
-    }
-
-    void SettingsPage::OnGoVersionsClick(IInspectable const&, RoutedEventArgs const&)
-    {
-        auto window = MainWindow::Current();
-        if (window)
-        {
-            window->NavigateTo(1);
         }
     }
 
@@ -167,19 +145,14 @@ namespace winrt::VictoryLauncher::implementation
         OpenUrl(L"https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api");
     }
 
-    void SettingsPage::OnOpenUpstreamClick(IInspectable const&, RoutedEventArgs const&)
-    {
-        OpenUrl(L"https://github.com/trustno1-coder/VIctory-NVIDIA");
-    }
-
-    void SettingsPage::OnOpenReleasesClick(IInspectable const&, RoutedEventArgs const&)
-    {
-        OpenUrl(L"https://github.com/trustno1-coder/VIctory-NVIDIA/releases");
-    }
-
     void SettingsPage::OnOpenLauncherRepoClick(IInspectable const&, RoutedEventArgs const&)
     {
         OpenUrl(L"https://github.com/Dremous/VIctoryLauncher");
+    }
+
+    void SettingsPage::OnOpenPortWatchClick(IInspectable const&, RoutedEventArgs const&)
+    {
+        OpenUrl(L"https://portwatch-vi.xyz");
     }
 
     winrt::fire_and_forget SettingsPage::PickRuntimeAsync()
@@ -214,22 +187,5 @@ namespace winrt::VictoryLauncher::implementation
         AppContext::Get().SetGameDirectory(std::wstring(folder.Path()));
         Reload();
         UpdateLeftPanel();
-    }
-
-    winrt::fire_and_forget SettingsPage::PickHomeAsync()
-    {
-        auto lifetime = get_strong();
-        winrt::Windows::Storage::Pickers::FolderPicker picker;
-        picker.SuggestedStartLocation(winrt::Windows::Storage::Pickers::PickerLocationId::ComputerFolder);
-        picker.FileTypeFilter().Append(L"*");
-        picker.as<IInitializeWithWindow>()->Initialize(MainWindow::Current()->Handle());
-        auto folder = co_await picker.PickSingleFolderAsync();
-        if (!folder)
-        {
-            co_return;
-        }
-        AppContext::Get().State().victoryHome = std::wstring(folder.Path());
-        AppContext::Get().Save();
-        Reload();
     }
 }

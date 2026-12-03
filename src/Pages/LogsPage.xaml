@@ -20,7 +20,7 @@
             </Grid.RowDefinitions>
             <StackPanel Spacing="3">
                 <TextBlock Text="日志" Style="{StaticResource AppSectionTitle}" />
-                <TextBlock Text="这里同时列出 victory.exe 的运行日志和启动器自身的诊断日志。" Style="{StaticResource AppPageDescription}" />
+                <TextBlock Text="这里列出当前项目游戏目录下的 .log 文件，以及启动器自身的诊断日志。" Style="{StaticResource AppPageDescription}" />
             </StackPanel>
             <StackPanel Grid.Row="1" Spacing="8" HorizontalAlignment="Left">
                 <Button Content="刷新" Style="{StaticResource AppSecondaryButton}" Click="OnRefreshClick" />

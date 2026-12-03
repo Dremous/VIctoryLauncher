@@ -13,6 +13,12 @@ namespace VictoryLauncher
     }
 
     [default_interface]
+    runtimeclass ProjectsPage : Microsoft.UI.Xaml.Controls.Page
+    {
+        ProjectsPage();
+    }
+
+    [default_interface]
     runtimeclass VersionsPage : Microsoft.UI.Xaml.Controls.Page
     {
         VersionsPage();

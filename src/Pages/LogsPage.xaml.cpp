@@ -4,8 +4,9 @@
 
 #include "Core/Log.h"
 #include "Core/Paths.h"
-#include "Core/SystemProbe.h"
+#include "Core/AppContext.h"
 #include "Core/Util.h"
+#include "MainWindow.xaml.h"
 
 using namespace winrt;
 using namespace winrt::Microsoft::UI::Xaml;
@@ -37,7 +38,8 @@ namespace winrt::VictoryLauncher::implementation
         paths_.clear();
         currentPath_.clear();
 
-        std::wstring directory = JoinPath(DefaultVictoryHome(), L"logs");
+        std::wstring gameDir = AppContext::Get().State().gameDir;
+        std::wstring directory = gameDir.empty() ? std::wstring{} : JoinPath(gameDir, L"logs");
         std::vector<LogEntry> entries;
         auto scan = [&entries](const std::wstring& folder, const std::wstring& prefix)
         {
@@ -62,7 +64,10 @@ namespace winrt::VictoryLauncher::implementation
             } while (FindNextFileW(find, &data));
             FindClose(find);
         };
-        scan(directory, L"");
+        if (!directory.empty())
+        {
+            scan(directory, L"");
+        }
         scan(LauncherLogDirectory(), L"[启动器] ");
         std::sort(entries.begin(), entries.end(), [](const LogEntry& a, const LogEntry& b)
         {
@@ -85,7 +90,7 @@ namespace winrt::VictoryLauncher::implementation
         {
             loading_ = false;
             LogTitleText().Text(L"还没有日志");
-            LogPathText().Text(hstring(directory));
+            LogPathText().Text(hstring(directory.empty() ? L"未选择游戏目录" : directory));
             LogText().Text(L"启动一次游戏，或打开启动器后，这里会出现对应的日志。");
         }
     }
@@ -143,7 +148,8 @@ namespace winrt::VictoryLauncher::implementation
 
     void LogsPage::OnOpenFolderClick(IInspectable const&, RoutedEventArgs const&)
     {
-        std::wstring directory = JoinPath(DefaultVictoryHome(), L"logs");
+        std::wstring gameDir = AppContext::Get().State().gameDir;
+        std::wstring directory = gameDir.empty() ? std::wstring{} : JoinPath(gameDir, L"logs");
         EnsureDirectory(directory);
         OpenFolder(directory);
     }

@@ -3,7 +3,7 @@
 
 namespace VictoryLauncher::Core
 {
-    inline constexpr wchar_t kLauncherVersion[] = L"0.5.11";
+    inline constexpr wchar_t kLauncherVersion[] = L"0.6.0";
 
     int CompareVersionTags(std::wstring_view left, std::wstring_view right);
     bool IsVersionNewer(std::wstring_view candidate, std::wstring_view current);

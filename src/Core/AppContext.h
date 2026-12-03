@@ -2,6 +2,7 @@
 #include "pch.h"
 #include "Core/State.h"
 #include "Core/SystemProbe.h"
+#include "Core/PortWatch.h"
 
 namespace VictoryLauncher::Core
 {
@@ -29,8 +30,12 @@ namespace VictoryLauncher::Core
         const SystemInfo& System() const { return system_; }
         RuntimeInfo& Runtime() { return runtime_; }
         const RuntimeInfo& Runtime() const { return runtime_; }
+        const PortWatchCatalog& Catalog() const { return catalog_; }
+        const PortProject* SelectedProject() const;
 
-        void SetRuntimePath(const std::wstring& path);
+        void SetCatalog(PortWatchCatalog catalog);
+        bool SelectProject(const std::wstring& projectId, std::wstring& error);
+        bool SetRuntimePath(const std::wstring& path, std::wstring* error = nullptr);
         void SetGameDirectory(const std::wstring& directory);
         void RefreshRuntime();
         std::wstring GameExe() const;
@@ -38,9 +43,13 @@ namespace VictoryLauncher::Core
 
         std::wstring ProfileSummary() const;
         std::wstring RuntimeVersionLabel() const;
+        std::wstring BuildArguments() const;
         std::wstring BuildArguments(bool preload) const;
+        std::wstring BuildCommandLine() const;
         std::wstring BuildCommandLine(bool preload) const;
 
+        // Kept for the older pages and diagnostics code. The generic launcher
+        // no longer writes VIctory's F1 file or runs preload/clear commands.
         bool SyncF1Settings(std::wstring& error);
         bool RunTool(const std::wstring& arguments, std::wstring& error);
         bool Launch(bool preload, std::wstring& error);
@@ -50,10 +59,13 @@ namespace VictoryLauncher::Core
     private:
         AppContext() = default;
         std::wstring BuildEnvironmentBlock() const;
+        void ResolveProjectAndArguments();
+        std::wstring FindRuntimeForProject() const;
 
         AppState state_;
         SystemInfo system_;
         RuntimeInfo runtime_;
+        PortWatchCatalog catalog_;
         mutable std::mutex processMutex_;
         HANDLE process_ = nullptr;
         DWORD processId_ = 0;

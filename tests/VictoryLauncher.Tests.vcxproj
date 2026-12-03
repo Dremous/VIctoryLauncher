@@ -90,6 +90,8 @@
     <ClCompile Include="..\src\Core\F1Settings.cpp" />
     <ClCompile Include="..\src\Core\Hash.cpp" />
     <ClCompile Include="..\src\Core\Paths.cpp" />
+    <ClCompile Include="..\src\Core\PortScore.cpp" />
+    <ClCompile Include="..\src\Core\PortAdapters.cpp" />
     <ClCompile Include="..\src\Core\Util.cpp" />
     <ClCompile Include="..\src\Core\Version.cpp" />
   </ItemGroup>
@@ -99,6 +101,8 @@
     <ClInclude Include="..\src\Core\F1Settings.h" />
     <ClInclude Include="..\src\Core\Hash.h" />
     <ClInclude Include="..\src\Core\Paths.h" />
+    <ClInclude Include="..\src\Core\PortScore.h" />
+    <ClInclude Include="..\src\Core\PortAdapters.h" />
     <ClInclude Include="..\src\Core\State.h" />
     <ClInclude Include="..\src\Core\SystemProbe.h" />
     <ClInclude Include="..\src\Core\Util.h" />

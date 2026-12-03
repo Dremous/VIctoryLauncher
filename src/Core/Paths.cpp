@@ -15,6 +15,11 @@ namespace VictoryLauncher::Core
         return JoinPath(StateDirectory(), L"state.json");
     }
 
+    std::wstring PortWatchCacheFile()
+    {
+        return JoinPath(StateDirectory(), L"portwatch.json");
+    }
+
     std::wstring RuntimeInstallDirectory()
     {
         return JoinPath(LauncherDirectory(), L"VictoryLauncher.runtime\\runtime");

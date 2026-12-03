@@ -1,12 +1,12 @@
 #include "pch.h"
 #include "Core/AppContext.h"
-#include "Core/F1Settings.h"
-#include "Core/Hash.h"
 #include "Core/Log.h"
 #include "Core/Paths.h"
+#include "Core/PortAdapters.h"
 #include "Core/Util.h"
 
 #include <iomanip>
+#include <utility>
 #include <locale>
 
 namespace VictoryLauncher::Core
@@ -21,148 +21,73 @@ namespace VictoryLauncher::Core
             }
         };
 
-        std::wstring FormatNumber(double value)
+        std::wstring LowerFileName(std::wstring_view path)
         {
-            std::wostringstream stream;
-            stream.imbue(std::locale::classic());
-            stream << std::setprecision(6) << value;
-            return Trim(stream.str());
+            return ToLower(FileName(path));
         }
 
-        std::wstring DllsText(const GraphicsConfig& graphics)
+        std::wstring InferProjectFromRuntime(std::wstring_view path)
         {
-            return Fmt(L"%ls", graphics.dlss.c_str());
+            std::wstring name = LowerFileName(path);
+            if (name.find(L"kelvaroq") != std::wstring::npos)
+            {
+                return L"kelvaroq";
+            }
+            if (name == L"xcl.exe")
+            {
+                return L"xcl";
+            }
+            if (name.find(L"percy") != std::wstring::npos)
+            {
+                return L"percyscarlett";
+            }
+            if (name == L"victory.exe")
+            {
+                return L"victory-nvidia";
+            }
+            return {};
         }
 
-        struct WindowSearch
+        bool AdapterKnowsExe(const PortAdapterInfo& adapter, std::wstring_view path)
         {
-            DWORD pid = 0;
-            HWND window = nullptr;
-        };
-
-        BOOL CALLBACK FindProcessWindow(HWND hwnd, LPARAM parameter)
-        {
-            auto* search = reinterpret_cast<WindowSearch*>(parameter);
-            if (!IsWindowVisible(hwnd))
+            for (const auto& name : adapter.exeNames)
             {
-                return TRUE;
-            }
-            DWORD pid = 0;
-            GetWindowThreadProcessId(hwnd, &pid);
-            if (pid != search->pid)
-            {
-                return TRUE;
-            }
-            RECT rect{};
-            GetWindowRect(hwnd, &rect);
-            if (rect.right - rect.left < 320 || rect.bottom - rect.top < 240)
-            {
-                return TRUE;
-            }
-            LONG_PTR style = GetWindowLongPtrW(hwnd, GWL_STYLE);
-            if ((style & WS_CHILD) != 0)
-            {
-                return TRUE;
-            }
-            search->window = hwnd;
-            return FALSE;
-        }
-
-        void ForceBorderless(HWND window)
-        {
-            LONG_PTR style = GetWindowLongPtrW(window, GWL_STYLE);
-            style &= ~(WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX);
-            style |= WS_POPUP | WS_VISIBLE;
-            SetWindowLongPtrW(window, GWL_STYLE, style);
-
-            HMONITOR monitor = MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST);
-            MONITORINFO info{};
-            info.cbSize = sizeof(info);
-            if (GetMonitorInfoW(monitor, &info))
-            {
-                SetWindowPos(window, HWND_TOP,
-                             info.rcMonitor.left, info.rcMonitor.top,
-                             info.rcMonitor.right - info.rcMonitor.left,
-                             info.rcMonitor.bottom - info.rcMonitor.top,
-                             SWP_FRAMECHANGED | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
-            }
-        }
-
-        void WatchForBorderless(DWORD pid)
-        {
-            for (int attempt = 0; attempt < 240; ++attempt)
-            {
-                WindowSearch search;
-                search.pid = pid;
-                EnumWindows(FindProcessWindow, reinterpret_cast<LPARAM>(&search));
-                if (search.window)
+                if (_wcsicmp(FileName(path).c_str(), name.c_str()) == 0)
                 {
-                    ForceBorderless(search.window);
-                    return;
+                    return true;
                 }
-                std::this_thread::sleep_for(std::chrono::milliseconds(250));
             }
-        }
-    }
-
-    std::wstring LegacyLauncherDirectory()
-    {
-        return JoinPath(LocalAppDataDirectory(), L"VictoryLauncher");
-    }
-
-    void MigrateLegacyPortableData()
-    {
-        const std::wstring legacyDirectory = LegacyLauncherDirectory();
-        const std::wstring legacyState = JoinPath(legacyDirectory, L"state.json");
-        if (!FileExists(StateFile()) && FileExists(legacyState))
-        {
-            EnsureDirectory(StateDirectory());
-            if (CopyFileW(legacyState.c_str(), StateFile().c_str(), FALSE))
-            {
-                LogInfo(L"Migrated legacy state.json to " + StateFile());
-            }
-            else
-            {
-                LogWarn(L"Could not migrate legacy state.json, error " + std::to_wstring(GetLastError()));
-            }
+            return false;
         }
 
-        const std::wstring legacyRuntime = JoinPath(legacyDirectory, L"runtime\\victory.exe");
-        const std::wstring portableRuntime = JoinPath(RuntimeInstallDirectory(), L"victory.exe");
-        if (!FileExists(portableRuntime) && FileExists(legacyRuntime))
+        std::wstring LegacyLauncherDirectory()
         {
-            EnsureDirectory(RuntimeInstallDirectory());
-            if (CopyFileW(legacyRuntime.c_str(), portableRuntime.c_str(), FALSE))
-            {
-                LogInfo(L"Migrated legacy runtime victory.exe to " + portableRuntime);
-            }
-            else
-            {
-                LogWarn(L"Could not migrate legacy runtime victory.exe, error " + std::to_wstring(GetLastError()));
-            }
+            return JoinPath(LocalAppDataDirectory(), L"VictoryLauncher");
         }
-    }
 
-    void MigrateLegacyVictoryHome(const AppState& state)
-    {
-        if (!state.victoryHome.empty())
+        void MigrateLegacyPortableData()
         {
-            return;
-        }
-        const std::wstring target = MenuFilePath({});
-        const std::wstring legacy = JoinPath(LocalAppDataDirectory(), L"victory\\victory-settings.txt");
-        if (FileExists(target) || !FileExists(legacy))
-        {
-            return;
-        }
-        EnsureDirectory(ParentDirectory(target));
-        if (CopyFileW(legacy.c_str(), target.c_str(), FALSE))
-        {
-            LogInfo(L"Migrated legacy victory-settings.txt to " + target);
-        }
-        else
-        {
-            LogWarn(L"Could not migrate legacy victory-settings.txt, error " + std::to_wstring(GetLastError()));
+            const std::wstring legacyDirectory = LegacyLauncherDirectory();
+            const std::wstring legacyState = JoinPath(legacyDirectory, L"state.json");
+            if (!FileExists(StateFile()) && FileExists(legacyState))
+            {
+                EnsureDirectory(StateDirectory());
+                if (CopyFileW(legacyState.c_str(), StateFile().c_str(), FALSE))
+                {
+                    LogInfo(L"Migrated legacy state.json to " + StateFile());
+                }
+            }
+
+            const std::wstring legacyRuntime = JoinPath(legacyDirectory, L"runtime\\victory.exe");
+            const std::wstring portableRuntime = JoinPath(RuntimeInstallDirectory(), L"victory.exe");
+            if (!FileExists(portableRuntime) && FileExists(legacyRuntime))
+            {
+                EnsureDirectory(RuntimeInstallDirectory());
+                if (CopyFileW(legacyRuntime.c_str(), portableRuntime.c_str(), FALSE))
+                {
+                    LogInfo(L"Migrated legacy runtime victory.exe to " + portableRuntime);
+                }
+            }
         }
     }
 
@@ -177,19 +102,14 @@ namespace VictoryLauncher::Core
         LogInfo(L"AppContext::Initialize, state file " + StateFile());
         MigrateLegacyPortableData();
         state_ = LoadState(StateFile());
+
         const std::wstring legacyRuntimeDir = JoinPath(LegacyLauncherDirectory(), L"runtime") + L"\\";
         const std::wstring portableRuntime = JoinPath(RuntimeInstallDirectory(), L"victory.exe");
         if (StartsWithInsensitive(state_.runtimePath, legacyRuntimeDir) && FileExists(portableRuntime))
         {
             state_.runtimePath = portableRuntime;
-            LogInfo(L"Rewrote legacy runtime path to " + portableRuntime);
         }
-        MigrateLegacyVictoryHome(state_);
-        LogInfo(L"State loaded: gameDir=" + state_.gameDir + L", runtimePath=" + state_.runtimePath);
 
-        // Portable use: when the launcher exe sits in the game folder, that
-        // folder wins over a stale saved path (unless the saved path still
-        // contains a valid game executable).
         const std::wstring launcherDir = LauncherDirectory();
         if (!launcherDir.empty() && !GameExeInDirectory(launcherDir).empty())
         {
@@ -198,25 +118,36 @@ namespace VictoryLauncher::Core
                 state_.gameDir = launcherDir;
             }
         }
-
-        state_.runtimePath = GuessRuntimePath(state_.gameDir, state_.runtimePath);
-        if (state_.gameDir.empty() && !state_.runtimePath.empty())
-        {
-            std::wstring beside = ParentDirectory(state_.runtimePath);
-            if (!GameExeInDirectory(beside).empty())
-            {
-                state_.gameDir = beside;
-            }
-        }
         if (state_.runtimePath.empty() && !state_.gameDir.empty())
         {
-            state_.runtimePath = RuntimeBesideGame(state_.gameDir);
+            std::wstring beside = RuntimeBesideGame(state_.gameDir);
+            if (!beside.empty())
+            {
+                state_.runtimePath = beside;
+            }
         }
+
+        catalog_ = LoadCachedPortWatchCatalog();
+        if (!catalog_.ok)
+        {
+            catalog_ = LoadBundledPortWatchCatalog();
+        }
+        ResolveProjectAndArguments();
+
+        if (state_.runtimePath.empty() || !FileExists(state_.runtimePath))
+        {
+            std::wstring found = FindRuntimeForProject();
+            if (!found.empty())
+            {
+                state_.runtimePath = found;
+            }
+        }
+
         system_ = ProbeSystem();
         RefreshRuntime();
-        LogInfo(L"Runtime resolved: found=" + std::to_wstring(runtime_.found ? 1 : 0) +
-                L", path=" + runtime_.path + L", bytes=" + std::to_wstring(runtime_.bytes) +
-                L", build=" + runtime_.buildTime + L", tag=" + runtime_.tag);
+        LogInfo(L"Selected project: " + state_.projectId +
+                L", runtime: " + state_.runtimePath +
+                L", arguments: " + BuildArguments());
         if (!Save())
         {
             LogWarn(L"Failed to persist state on initialize: " + StateFile());
@@ -233,8 +164,122 @@ namespace VictoryLauncher::Core
         return ok;
     }
 
-    void AppContext::SetRuntimePath(const std::wstring& path)
+    const PortProject* AppContext::SelectedProject() const
     {
+        return FindPortProject(catalog_, state_.projectId);
+    }
+
+    void AppContext::SetCatalog(PortWatchCatalog catalog)
+    {
+        catalog_ = std::move(catalog);
+        ResolveProjectAndArguments();
+        Save();
+    }
+
+    void AppContext::ResolveProjectAndArguments()
+    {
+        if (catalog_.projects.empty())
+        {
+            return;
+        }
+
+        if (state_.projectId.empty())
+        {
+            state_.projectId = InferProjectFromRuntime(state_.runtimePath);
+        }
+        if (FindPortProject(catalog_, state_.projectId) == nullptr)
+        {
+            const PortProject* fallback = nullptr;
+            for (const auto& project : catalog_.projects)
+            {
+                if (!fallback)
+                {
+                    fallback = &project;
+                }
+                if (project.score.playable && project.hasPublicRepo)
+                {
+                    fallback = &project;
+                    break;
+                }
+            }
+            state_.projectId = fallback ? fallback->id : catalog_.projects.front().id;
+        }
+
+        const PortProject* project = SelectedProject();
+        if (project && !state_.customArguments)
+        {
+            state_.argumentsTemplate = project->adapter.argumentsTemplate;
+        }
+        if (state_.workingDirectory.empty())
+        {
+            state_.workingDirectory = L"runtime";
+        }
+    }
+
+    std::wstring AppContext::FindRuntimeForProject() const
+    {
+        const PortProject* project = SelectedProject();
+        if (!project)
+        {
+            return {};
+        }
+        std::vector<std::wstring> roots;
+        if (!state_.gameDir.empty())
+        {
+            roots.push_back(state_.gameDir);
+        }
+        roots.push_back(LauncherDirectory());
+        roots.push_back(RuntimeInstallDirectory());
+        for (const auto& root : roots)
+        {
+            for (const auto& name : project->adapter.exeNames)
+            {
+                std::wstring candidate = JoinPath(root, name);
+                if (FileExists(candidate))
+                {
+                    return candidate;
+                }
+            }
+        }
+        return {};
+    }
+
+    bool AppContext::SelectProject(const std::wstring& projectId, std::wstring& error)
+    {
+        error.clear();
+        const PortProject* project = FindPortProject(catalog_, projectId);
+        if (!project)
+        {
+            error = L"PortWatch 目录里没有这个项目。";
+            return false;
+        }
+        state_.projectId = project->id;
+        if (!state_.customArguments)
+        {
+            state_.argumentsTemplate = project->adapter.argumentsTemplate;
+        }
+
+        if (!AdapterKnowsExe(project->adapter, state_.runtimePath))
+        {
+            std::wstring found = FindRuntimeForProject();
+            if (!found.empty())
+            {
+                state_.runtimePath = found;
+            }
+        }
+        RefreshRuntime();
+        Save();
+        LogInfo(L"Selected project " + project->id + L", adapter " + project->adapter.label +
+                L", runtime " + state_.runtimePath);
+        return true;
+    }
+
+    bool AppContext::SetRuntimePath(const std::wstring& path, std::wstring* error)
+    {
+        if (error)
+        {
+            error->clear();
+        }
         state_.runtimePath = path;
         state_.installedTag.clear();
         state_.installedSha256.clear();
@@ -249,14 +294,19 @@ namespace VictoryLauncher::Core
         }
         RefreshRuntime();
         Save();
+        return true;
     }
 
     void AppContext::SetGameDirectory(const std::wstring& directory)
     {
         state_.gameDir = directory;
-        if (state_.runtimePath.empty())
+        if (state_.runtimePath.empty() || !FileExists(state_.runtimePath))
         {
-            state_.runtimePath = RuntimeBesideGame(directory);
+            std::wstring found = FindRuntimeForProject();
+            if (!found.empty())
+            {
+                state_.runtimePath = found;
+            }
         }
         RefreshRuntime();
         Save();
@@ -296,68 +346,25 @@ namespace VictoryLauncher::Core
 
     bool AppContext::CanLaunch() const
     {
-        return runtime_.found && !GameExe().empty();
+        return SelectedProject() != nullptr && runtime_.found && !GameExe().empty();
     }
 
     std::wstring AppContext::ProfileSummary() const
     {
-        const GraphicsConfig& graphics = state_.graphics;
-        std::wstring console = graphics.seriesS ? L"Series S" : L"Series X";
-        std::wstring resolution = graphics.seriesS ? graphics.seriesSResolution : graphics.resolution;
-        std::wstring dlss;
-        if (graphics.dlss == L"off")
+        const PortProject* project = SelectedProject();
+        if (!project)
         {
-            dlss = L"DLSS 关";
+            return L"未选择项目";
         }
-        else if (graphics.dlss == L"dlaa")
-        {
-            dlss = L"DLAA";
-        }
-        else if (graphics.dlss == L"quality")
-        {
-            dlss = L"DLSS 质量";
-        }
-        else if (graphics.dlss == L"balanced")
-        {
-            dlss = L"DLSS 平衡";
-        }
-        else if (graphics.dlss == L"performance")
-        {
-            dlss = L"DLSS 性能";
-        }
-        else if (graphics.dlss == L"ultraperformance")
-        {
-            dlss = L"DLSS 超性能";
-        }
-        else
-        {
-            dlss = graphics.dlss;
-        }
-        std::wstring frameGeneration = graphics.frameGeneration > 1 ? Fmt(L"补帧 %d×", graphics.frameGeneration) : L"补帧关";
-        std::wstring display = resolution;
-        if (!graphics.seriesS)
-        {
-            if (display == L"1080to1440")
-            {
-                display = L"1080p→1440p";
-            }
-            else if (display == L"1080to4k")
-            {
-                display = L"1080p→4K";
-            }
-            else if (display == L"4k")
-            {
-                display = L"4K";
-            }
-        }
-        return Fmt(L"%ls · %ls · %ls · %ls", console.c_str(), display.c_str(), dlss.c_str(), frameGeneration.c_str());
+        return Fmt(L"%ls · 可游玩度 %.1f%% · %ls",
+                   project->name.c_str(), project->score.score, project->adapter.label.c_str());
     }
 
     std::wstring AppContext::RuntimeVersionLabel() const
     {
         if (!runtime_.found)
         {
-            return L"未找到 victory.exe";
+            return L"未选择运行库";
         }
         if (!runtime_.tag.empty())
         {
@@ -366,104 +373,56 @@ namespace VictoryLauncher::Core
         return L"本地构建";
     }
 
-    std::wstring AppContext::BuildArguments(bool preload) const
+    std::wstring AppContext::BuildArguments() const
     {
-        const GraphicsConfig& graphics = state_.graphics;
-        std::wstring arguments;
-        std::wstring game = GameExe();
-        if (game.empty())
+        const PortProject* project = SelectedProject();
+        std::wstring argumentsTemplate = state_.argumentsTemplate;
+        if (argumentsTemplate.empty() && project && !state_.customArguments)
         {
-            game = L"game_scarlett_master.exe";
+            argumentsTemplate = project->adapter.argumentsTemplate;
         }
-        arguments = (preload ? L"preload " : L"play ") + QuoteArgument(game);
-        if (!preload)
-        {
-            if (graphics.seriesS)
-            {
-                arguments += L" --series-s";
-            }
-            else
-            {
-                std::wstring resolutionArg = graphics.resolution == L"1080to4k" ? L"4k" : graphics.resolution;
-                std::wstring dlssArg = graphics.resolution == L"1080to4k" ? L"performance" : graphics.dlss;
-                arguments += L" --res " + resolutionArg;
-                arguments += L" --dlss " + dlssArg;
-            }
-            if (graphics.frameGeneration >= 2)
-            {
-                arguments += Fmt(L" --framegen %d", graphics.frameGeneration);
-            }
-            arguments += L" --fg-type " + graphics.frameGenerationType;
-            arguments += Fmt(L" --fps %d", graphics.fpsCap);
-            if (graphics.preloadShaders)
-            {
-                arguments += L" --preload";
-            }
-        }
-
-        std::map<std::wstring, std::wstring, CaseInsensitiveLess> switches;
-        auto set = [&switches](const wchar_t* name, const std::wstring& value)
-        {
-            switches[name] = value;
-        };
-        set(L"VICTORY_FULLSCREEN", graphics.fullscreenMode);
-        set(L"VICTORY_BVH_BUILDER", graphics.rayTracing ? L"1" : L"0");
-        set(L"VICTORY_HW_RT", graphics.hardwareRayTracing ? L"1" : L"0");
-        set(L"VICTORY_AMBIENT", graphics.ambientOff ? L"" : FormatNumber(graphics.ambient));
-        set(L"VICTORY_SHADOW_LIFT", FormatNumber(graphics.shadowLift));
-        if (graphics.textureRoomPercent > 0)
-        {
-            set(L"VICTORY_TEXTURE_ROOM_PERCENT", Fmt(L"%d", graphics.textureRoomPercent));
-        }
-        if (graphics.pipelineWorkers > 0)
-        {
-            set(L"VICTORY_PIPELINE_WORKERS", Fmt(L"%d", graphics.pipelineWorkers));
-        }
-        if (!graphics.nativeSize.empty())
-        {
-            set(L"VICTORY_NATIVE_SIZE", graphics.nativeSize);
-        }
-        set(L"VICTORY_MOVIE_GATE", graphics.movieGate ? L"1" : L"0");
-        set(L"VICTORY_MFG_UNLOCKER", graphics.mfgUnlocker ? L"1" : L"0");
-        set(L"VICTORY_FORCE_MFG_RTX40", graphics.forceMfg ? L"1" : L"0");
-        set(L"VICTORY_FPS_LINE", graphics.fpsLine ? L"1" : L"0");
-        set(L"VICTORY_PANEL", graphics.statsPanel ? L"1" : L"0");
-        for (const auto& [name, value] : graphics.switches)
-        {
-            set(name.c_str(), value);
-        }
-
-        for (const auto& [name, value] : switches)
-        {
-            if (name.empty())
-            {
-                continue;
-            }
-            arguments += L" --set " + name + L"=" + value;
-        }
-
-        std::wstring extra = Trim(graphics.extraArgs);
+        std::wstring arguments = ExpandPortArguments(argumentsTemplate, state_.gameDir, GameExe(),
+                                                     state_.projectId, project ? project->name : std::wstring{});
+        std::wstring extra = Trim(state_.extraArgs);
         if (!extra.empty())
         {
-            arguments += L" " + extra;
+            if (!arguments.empty())
+            {
+                arguments += L" ";
+            }
+            arguments += extra;
         }
         return arguments;
     }
 
-    std::wstring AppContext::BuildCommandLine(bool preload) const
+    std::wstring AppContext::BuildArguments(bool) const
     {
-        std::wstring runtime = runtime_.found ? runtime_.path : (state_.runtimePath.empty() ? L"victory.exe" : state_.runtimePath);
-        return QuoteArgument(runtime) + L" " + BuildArguments(preload);
+        return BuildArguments();
+    }
+
+    std::wstring AppContext::BuildCommandLine() const
+    {
+        std::wstring runtime = runtime_.found ? runtime_.path : (state_.runtimePath.empty() ? L"runtime.exe" : state_.runtimePath);
+        std::wstring arguments = BuildArguments();
+        return QuoteArgument(runtime) + (arguments.empty() ? L"" : L" " + arguments);
+    }
+
+    std::wstring AppContext::BuildCommandLine(bool) const
+    {
+        return BuildCommandLine();
     }
 
     std::wstring AppContext::BuildEnvironmentBlock() const
     {
         std::map<std::wstring, std::wstring, CaseInsensitiveLess> overrides;
-        // Always forward a concrete VICTORY_HOME. With no explicit choice this
-        // is the portable folder beside the exe, so victory.exe writes its
-        // settings and logs there instead of %LOCALAPPDATA%\victory.
-        overrides[L"VICTORY_HOME"] = state_.victoryHome.empty() ? DefaultVictoryHome() : state_.victoryHome;
-        for (const auto& line : SplitLines(state_.graphics.extraEnv))
+        const PortProject* project = SelectedProject();
+        if (project && project->adapter.id == L"victory")
+        {
+            // Only VIctory-compatible runtimes use this legacy variable; it
+            // points their settings and logs at the portable folder.
+            overrides[L"VICTORY_HOME"] = state_.victoryHome.empty() ? DefaultVictoryHome() : state_.victoryHome;
+        }
+        for (const auto& line : SplitLines(state_.extraEnv))
         {
             size_t equals = line.find(L'=');
             if (equals == std::wstring::npos || equals == 0)
@@ -517,52 +476,7 @@ namespace VictoryLauncher::Core
 
     bool AppContext::SyncF1Settings(std::wstring& error)
     {
-        if (!state_.graphics.syncF1)
-        {
-            return true;
-        }
-        const GraphicsConfig& graphics = state_.graphics;
-        std::map<std::wstring, std::wstring> updates;
-        updates[L"VICTORY_MENU_CONSOLE"] = graphics.seriesS ? L"series-s" : L"series-x";
-        updates[L"VICTORY_MENU_RES"] = graphics.resolution == L"1080to4k" ? L"4k" : graphics.resolution;
-        updates[L"VICTORY_MENU_S_RES"] = graphics.seriesSResolution;
-        updates[L"VICTORY_MENU_DLSS"] = graphics.resolution == L"1080to4k" ? L"performance" : graphics.dlss;
-        updates[L"VICTORY_MENU_FRAMEGEN"] = Fmt(L"%d", graphics.frameGeneration);
-        updates[L"VICTORY_MENU_FG_TYPE"] = graphics.frameGenerationType;
-        updates[L"VICTORY_MENU_FPS"] = Fmt(L"%d", graphics.fpsCap);
-        updates[L"VICTORY_FULLSCREEN"] = graphics.fullscreenMode;
-        updates[L"VICTORY_BVH_BUILDER"] = graphics.rayTracing ? L"1" : L"";
-        updates[L"VICTORY_HW_RT"] = graphics.hardwareRayTracing ? L"1" : L"";
-        updates[L"VICTORY_AMBIENT"] = graphics.ambientOff ? L"" : FormatNumber(graphics.ambient);
-        updates[L"VICTORY_SHADOW_LIFT"] = FormatNumber(graphics.shadowLift);
-        updates[L"VICTORY_MOVIE_GATE"] = graphics.movieGate ? L"1" : L"";
-        updates[L"VICTORY_MFG_UNLOCKER"] = graphics.mfgUnlocker ? L"1" : L"";
-        updates[L"VICTORY_FORCE_MFG_RTX40"] = graphics.forceMfg ? L"1" : L"";
-        updates[L"VICTORY_FPS_LINE"] = graphics.fpsLine ? L"1" : L"0";
-        updates[L"VICTORY_PANEL"] = graphics.statsPanel ? L"1" : L"0";
-
-        // The F1 page keeps most rows in the generic --set map. Write those
-        // into victory-settings.txt as well, otherwise a value saved earlier
-        // by the game's own F1 menu would override the launcher on next start.
-        std::set<std::wstring> managed;
-        for (const auto& [name, value] : updates)
-        {
-            managed.insert(ToLower(name));
-        }
-        for (const auto& [name, value] : graphics.switches)
-        {
-            if (StartsWithInsensitive(name, L"VICTORY_") && managed.insert(ToLower(name)).second)
-            {
-                updates[name] = value;
-            }
-        }
-
-        std::wstring menuPath = MenuFilePath(state_.victoryHome);
-        EnsureDirectory(ParentDirectory(menuPath));
-        if (!WriteF1Settings(menuPath, updates, error))
-        {
-            return false;
-        }
+        error.clear();
         return true;
     }
 
@@ -571,10 +485,10 @@ namespace VictoryLauncher::Core
         error.clear();
         if (!runtime_.found)
         {
-            error = L"还没有选择 victory.exe。";
+            error = L"还没有选择运行库。";
             return false;
         }
-        std::wstring commandLine = QuoteArgument(runtime_.path) + L" " + arguments;
+        std::wstring commandLine = QuoteArgument(runtime_.path) + (arguments.empty() ? L"" : L" " + arguments);
         LogInfo(L"RunTool: " + commandLine);
         std::wstring environment = BuildEnvironmentBlock();
         std::wstring workingDirectory = ParentDirectory(runtime_.path);
@@ -589,13 +503,12 @@ namespace VictoryLauncher::Core
             LogError(L"RunTool failed: " + error);
             return false;
         }
-        LogInfo(L"RunTool started, pid " + std::to_wstring(process.dwProcessId));
         CloseHandle(process.hThread);
         CloseHandle(process.hProcess);
         return true;
     }
 
-    bool AppContext::Launch(bool preload, std::wstring& error)
+    bool AppContext::Launch(bool, std::wstring& error)
     {
         error.clear();
         {
@@ -613,30 +526,29 @@ namespace VictoryLauncher::Core
         }
         if (!runtime_.found)
         {
-            error = L"还没有选择 victory.exe。";
+            error = L"还没有选择运行库。";
             return false;
         }
-        if (!preload && GameExe().empty())
+        const PortProject* project = SelectedProject();
+        if (!project)
+        {
+            error = L"还没有选择 PortWatch 项目。";
+            return false;
+        }
+        if (GameExe().empty())
         {
             error = L"游戏目录里没有 game_scarlett_master.exe。请选择包含游戏本体的目录。";
             return false;
         }
-        if (!preload)
-        {
-            std::wstring syncError;
-            if (!SyncF1Settings(syncError) && !syncError.empty())
-            {
-                error = L"无法同步 F1 设置：" + syncError;
-                LogError(L"Launch failed while syncing F1 settings: " + syncError);
-                return false;
-            }
-            LogInfo(L"F1 settings synchronized");
-        }
 
-        std::wstring commandLine = BuildCommandLine(preload);
+        std::wstring commandLine = BuildCommandLine();
         LogInfo(L"Launch command: " + commandLine);
         std::wstring environment = BuildEnvironmentBlock();
         std::wstring workingDirectory = ParentDirectory(runtime_.path);
+        if (state_.workingDirectory == L"game" && !state_.gameDir.empty())
+        {
+            workingDirectory = state_.gameDir;
+        }
         STARTUPINFOW startup{};
         startup.cb = sizeof(startup);
         PROCESS_INFORMATION process{};
@@ -654,11 +566,6 @@ namespace VictoryLauncher::Core
             std::lock_guard<std::mutex> lock(processMutex_);
             process_ = process.hProcess;
             processId_ = process.dwProcessId;
-        }
-        if (!preload && !state_.graphics.fullscreenMode.empty() && state_.graphics.forceBorderless)
-        {
-            DWORD pid = process.dwProcessId;
-            std::thread([pid]() { WatchForBorderless(pid); }).detach();
         }
         return true;
     }

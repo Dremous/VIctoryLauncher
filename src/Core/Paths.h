@@ -5,6 +5,7 @@ namespace VictoryLauncher::Core
 {
     std::wstring StateDirectory();
     std::wstring StateFile();
+    std::wstring PortWatchCacheFile();
     std::wstring RuntimeInstallDirectory();
     std::wstring LauncherDirectory();
     std::wstring LauncherExecutable();

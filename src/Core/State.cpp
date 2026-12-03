@@ -206,6 +206,12 @@ namespace VictoryLauncher::Core
             state.installedTag = GetString(root, L"installedTag");
             state.installedSha256 = GetString(root, L"installedSha256");
             state.installedAt = GetString(root, L"installedAt");
+            state.projectId = GetString(root, L"projectId");
+            state.argumentsTemplate = GetString(root, L"argumentsTemplate");
+            state.customArguments = GetBool(root, L"customArguments", state.customArguments);
+            state.extraArgs = GetString(root, L"extraArgs");
+            state.extraEnv = GetString(root, L"extraEnv");
+            state.workingDirectory = GetString(root, L"workingDirectory", state.workingDirectory);
             state.graphics = ReadGraphics(root);
         }
         catch (...)
@@ -226,6 +232,12 @@ namespace VictoryLauncher::Core
         SetString(root, L"installedTag", state.installedTag);
         SetString(root, L"installedSha256", state.installedSha256);
         SetString(root, L"installedAt", state.installedAt);
+        SetString(root, L"projectId", state.projectId);
+        SetString(root, L"argumentsTemplate", state.argumentsTemplate);
+        root.Insert(L"customArguments", JsonValue::CreateBooleanValue(state.customArguments));
+        SetString(root, L"extraArgs", state.extraArgs);
+        SetString(root, L"extraEnv", state.extraEnv);
+        SetString(root, L"workingDirectory", state.workingDirectory);
         root.Insert(L"graphics", WriteGraphics(state.graphics));
         return WriteTextFile(path, std::wstring(root.Stringify()));
     }

@@ -12,65 +12,79 @@
 
             <StackPanel Spacing="3">
                 <TextBlock Text="启动" Style="{StaticResource AppSectionTitle}" />
-                <TextBlock Text="检查运行环境、选择画面配置，然后进入游戏。" Style="{StaticResource AppPageDescription}" />
+                <TextBlock Text="从 PortWatch 目录选择一个移植项目，配上它自己的运行库和你的游戏目录。" Style="{StaticResource AppPageDescription}" />
             </StackPanel>
 
-            <Border Height="224" CornerRadius="14" Background="{ThemeResource App.HeroBrush}">
+            <Border Height="244" CornerRadius="14" Background="{ThemeResource App.HeroBrush}">
                 <Grid>
-                    <TextBlock Text="V" FontSize="178" FontWeight="Bold" Foreground="#18FFFFFF" CharacterSpacing="-30"
-                               HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,-36,30,0" IsHitTestVisible="False" />
+                    <TextBlock Text="P" FontSize="188" FontWeight="Bold" Foreground="#18FFFFFF" CharacterSpacing="-30"
+                               HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,-40,28,0" IsHitTestVisible="False" />
                     <Grid Padding="30,26">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel VerticalAlignment="Center" Spacing="7">
-                            <TextBlock Text="XBOX SERIES X|S · NATIVE X86-64 · NVIDIA" FontSize="10" Foreground="#C8FFFFFF" CharacterSpacing="150" />
-                            <TextBlock Text="VIctory" FontSize="42" FontWeight="Bold" Foreground="White" CharacterSpacing="-18" />
-                            <TextBlock Text="在你的 PC 上原生运行自己的 Xbox Series 构建" FontSize="15" Foreground="#E9FFFFFF" />
+                            <TextBlock Text="PORTWATCH · MULTI-PROJECT LAUNCHER" FontSize="10" Foreground="#C8FFFFFF" CharacterSpacing="150" />
+                            <TextBlock x:Name="HeroProjectText" Text="选择一个项目" FontSize="38" FontWeight="Bold" Foreground="White" CharacterSpacing="-15" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="HeroSummaryText" Text="项目库里有 PortWatch 追踪的全部移植项目。" FontSize="14" Foreground="#E9FFFFFF" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
                             <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
                                 <Border Background="#2EFFFFFF" CornerRadius="12" Padding="11,5">
-                                    <TextBlock x:Name="HeroVersionText" Text="等待选择 victory.exe" FontSize="11" Foreground="White" />
+                                    <TextBlock x:Name="HeroScoreText" Text="可游玩度 —" FontSize="11" Foreground="White" />
                                 </Border>
                                 <Border Background="#2EFFFFFF" CornerRadius="12" Padding="11,5">
-                                    <TextBlock x:Name="HeroProfileText" Text="Series X · 2560x1440" FontSize="11" Foreground="White" />
+                                    <TextBlock x:Name="HeroStageText" Text="阶段 —" FontSize="11" Foreground="White" />
                                 </Border>
                                 <Border Background="#2EFFFFFF" CornerRadius="12" Padding="11,5">
-                                    <TextBlock Text="不包含游戏文件" FontSize="11" Foreground="White" />
+                                    <TextBlock x:Name="HeroAdapterText" Text="适配器 —" FontSize="11" Foreground="White" />
                                 </Border>
                             </StackPanel>
                         </StackPanel>
                         <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Bottom" Spacing="4" IsHitTestVisible="False">
-                            <TextBlock Text="PORTABLE BUILD" FontSize="9" Foreground="#9FFFFFFF" CharacterSpacing="160" HorizontalAlignment="Right" />
-                            <TextBlock Text="ONE EXE · ZERO INSTALL" FontSize="9" Foreground="#70FFFFFF" CharacterSpacing="120" HorizontalAlignment="Right" />
+                            <TextBlock Text="SCORE FROM PORTWATCH" FontSize="9" Foreground="#9FFFFFFF" CharacterSpacing="140" HorizontalAlignment="Right" />
+                            <TextBlock Text="NO GAME FILES INCLUDED" FontSize="9" Foreground="#70FFFFFF" CharacterSpacing="110" HorizontalAlignment="Right" />
                         </StackPanel>
                     </Grid>
                 </Grid>
             </Border>
 
-            <Border Style="{StaticResource AppCard}" Padding="22,18">
+            <Border Style="{StaticResource AppCard}" Padding="24,20">
                 <StackPanel Spacing="12">
                     <Grid>
-                        <TextBlock Text="运行准备" Style="{StaticResource AppCardTitle}" />
-                        <Button x:Name="RefreshButton" Content="重新检查" Style="{StaticResource AppSecondaryButton}" HorizontalAlignment="Right" Click="OnRefreshClick" />
+                        <TextBlock Text="启动准备" Style="{StaticResource AppCardTitle}" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                            <Button Content="打开项目库" Style="{StaticResource AppSecondaryButton}" Click="OnOpenProjects" />
+                            <Button x:Name="RefreshButton" Content="重新检查" Style="{StaticResource AppSecondaryButton}" Click="OnRefreshClick" />
+                        </StackPanel>
                     </Grid>
                     <Rectangle Height="1" Fill="{ThemeResource App.DividerBrush}" />
 
                     <Grid ColumnSpacing="10">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="120" />
+                            <ColumnDefinition Width="100" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <Ellipse x:Name="RuntimeDot" Width="8" Height="8" VerticalAlignment="Center" Fill="{ThemeResource App.DangerBrush}" />
-                        <TextBlock Grid.Column="1" Text="运行库" Style="{StaticResource AppCaption}" VerticalAlignment="Center" />
-                        <TextBlock x:Name="RuntimeText" Grid.Column="2" Text="未找到 victory.exe" Style="{StaticResource AppBody}" VerticalAlignment="Center" />
+                        <Ellipse x:Name="ProjectDot" Width="8" Height="8" VerticalAlignment="Center" Fill="{ThemeResource App.DangerBrush}" />
+                        <TextBlock Grid.Column="1" Text="项目" Style="{StaticResource AppCaption}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="ProjectText" Grid.Column="2" Text="尚未选择项目" Style="{StaticResource AppBody}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     </Grid>
 
                     <Grid ColumnSpacing="10">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="120" />
+                            <ColumnDefinition Width="100" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Ellipse x:Name="RuntimeDot" Width="8" Height="8" VerticalAlignment="Center" Fill="{ThemeResource App.DangerBrush}" />
+                        <TextBlock Grid.Column="1" Text="运行库" Style="{StaticResource AppCaption}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="RuntimeText" Grid.Column="2" Text="尚未选择运行库" Style="{StaticResource AppBody}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </Grid>
+
+                    <Grid ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="100" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <Ellipse x:Name="GameDot" Width="8" Height="8" VerticalAlignment="Center" Fill="{ThemeResource App.DangerBrush}" />
@@ -81,7 +95,7 @@
                     <Grid ColumnSpacing="10">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="120" />
+                            <ColumnDefinition Width="100" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <Ellipse x:Name="GpuDot" Width="8" Height="8" VerticalAlignment="Center" Fill="{ThemeResource App.WarnBrush}" />
@@ -92,7 +106,7 @@
                     <Grid ColumnSpacing="10">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="120" />
+                            <ColumnDefinition Width="100" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <Ellipse x:Name="MemoryDot" Width="8" Height="8" VerticalAlignment="Center" Fill="{ThemeResource App.WarnBrush}" />
@@ -102,44 +116,51 @@
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource AppCard}" Padding="22,18">
+            <Border Style="{StaticResource AppCard}" Padding="24,20">
                 <StackPanel Spacing="12">
-                    <TextBlock Text="快速配置" Style="{StaticResource AppCardTitle}" />
-                    <TextBlock Text="一键套用常用的画面组合，之后仍可在「画面」页细调。" Style="{StaticResource AppCaption}" />
+                    <TextBlock Text="项目适配与启动参数" Style="{StaticResource AppCardTitle}" />
+                    <TextBlock x:Name="AdapterLabelText" Text="适配器：—" Style="{StaticResource AppBody}" FontWeight="SemiBold" />
+                    <TextBlock x:Name="AdapterNoteText" Text="选择项目后会显示它的启动方式。" Style="{StaticResource AppCaption}" />
+                    <TextBlock Text="参数模板（支持 {gameDir}、{gameExe}、{gameName}、{projectId}、{projectName}）" Style="{StaticResource AppCaption}" />
+                    <TextBox x:Name="ArgumentsBox" PlaceholderText="例如：play &quot;{gameExe}&quot;" AcceptsReturn="False" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="保存参数" Style="{StaticResource AppPrimaryButton}" Click="OnSaveArguments" />
+                        <Button Content="恢复默认参数" Style="{StaticResource AppSecondaryButton}" Click="OnResetArguments" />
+                    </StackPanel>
+                    <TextBlock x:Name="ArgumentsPreview" Text="实际命令：—" Style="{StaticResource AppCaption}" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                     <Grid ColumnSpacing="10">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="140" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <Button Style="{StaticResource AppSecondaryButton}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="14,10" Click="OnPresetRecommended">
-                            <StackPanel Spacing="3">
-                                <TextBlock Text="推荐 · RTX 40/50" FontSize="13" FontWeight="SemiBold" />
-                                <TextBlock Text="Series X · 1440p · DLSS 质量 · 补帧 2×" Style="{StaticResource AppCaption}" />
-                            </StackPanel>
-                        </Button>
-                        <Button Grid.Column="1" Style="{StaticResource AppSecondaryButton}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="14,10" Click="OnPresetPerformance">
-                            <StackPanel Spacing="3">
-                                <TextBlock Text="性能优先" FontSize="13" FontWeight="SemiBold" />
-                                <TextBlock Text="Series S · 540p→1080p · DLSS 性能 · 补帧 2×" Style="{StaticResource AppCaption}" />
-                            </StackPanel>
-                        </Button>
-                        <Button Grid.Column="2" Style="{StaticResource AppSecondaryButton}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="14,10" Click="OnPresetCompatibility">
-                            <StackPanel Spacing="3">
-                                <TextBlock Text="兼容 / 排错" FontSize="13" FontWeight="SemiBold" />
-                                <TextBlock Text="Series S · 720p · 关闭 DLSS 与补帧 · 窗口模式" Style="{StaticResource AppCaption}" />
-                            </StackPanel>
-                        </Button>
+                        <ComboBox x:Name="WorkingDirCombo" Header="工作目录" SelectionChanged="OnWorkingDirChanged">
+                            <ComboBoxItem Content="运行库所在目录" Tag="runtime" />
+                            <ComboBoxItem Content="游戏目录" Tag="game" />
+                        </ComboBox>
+                        <TextBlock Grid.Column="1" Text="有些工具必须从游戏目录读取资源；如果启动后找不到文件，切到「游戏目录」再试。" Style="{StaticResource AppCaption}" VerticalAlignment="Bottom" Margin="0,0,0,4" />
                     </Grid>
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource AppCard}" Padding="22,18">
+            <Border Style="{StaticResource AppCard}" Padding="24,20">
+                <StackPanel Spacing="10">
+                    <Grid>
+                        <TextBlock Text="PortWatch 可游玩度" Style="{StaticResource AppCardTitle}" />
+                        <TextBlock x:Name="ProjectStatusText" Style="{StaticResource AppCaption}" HorizontalAlignment="Right" />
+                    </Grid>
+                    <ProgressBar x:Name="ScoreBar" Minimum="0" Maximum="100" Value="0" Height="6" />
+                    <TextBlock x:Name="ScoreDetailText" Text="选择一个项目后显示评分明细。" Style="{StaticResource AppBody}" />
+                    <TextBlock x:Name="ScoreMetricsText" Text="" Style="{StaticResource AppCaption}" />
+                    <TextBlock Text="评分是 PortWatch 的公开追踪值，不等于本机实测。50 分以上才进入「可游玩」区间；「仓库已下架」不表示项目代码仍在你的本地可用。" Style="{StaticResource AppCaption}" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource AppCard}" Padding="24,20">
                 <StackPanel Spacing="8">
-                    <TextBlock Text="第一次启动前" Style="{StaticResource AppCardTitle}" />
-                    <TextBlock Style="{StaticResource AppBody}" Text="• 每个新版本的 victory.exe 第一次启动都会先翻译并构建全部着色器，可能等待较久，之后不会重复。" TextWrapping="Wrap" />
-                    <TextBlock Style="{StaticResource AppBody}" Text="• 画面设置默认会同步到游戏的 F1 菜单（victory-settings.txt），否则游戏菜单里保存的值会覆盖启动器。" TextWrapping="Wrap" />
-                    <TextBlock Style="{StaticResource AppBody}" Text="• 本启动器不附带游戏，也不下载游戏；请使用你自己合法持有的 Xbox Series 构建。" TextWrapping="Wrap" />
+                    <TextBlock Text="启动前须知" Style="{StaticResource AppCardTitle}" />
+                    <TextBlock Style="{StaticResource AppBody}" Text="• 每个项目有自己的运行库和命令；不要把一个分支的 exe 强行配到另一个分支。" TextWrapping="Wrap" />
+                    <TextBlock Style="{StaticResource AppBody}" Text="• PortWatch 目录只负责项目信息与评分；启动器不下载移植项目，也不下载游戏本体。" TextWrapping="Wrap" />
+                    <TextBlock Style="{StaticResource AppBody}" Text="• 源码型项目需要你先按项目 README 构建；构建产物路径填到左侧「运行库」。" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
         </StackPanel>

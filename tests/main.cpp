@@ -2,6 +2,8 @@
 #include "Core/F1Settings.h"
 #include "Core/Hash.h"
 #include "Core/Paths.h"
+#include "Core/PortAdapters.h"
+#include "Core/PortScore.h"
 #include "Core/Util.h"
 #include "Core/Version.h"
 
@@ -251,6 +253,67 @@ namespace
         Check(Sha256Text(L"abc") == L"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", L"Sha256Text matches the known SHA-256 of abc");
     }
 
+
+    void TestPortWatchScoring()
+    {
+        Section(L"PortWatch scoring");
+        PortScoreInput input;
+        PortScoreResult result = ScorePort(input);
+        Check(result.score == 0.0 && !result.playable, L"Empty project scores 0");
+
+        input.groundwork = {1.0, 1.0, 1.0, 1.0};
+        result = ScorePort(input);
+        Check(result.score == 10.0 && result.reachedKey == L"groundwork", L"Groundwork alone is 10 points");
+
+        input.progress.loads = 1.0;
+        Check(ScorePort(input).score == 10.0, L"Loads tick is 10 points");
+        input.progress.boots = 1.0;
+        Check(ScorePort(input).score == 20.0, L"Boots tick is 20 points");
+        input.progress.menu = 1.0;
+        Check(ScorePort(input).score == 30.0, L"Menu tick is 30 points");
+        input.progress.world = 1.0;
+        Check(ScorePort(input).score == 40.0, L"World tick is 40 points");
+        input.progress.playable = 1.0;
+        result = ScorePort(input);
+        Check(result.score == 50.0 && result.playable && result.reachedKey == L"playable", L"Playable threshold is 50 points");
+
+        input.progress.story = 1.0;
+        input.progress.render = 1.0;
+        input.progress.fps = 30.0;
+        input.progress.stability = 1.0;
+        result = ScorePort(input);
+        Check(result.score == 100.0 && result.reachedKey == L"complete", L"Complete quality reaches 100 points");
+
+        input.manualScore = 12.5;
+        Check(ScorePort(input).score == 12.5, L"Manual score overrides computed score");
+    }
+
+    void TestPortAdapters()
+    {
+        Section(L"PortWatch adapters");
+        PortAdapterInfo kelvaroq = AdapterForProject(L"kelvaroq", {});
+        Check(kelvaroq.known && kelvaroq.id == L"kelvaroq", L"Kelvaroq has a built-in adapter");
+        Check(ExpandPortArguments(kelvaroq.argumentsTemplate, L"C:\\Games\\GTA VI", L"C:\\Games\\GTA VI\\game.exe", L"kelvaroq", L"Kelvaroq")
+              == L"play \"C:\\Games\\GTA VI\"", L"Kelvaroq expands gameDir with quotes");
+
+        PortAdapterInfo xcl = AdapterForProject(L"xcl", {});
+        Check(xcl.known && xcl.argumentsTemplate == L"run \"{gameDir}\"", L"XCL adapter uses run");
+
+        PortAdapterInfo percy = AdapterForProject(L"percyscarlett", {});
+        Check(percy.known && percy.argumentsTemplate == L"launch \"{gameExe}\"", L"PercyScarlett adapter uses launch");
+
+        PortAdapterInfo victory = AdapterForProject(L"some-fork", {L"marvis"});
+        Check(victory.known && victory.id == L"victory", L"VIctory-family fork gets the generic play adapter");
+        Check(!victory.argumentsTemplate.empty() && victory.argumentsTemplate.find(L"--series") == std::wstring::npos,
+              L"Victory adapter does not inject NVIDIA-only flags");
+
+        PortAdapterInfo custom = AdapterForProject(L"tuxbox", {});
+        Check(!custom.known && custom.id == L"custom" && custom.argumentsTemplate.empty(), L"Unknown project uses custom adapter");
+
+        std::wstring expanded = ExpandPortArguments(L"run \"{projectId}\" \"{projectName}\"", L"C:\\Games", L"C:\\Games\\game.exe", L"demo", L"Demo Project");
+        Check(expanded == L"run \"demo\" \"Demo Project\"", L"Project placeholders expand");
+    }
+
     void TestStability(const std::wstring& root)
     {
         Section(L"Stability loop");
@@ -375,6 +438,8 @@ int main(int argc, char** argv)
             TestCacheAndZip(root);
             TestF1Settings(root);
             TestUtilities();
+            TestPortWatchScoring();
+            TestPortAdapters();
         }
         if (runStability)
         {

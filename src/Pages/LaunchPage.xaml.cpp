@@ -3,6 +3,8 @@
 #include "LaunchPage.g.cpp"
 
 #include "Core/AppContext.h"
+#include "Core/Log.h"
+#include "Core/PortWatch.h"
 #include "Core/SystemProbe.h"
 #include "Core/Util.h"
 #include "MainWindow.xaml.h"
@@ -11,7 +13,6 @@ using namespace winrt;
 using namespace winrt::Microsoft::UI;
 using namespace winrt::Microsoft::UI::Xaml;
 using namespace winrt::Microsoft::UI::Xaml::Media;
-using namespace winrt::Microsoft::UI::Xaml::Shapes;
 using winrt::Windows::UI::Color;
 using namespace ::VictoryLauncher::Core;
 
@@ -41,9 +42,61 @@ namespace winrt::VictoryLauncher::implementation
     void LaunchPage::Reload()
     {
         auto& context = AppContext::Get();
+        const PortProject* project = context.SelectedProject();
+
+        ProjectDot().Fill(DotBrush(project ? 0 : 2));
+        if (project)
+        {
+            ProjectText().Text(hstring(project->name + L"  ·  " + project->status));
+            HeroProjectText().Text(hstring(project->name));
+            HeroSummaryText().Text(hstring(project->summary.empty() ? project->approach : project->summary));
+            HeroScoreText().Text(hstring(Fmt(L"可游玩度 %.1f%%", project->score.score)));
+            HeroStageText().Text(hstring(project->score.reachedLabel));
+            HeroAdapterText().Text(hstring(project->adapter.label));
+            ProjectStatusText().Text(hstring(PortProjectStatusSummary(*project)));
+            ScoreBar().Value(project->score.score);
+            ScoreDetailText().Text(hstring(Fmt(L"PortWatch 评分 %.1f / 100 · 阶段「%ls」· %ls",
+                                              project->score.score, project->score.reachedLabel.c_str(),
+                                              project->adapter.known ? L"已内置适配" : L"需要自定义命令")));
+            ScoreMetricsText().Text(hstring(PortMetricText(*project)));
+            AdapterLabelText().Text(hstring(L"适配器：" + project->adapter.label +
+                                            (project->adapter.known ? L"（已内置）" : L"（自定义）")));
+            std::wstring note = project->adapter.note;
+            if (!project->adapter.argumentsTemplate.empty())
+            {
+                note += L"  默认参数：" + project->adapter.argumentsTemplate;
+            }
+            AdapterNoteText().Text(hstring(note));
+
+            if (loadedProjectId_ != project->id)
+            {
+                loadedProjectId_ = project->id;
+                ArgumentsBox().Text(hstring(context.State().argumentsTemplate));
+            }
+        }
+        else
+        {
+            ProjectText().Text(L"尚未选择项目，请打开项目库");
+            HeroProjectText().Text(L"选择一个项目");
+            HeroSummaryText().Text(L"项目库里有 PortWatch 追踪的全部移植项目。");
+            HeroScoreText().Text(L"可游玩度 —");
+            HeroStageText().Text(L"阶段 —");
+            HeroAdapterText().Text(L"适配器 —");
+            ProjectStatusText().Text(L"未选择项目");
+            ScoreBar().Value(0);
+            ScoreDetailText().Text(L"选择一个项目后显示评分明细。");
+            ScoreMetricsText().Text(L"");
+            AdapterLabelText().Text(L"适配器：—");
+            AdapterNoteText().Text(L"选择项目后会显示它的启动方式。");
+            ArgumentsBox().Text(L"");
+            loadedProjectId_.clear();
+        }
+
         const auto& runtime = context.Runtime();
         RuntimeDot().Fill(DotBrush(runtime.found ? 0 : 2));
-        RuntimeText().Text(hstring(runtime.found ? (runtime.path + L"  ·  " + context.RuntimeVersionLabel()) : L"未找到 victory.exe，请从上游 releases 下载或在左侧选择"));
+        RuntimeText().Text(hstring(runtime.found
+                                      ? runtime.path + L"  ·  " + context.RuntimeVersionLabel()
+                                      : L"尚未选择运行库；在左侧选择项目对应的 exe"));
 
         std::wstring game = context.GameExe();
         GameDot().Fill(DotBrush(game.empty() ? 2 : 0));
@@ -58,13 +111,8 @@ namespace winrt::VictoryLauncher::implementation
         else
         {
             const GpuInfo& gpu = system.gpus.front();
-            std::wstring text = gpu.name + L"  ·  " + HumanBytes(gpu.vramBytes);
-            if (!system.hasNvidia)
-            {
-                text += L"  ·  非 NVIDIA 显卡，DLSS 与补帧不可用";
-            }
-            GpuDot().Fill(DotBrush(system.hasNvidia ? 0 : 1));
-            GpuText().Text(hstring(text));
+            GpuDot().Fill(DotBrush(0));
+            GpuText().Text(hstring(gpu.name + L"  ·  " + HumanBytes(gpu.vramBytes) + L" VRAM"));
         }
 
         bool memoryOk = system.ramBytes >= (32ull << 30);
@@ -78,11 +126,18 @@ namespace winrt::VictoryLauncher::implementation
                                       system.screenHeight,
                                       system.refreshHz)));
 
-        HeroVersionText().Text(hstring(runtime.found ? context.RuntimeVersionLabel() : L"等待选择 victory.exe"));
-        const GraphicsConfig& graphics = context.State().graphics;
-        HeroProfileText().Text(hstring(graphics.seriesS
-                                           ? Fmt(L"Series S · %ls", graphics.seriesSResolution.c_str())
-                                           : Fmt(L"Series X · %ls", graphics.resolution.c_str())));
+        updating_ = true;
+        if (context.State().workingDirectory == L"game")
+        {
+            WorkingDirCombo().SelectedIndex(1);
+        }
+        else
+        {
+            WorkingDirCombo().SelectedIndex(0);
+        }
+        updating_ = false;
+
+        ArgumentsPreview().Text(hstring(L"实际命令：" + context.BuildCommandLine()));
     }
 
     void LaunchPage::OnLoaded(IInspectable const&, RoutedEventArgs const&)
@@ -95,74 +150,64 @@ namespace winrt::VictoryLauncher::implementation
         auto& context = AppContext::Get();
         context.RefreshRuntime();
         Reload();
-        MainWindow::Current()->UpdateLeftPanel();
-    }
-
-    void LaunchPage::OnPresetRecommended(IInspectable const&, RoutedEventArgs const&)
-    {
-        ApplyPreset(0);
-    }
-
-    void LaunchPage::OnPresetPerformance(IInspectable const&, RoutedEventArgs const&)
-    {
-        ApplyPreset(1);
-    }
-
-    void LaunchPage::OnPresetCompatibility(IInspectable const&, RoutedEventArgs const&)
-    {
-        ApplyPreset(2);
-    }
-
-    void LaunchPage::ApplyPreset(int preset)
-    {
-        auto& context = AppContext::Get();
-        GraphicsConfig& graphics = context.State().graphics;
-        if (preset == 0)
-        {
-            graphics.seriesS = false;
-            graphics.resolution = L"1440";
-            graphics.dlss = L"quality";
-            graphics.frameGeneration = 2;
-            graphics.frameGenerationType = L"auto";
-            graphics.fpsCap = 1000;
-            graphics.fullscreen = true;
-            graphics.fullscreenMode = L"1";
-            graphics.textureRoomPercent = 0;
-            graphics.pipelineWorkers = 0;
-        }
-        else if (preset == 1)
-        {
-            graphics.seriesS = true;
-            graphics.seriesSResolution = L"540";
-            graphics.dlss = L"performance";
-            graphics.frameGeneration = 2;
-            graphics.frameGenerationType = L"auto";
-            graphics.fpsCap = 60;
-            graphics.fullscreen = true;
-            graphics.fullscreenMode = L"1";
-            graphics.textureRoomPercent = 80;
-            graphics.pipelineWorkers = 4;
-        }
-        else
-        {
-            graphics.seriesS = true;
-            graphics.seriesSResolution = L"720";
-            graphics.dlss = L"off";
-            graphics.frameGeneration = 0;
-            graphics.frameGenerationType = L"auto";
-            graphics.fpsCap = 30;
-            graphics.fullscreen = false;
-            graphics.fullscreenMode.clear();
-            graphics.textureRoomPercent = 70;
-            graphics.pipelineWorkers = 4;
-        }
-        context.Save();
-        Reload();
-        auto window = MainWindow::Current();
-        if (window)
+        if (auto window = MainWindow::Current())
         {
             window->UpdateLeftPanel();
-            window->ShowMessage(L"已应用预设", L"画面配置已保存。提示：如果游戏的 F1 菜单里已经保存过设置，启动时会自动同步覆盖。");
         }
+    }
+
+    void LaunchPage::OnOpenProjects(IInspectable const&, RoutedEventArgs const&)
+    {
+        if (auto window = MainWindow::Current())
+        {
+            window->NavigateTo(1);
+        }
+    }
+
+    void LaunchPage::OnSaveArguments(IInspectable const&, RoutedEventArgs const&)
+    {
+        auto& context = AppContext::Get();
+        context.State().argumentsTemplate = Trim(std::wstring(ArgumentsBox().Text()));
+        context.State().customArguments = true;
+        context.Save();
+        Reload();
+        if (auto window = MainWindow::Current())
+        {
+            window->UpdateLeftPanel();
+            window->ShowMessage(L"已保存启动参数", L"参数模板已写入便携状态文件。留空表示不传任何参数。");
+        }
+    }
+
+    void LaunchPage::OnResetArguments(IInspectable const&, RoutedEventArgs const&)
+    {
+        auto& context = AppContext::Get();
+        const PortProject* project = context.SelectedProject();
+        context.State().customArguments = false;
+        context.State().argumentsTemplate = project ? project->adapter.argumentsTemplate : std::wstring{};
+        context.Save();
+        Reload();
+        if (auto window = MainWindow::Current())
+        {
+            window->UpdateLeftPanel();
+            window->ShowMessage(L"已恢复默认参数", L"使用当前项目内置适配器的命令模板。");
+        }
+    }
+
+    void LaunchPage::OnWorkingDirChanged(IInspectable const&, SelectionChangedEventArgs const&)
+    {
+        if (updating_)
+        {
+            return;
+        }
+        auto item = WorkingDirCombo().SelectedItem().try_as<ComboBoxItem>();
+        if (!item)
+        {
+            return;
+        }
+        std::wstring mode = unbox_value<hstring>(item.Tag());
+        auto& context = AppContext::Get();
+        context.State().workingDirectory = mode;
+        context.Save();
+        ArgumentsPreview().Text(hstring(L"实际命令：" + context.BuildCommandLine()));
     }
 }

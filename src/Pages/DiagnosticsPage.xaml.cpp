@@ -2,199 +2,93 @@
 #include "Pages/DiagnosticsPage.xaml.h"
 #include "DiagnosticsPage.g.cpp"
 
-#include <filesystem>
-
 #include "Core/AppContext.h"
-#include "Core/Checks.h"
 #include "Core/Log.h"
 #include "Core/Paths.h"
+#include "Core/PortWatch.h"
 #include "Core/Util.h"
 #include "Core/Version.h"
 #include "MainWindow.xaml.h"
 
 using namespace winrt;
-using namespace winrt::Microsoft::UI;
 using namespace winrt::Microsoft::UI::Xaml;
 using namespace winrt::Microsoft::UI::Xaml::Controls;
 using namespace winrt::Microsoft::UI::Xaml::Media;
-using namespace winrt::Windows::UI::Text;
+using winrt::Windows::UI::Text::FontWeights;
 using namespace ::VictoryLauncher::Core;
 
 namespace winrt::VictoryLauncher::implementation
 {
     namespace
     {
-        std::wstring HumanBytes(uint64_t bytes)
+        Brush ResourceBrush(const wchar_t* key)
         {
-            if (bytes >= (1ull << 30))
-            {
-                return Fmt(L"%.2f GB", static_cast<double>(bytes) / static_cast<double>(1ull << 30));
-            }
-            if (bytes >= (1ull << 20))
-            {
-                return Fmt(L"%.1f MB", static_cast<double>(bytes) / static_cast<double>(1ull << 20));
-            }
-            if (bytes >= 1024)
-            {
-                return Fmt(L"%.1f KB", static_cast<double>(bytes) / 1024.0);
-            }
-            return Fmt(L"%llu B", bytes);
-        }
-
-        Brush ResourceBrush(std::wstring_view key)
-        {
-            auto resources = Application::Current().Resources();
-            auto resourceKey = box_value(hstring(std::wstring(key)));
             try
             {
-                if (auto brush = resources.Lookup(resourceKey).try_as<Brush>())
-                {
-                    return brush;
-                }
+                return Application::Current().Resources().Lookup(box_value(hstring(key))).as<Brush>();
             }
             catch (...)
             {
+                return SolidColorBrush(ColorHelper::FromArgb(0xFF, 0x80, 0x80, 0x80));
             }
-            return SolidColorBrush(Colors::Gray());
-        }
-
-        std::wstring SafeStamp()
-        {
-            std::wstring stamp = NowStamp();
-            for (wchar_t& c : stamp)
-            {
-                if (c == L' ' || c == L':' || c == L'/' || c == L'\\')
-                {
-                    c = L'-';
-                }
-            }
-            return stamp;
-        }
-
-        std::wstring TagOf(IInspectable const& object)
-        {
-            auto element = object.try_as<FrameworkElement>();
-            if (!element)
-            {
-                return {};
-            }
-            if (auto tag = element.Tag())
-            {
-                try
-                {
-                    return std::wstring(unbox_value<hstring>(tag));
-                }
-                catch (...)
-                {
-                }
-            }
-            return {};
-        }
-
-        void SelectComboByTag(ComboBox const& combo, std::wstring const& value)
-        {
-            auto items = combo.Items();
-            for (uint32_t i = 0; i < items.Size(); ++i)
-            {
-                auto item = items.GetAt(i).try_as<ComboBoxItem>();
-                if (!item)
-                {
-                    continue;
-                }
-                if (TagOf(item) == value)
-                {
-                    combo.SelectedIndex(static_cast<int>(i));
-                    return;
-                }
-            }
-            combo.SelectedIndex(-1);
-        }
-
-        void CopyFileIfExists(std::wstring const& source, std::wstring const& destination)
-        {
-            if (FileExists(source))
-            {
-                EnsureDirectory(ParentDirectory(destination));
-                CopyFileW(source.c_str(), destination.c_str(), FALSE);
-            }
-        }
-
-        void CopyRecentLogs(std::wstring const& sourceDirectory, std::wstring const& destinationDirectory, size_t limit)
-        {
-            if (!DirectoryExists(sourceDirectory))
-            {
-                return;
-            }
-            EnsureDirectory(destinationDirectory);
-            std::vector<std::filesystem::directory_entry> entries;
-            std::error_code error;
-            try
-            {
-                for (const auto& entry : std::filesystem::directory_iterator(sourceDirectory, std::filesystem::directory_options::skip_permission_denied, error))
-                {
-                    if (error)
-                    {
-                        error.clear();
-                        continue;
-                    }
-                    if (!entry.is_regular_file(error) || entry.path().extension().wstring() != L".log")
-                    {
-                        error.clear();
-                        continue;
-                    }
-                    entries.push_back(entry);
-                }
-            }
-            catch (...)
-            {
-                return;
-            }
-            std::sort(entries.begin(), entries.end(), [](const auto& left, const auto& right)
-            {
-                std::error_code leftError;
-                std::error_code rightError;
-                return left.last_write_time(leftError) > right.last_write_time(rightError);
-            });
-            for (size_t i = 0; i < entries.size() && i < limit; ++i)
-            {
-                CopyFileW(entries[i].path().c_str(), JoinPath(destinationDirectory, entries[i].path().filename().c_str()).c_str(), FALSE);
-            }
-        }
-
-        bool BackupState(std::wstring& backupPath, std::wstring& error)
-        {
-            backupPath.clear();
-            error.clear();
-            if (!FileExists(StateFile()))
-            {
-                return true;
-            }
-            std::wstring directory = JoinPath(StateDirectory(), L"backups");
-            if (!EnsureDirectory(directory))
-            {
-                error = L"无法创建备份目录";
-                return false;
-            }
-            backupPath = JoinPath(directory, L"state-" + SafeStamp() + L".json");
-            if (!CopyFileW(StateFile().c_str(), backupPath.c_str(), FALSE))
-            {
-                error = Fmt(L"无法备份 state.json（错误 %lu）", GetLastError());
-                backupPath.clear();
-                return false;
-            }
-            return true;
         }
 
         std::wstring LevelLabel(CheckLevel level)
         {
             switch (level)
             {
-            case CheckLevel::Error:
-                return L"错误";
-            case CheckLevel::Warning:
-                return L"警告";
-            default:
-                return L"提示";
+            case CheckLevel::Error: return L"错误";
+            case CheckLevel::Warning: return L"警告";
+            default: return L"提示";
+            }
+        }
+
+        std::wstring SafeStamp()
+        {
+            std::wstring stamp = NowStamp();
+            stamp = ReplaceAll(stamp, L" ", L"-");
+            stamp = ReplaceAll(stamp, L":", L"");
+            return stamp;
+        }
+
+        void CopyFileIfExists(const std::wstring& source, const std::wstring& target)
+        {
+            if (FileExists(source))
+            {
+                EnsureDirectory(ParentDirectory(target));
+                CopyFileW(source.c_str(), target.c_str(), FALSE);
+            }
+        }
+
+        void CopyRecentLogs(const std::wstring& source, const std::wstring& target, int limit)
+        {
+            if (!DirectoryExists(source))
+            {
+                return;
+            }
+            struct Entry { std::wstring path; uint64_t time; };
+            std::vector<Entry> entries;
+            std::error_code error;
+            for (const auto& item : std::filesystem::directory_iterator(std::filesystem::path(source), error))
+            {
+                if (error || !item.is_regular_file())
+                {
+                    continue;
+                }
+                std::wstring path = item.path().wstring();
+                if (ToLower(path).size() < 4 || ToLower(path).substr(ToLower(path).size() - 4) != L".log")
+                {
+                    continue;
+                }
+                uint64_t time = 0;
+                try { time = static_cast<uint64_t>(item.last_write_time().time_since_epoch().count()); } catch (...) {}
+                entries.push_back({path, time});
+            }
+            std::sort(entries.begin(), entries.end(), [](const Entry& left, const Entry& right) { return left.time > right.time; });
+            EnsureDirectory(target);
+            for (int i = 0; i < limit && i < static_cast<int>(entries.size()); ++i)
+            {
+                CopyFileIfExists(entries[i].path, JoinPath(target, FileName(entries[i].path)));
             }
         }
     }
@@ -213,51 +107,140 @@ namespace winrt::VictoryLauncher::implementation
     {
         RefreshChecks();
         RefreshSystem();
-        LoadShaderSettings();
-        RefreshCacheAsync();
     }
 
     void DiagnosticsPage::RefreshChecks()
     {
         auto& context = AppContext::Get();
-        issues_ = ValidateGraphics(context.State().graphics, context.System());
+        issues_.clear();
         IssueHost().Children().Clear();
 
-        int errors = 0;
-        int warnings = 0;
-        int infos = 0;
-        for (const CheckItem& item : issues_)
+        const PortProject* project = context.SelectedProject();
+        if (!project)
         {
-            if (item.level == CheckLevel::Error)
+            CheckItem item;
+            item.level = CheckLevel::Error;
+            item.title = L"没有选择 PortWatch 项目";
+            item.detail = L"启动器不知道要用哪个项目、哪套适配器和哪个命令。";
+            item.suggestion = L"到「项目」页选择一个项目；已下架的项目仍可选择本地副本。";
+            issues_.push_back(item);
+        }
+        else
+        {
+            CheckItem info;
+            info.level = CheckLevel::Info;
+            info.title = L"项目：" + project->name;
+            info.detail = Fmt(L"PortWatch 可游玩度 %.1f / 100（%ls），适配器 %ls。",
+                              project->score.score, project->score.reachedLabel.c_str(), project->adapter.label.c_str());
+            info.suggestion = project->status;
+            issues_.push_back(info);
+
+            if (project->nuked || project->missing)
             {
-                ++errors;
+                CheckItem warning;
+                warning.level = CheckLevel::Warning;
+                warning.title = L"项目仓库当前不可用";
+                warning.detail = project->statusDetail;
+                warning.suggestion = L"如果你本地已有构建，仍可继续选择运行库；启动器不会下载项目文件。";
+                issues_.push_back(warning);
             }
-            else if (item.level == CheckLevel::Warning)
-            {
-                ++warnings;
-            }
-            else
-            {
-                ++infos;
-            }
-            AddIssueCard(item);
+        }
+
+        if (!context.Runtime().found)
+        {
+            CheckItem item;
+            item.level = CheckLevel::Error;
+            item.title = L"没有可用的运行库";
+            item.detail = L"当前选择的项目需要它自己的 exe；不同分支的运行库不能保证兼容。";
+            item.suggestion = L"在左侧选择项目对应的 exe；源码型项目先按 README 构建。";
+            issues_.push_back(item);
+        }
+        else
+        {
+            CheckItem info;
+            info.level = CheckLevel::Info;
+            info.title = L"运行库：" + FileName(context.Runtime().path);
+            info.detail = Fmt(L"%ls · %ls", context.Runtime().path.c_str(), context.RuntimeVersionLabel().c_str());
+            info.suggestion = L"SHA-256 已记录，可在支持包里查看。";
+            issues_.push_back(info);
+        }
+
+        if (context.GameExe().empty())
+        {
+            CheckItem item;
+            item.level = CheckLevel::Error;
+            item.title = L"游戏目录里没有游戏本体";
+            item.detail = L"当前目录里找不到 game_scarlett_master.exe。";
+            item.suggestion = L"选择包含游戏本体的目录；启动器只读取路径，不复制游戏文件。";
+            issues_.push_back(item);
+        }
+
+        if (project && !project->adapter.known)
+        {
+            CheckItem item;
+            item.level = CheckLevel::Warning;
+            item.title = L"该项目使用自定义命令";
+            item.detail = L"端口目录没有内置这个项目的参数模板，需要你按它的 README 填写。";
+            item.suggestion = L"在「启动」页的参数模板里使用 {gameDir}、{gameExe} 等占位符，或留空表示不传参数。";
+            issues_.push_back(item);
+        }
+
+        if (project && context.BuildArguments().empty())
+        {
+            CheckItem item;
+            item.level = CheckLevel::Warning;
+            item.title = L"当前没有启动参数";
+            item.detail = L"参数模板为空。某些工具确实不需要参数，但多数 CLI 需要 run/play/launch 之类的子命令。";
+            item.suggestion = L"如果启动后没有反应，查看项目 README 并在启动页补充参数。";
+            issues_.push_back(item);
+        }
+
+        if (project && !project->score.playable)
+        {
+            CheckItem item;
+            item.level = CheckLevel::Warning;
+            item.title = L"PortWatch 评分尚未达到可游玩";
+            item.detail = Fmt(L"当前阶段「%ls」，评分 %.1f。能启动不等于能正常游玩。",
+                              project->score.reachedLabel.c_str(), project->score.score);
+            item.suggestion = L"优先看项目 README 的已知问题，或换一个已标记为可游玩的项目。";
+            issues_.push_back(item);
+        }
+
+        if (context.System().gpus.empty())
+        {
+            CheckItem item;
+            item.level = CheckLevel::Warning;
+            item.title = L"没有检测到可用显卡";
+            item.detail = L"DXGI 枚举为空，游戏可能无法创建交换链。";
+            item.suggestion = L"确认显卡驱动已安装，且不是仅用远程桌面/软件渲染。";
+            issues_.push_back(item);
         }
 
         if (issues_.empty())
         {
             CheckItem ok;
             ok.level = CheckLevel::Info;
-            ok.title = L"未发现明显冲突";
-            ok.detail = L"当前设置没有触发内置规则。仍建议查看「运行环境」，并在游戏内 F3 观察显存与帧时间。";
-            ok.suggestion = L"如果仍然闪退，直接生成支持包，把日志一起反馈。";
-            AddIssueCard(ok);
+            ok.title = L"启动链路看起来完整";
+            ok.detail = L"项目、运行库、游戏目录和参数都已配置。";
+            ok.suggestion = L"如果仍然启动失败，生成支持包并附上项目 README 里的运行要求。";
+            issues_.push_back(ok);
         }
 
+        int errors = 0;
+        int warnings = 0;
+        int infos = 0;
+        for (const CheckItem& item : issues_)
+        {
+            if (item.level == CheckLevel::Error) ++errors;
+            else if (item.level == CheckLevel::Warning) ++warnings;
+            else ++infos;
+            AddIssueCard(item);
+        }
         CheckSummary().Text(hstring(Fmt(L"%d 个错误 · %d 个警告 · %d 条提示", errors, warnings, infos)));
         CheckSummary().Foreground(errors > 0 ? ResourceBrush(L"App.DangerBrush") :
                                     warnings > 0 ? ResourceBrush(L"App.WarnBrush") :
                                                    ResourceBrush(L"App.SuccessBrush"));
-        CheckStatus().Text(hstring(Fmt(L"校验时间：%ls。修改设置后请重新校验。", NowStamp().c_str())));
+        CheckStatus().Text(hstring(Fmt(L"检查时间：%ls。修改项目或路径后请重新检查。", NowStamp().c_str())));
     }
 
     void DiagnosticsPage::AddIssueCard(CheckItem const& item)
@@ -275,10 +258,10 @@ namespace winrt::VictoryLauncher::implementation
 
         Grid header;
         header.ColumnSpacing(8);
-        ColumnDefinition badgeColumn;
+        auto badgeColumn = ColumnDefinition{};
         badgeColumn.Width(GridLength(0, GridUnitType::Auto));
         header.ColumnDefinitions().Append(badgeColumn);
-        ColumnDefinition titleColumn;
+        auto titleColumn = ColumnDefinition{};
         titleColumn.Width(GridLength(1, GridUnitType::Star));
         header.ColumnDefinitions().Append(titleColumn);
 
@@ -286,7 +269,7 @@ namespace winrt::VictoryLauncher::implementation
         badge.Padding(Thickness{7, 1, 7, 2});
         badge.VerticalAlignment(VerticalAlignment::Center);
         badge.Background(card.BorderBrush());
-        TextBlock badgeText;
+        auto badgeText = TextBlock{};
         badgeText.Text(hstring(LevelLabel(item.level)));
         badgeText.FontSize(11);
         badgeText.FontWeight(FontWeights::SemiBold());
@@ -294,7 +277,7 @@ namespace winrt::VictoryLauncher::implementation
         badge.Child(badgeText);
         header.Children().Append(badge);
 
-        TextBlock title;
+        auto title = TextBlock{};
         title.Text(hstring(item.title));
         title.FontWeight(FontWeights::SemiBold());
         title.TextWrapping(TextWrapping::Wrap);
@@ -302,7 +285,7 @@ namespace winrt::VictoryLauncher::implementation
         header.Children().Append(title);
         panel.Children().Append(header);
 
-        TextBlock detail;
+        auto detail = TextBlock{};
         detail.Text(hstring(item.detail));
         detail.FontSize(12);
         detail.TextWrapping(TextWrapping::Wrap);
@@ -310,7 +293,7 @@ namespace winrt::VictoryLauncher::implementation
         detail.Foreground(ResourceBrush(L"App.TextSecondaryBrush"));
         panel.Children().Append(detail);
 
-        TextBlock suggestion;
+        auto suggestion = TextBlock{};
         suggestion.Text(hstring(L"建议：" + item.suggestion));
         suggestion.FontSize(12);
         suggestion.TextWrapping(TextWrapping::Wrap);
@@ -332,33 +315,41 @@ namespace winrt::VictoryLauncher::implementation
         const AppState& state = context.State();
         const SystemInfo& system = context.System();
         const RuntimeInfo& runtime = context.Runtime();
-        std::wstring home = state.victoryHome.empty() ? DefaultVictoryHome() : state.victoryHome;
-        std::wstring menu = MenuFilePath(home);
+        const PortProject* project = context.SelectedProject();
 
         std::wstringstream out;
-        out << L"VIctory Launcher " << kLauncherVersion << L"\r\n";
+        out << L"VI Port Launcher " << kLauncherVersion << L"\r\n";
         out << L"生成时间：" << NowStamp() << L"\r\n\r\n";
+
+        out << L"【PortWatch 项目】\r\n";
+        if (project)
+        {
+            out << L"名称：" << project->name << L"\r\n";
+            out << L"ID：" << project->id << L"\r\n";
+            out << L"仓库：" << (project->repo.empty() ? L"无公开仓库" : project->repo) << L"\r\n";
+            out << L"状态：" << project->status << L"（" << project->statusDetail << L"）\r\n";
+            out << L"评分：" << Fmt(L"%.1f / 100", project->score.score) << L" · " << project->score.reachedLabel << L"\r\n";
+            out << L"适配器：" << project->adapter.label << L"\r\n";
+        }
+        else
+        {
+            out << L"未选择项目\r\n";
+        }
+        out << L"参数模板：" << (state.argumentsTemplate.empty() ? L"（空）" : state.argumentsTemplate) << L"\r\n";
+        out << L"实际参数：" << (context.BuildArguments().empty() ? L"（空）" : context.BuildArguments()) << L"\r\n";
+        out << L"工作目录：" << (state.workingDirectory == L"game" ? L"游戏目录" : L"运行库目录") << L"\r\n\r\n";
 
         out << L"【系统】\r\n";
         out << L"操作系统：" << (system.osName.empty() ? L"未知" : system.osName);
-        if (system.build)
-        {
-            out << L"（build " << system.build << L"）";
-        }
-        out << L"\r\n";
-        out << L"CPU：" << (system.cpuName.empty() ? L"未知" : system.cpuName) << L"\r\n";
-        out << L"内存：" << (system.ramBytes ? HumanBytes(system.ramBytes) : L"未知") << L"\r\n";
-        out << L"NVIDIA 驱动：" << (system.hasNvidia ? L"已检测到" : L"未检测到") << L"\r\n";
+        if (system.build) out << L"（build " << system.build << L"）";
+        out << L"\r\nCPU：" << (system.cpuName.empty() ? L"未知" : system.cpuName);
+        out << L"\r\n内存：" << (system.ramBytes ? HumanBytes(system.ramBytes) : L"未知") << L"\r\n";
         if (!system.gpus.empty())
         {
-            out << L"GPU：\r\n";
             for (const GpuInfo& gpu : system.gpus)
             {
-                out << L"  - " << gpu.name << L"（" << HumanBytes(gpu.vramBytes);
-                if (gpu.software)
-                {
-                    out << L"，软件渲染";
-                }
+                out << L"GPU：" << gpu.name << L"（" << HumanBytes(gpu.vramBytes);
+                if (gpu.software) out << L"，软件渲染";
                 out << L"）\r\n";
             }
         }
@@ -369,375 +360,59 @@ namespace winrt::VictoryLauncher::implementation
         if (system.screenWidth && system.screenHeight)
         {
             out << L"屏幕：" << system.screenWidth << L" × " << system.screenHeight;
-            if (system.refreshHz)
-            {
-                out << L" @ " << system.refreshHz << L" Hz";
-            }
+            if (system.refreshHz) out << L" @ " << system.refreshHz << L" Hz";
             out << L"\r\n";
         }
-        out << L"\r\n";
-
-        out << L"【路径】\r\n";
+        out << L"\r\n【路径】\r\n";
         out << L"启动器数据：" << StateDirectory() << L"\r\n";
         out << L"state.json：" << StateFile() << L"\r\n";
-        out << L"VICTORY_HOME：" << home << L"\r\n";
-        out << L"F1 文件：" << menu;
-        if (FileExists(menu))
-        {
-            out << L"（" << HumanBytes(FileSize(menu)) << L"）";
-        }
-        out << L"\r\n";
-        out << L"着色器缓存：" << (cachePath_.empty() ? ShaderCacheDirectory(state, state.graphics) : cachePath_) << L"\r\n";
+        out << L"PortWatch 缓存：" << PortWatchCacheFile() << L"\r\n";
         out << L"启动器日志：" << LauncherLogDirectory() << L"\r\n";
         out << L"游戏目录：" << (state.gameDir.empty() ? L"未设置" : state.gameDir) << L"\r\n";
-        out << L"游戏 exe：" << (context.GameExe().empty() ? L"未找到" : context.GameExe()) << L"\r\n";
-        out << L"\r\n";
+        out << L"游戏 exe：" << (context.GameExe().empty() ? L"未找到" : context.GameExe()) << L"\r\n\r\n";
 
         out << L"【运行库】\r\n";
-        out << L"victory.exe：" << (runtime.path.empty() ? (state.runtimePath.empty() ? L"未设置" : state.runtimePath) : runtime.path) << L"\r\n";
+        out << L"路径：" << (runtime.path.empty() ? (state.runtimePath.empty() ? L"未设置" : state.runtimePath) : runtime.path) << L"\r\n";
         out << L"版本标签：" << (runtime.tag.empty() ? L"本地构建" : runtime.tag) << L"\r\n";
         out << L"文件大小：" << (runtime.bytes ? HumanBytes(runtime.bytes) : L"未知") << L"\r\n";
         out << L"SHA-256：" << (runtime.sha256.empty() ? L"未计算" : runtime.sha256) << L"\r\n";
-        out << L"安装记录：" << (state.installedTag.empty() ? L"无" : state.installedTag);
-        if (!state.installedAt.empty())
-        {
-            out << L"（" << state.installedAt << L"）";
-        }
-        out << L"\r\n\r\n";
-
-        out << L"【当前配置】\r\n";
-        out << context.ProfileSummary() << L"\r\n";
         return out.str();
     }
 
     std::wstring DiagnosticsPage::BuildChecksReport() const
     {
         std::wstringstream out;
-        out << L"VIctory Launcher " << kLauncherVersion << L" 设置校验\r\n";
-        out << L"生成时间：" << NowStamp() << L"\r\n\r\n";
+        out << L"VI Port Launcher 启动检查\r\n生成时间：" << NowStamp() << L"\r\n\r\n";
         if (issues_.empty())
         {
-            out << L"未发现明显冲突。\r\n";
+            out << L"没有检查项。\r\n";
             return out.str();
         }
         for (const CheckItem& item : issues_)
         {
             out << L"[" << LevelLabel(item.level) << L"] " << item.title << L"\r\n";
-            out << item.detail << L"\r\n";
-            out << L"建议：" << item.suggestion << L"\r\n\r\n";
+            out << item.detail << L"\r\n建议：" << item.suggestion << L"\r\n\r\n";
         }
         return out.str();
     }
 
-    void DiagnosticsPage::RefreshCacheAsync()
-    {
-        auto& context = AppContext::Get();
-        cachePath_ = ShaderCacheDirectory(context.State(), context.State().graphics);
-        CachePathText().Text(hstring(L"缓存目录：" + cachePath_));
-        CacheStatsText().Text(hstring(L"正在统计缓存…"));
-        auto strong = get_strong();
-        auto queue = DispatcherQueue();
-        std::thread([this, strong, queue, path = cachePath_]()
-        {
-            ShaderCacheInfo info = InspectShaderCache(path);
-            queue.TryEnqueue([this, strong, info]()
-            {
-                if (info.exists)
-                {
-                    CacheStatsText().Text(hstring(Fmt(L"%llu 个文件 · %ls", info.files, HumanBytes(info.bytes).c_str())));
-                }
-                else
-                {
-                    CacheStatsText().Text(hstring(L"缓存目录尚不存在；首次预载或启动游戏后会自动创建。"));
-                }
-            });
-        }).detach();
-    }
-
-    void DiagnosticsPage::LoadShaderSettings()
-    {
-        loading_ = true;
-        auto& graphics = AppContext::Get().State().graphics;
-        PreloadOnStartToggle().IsOn(graphics.preloadShaders);
-        KeepOldShadersToggle().IsOn(!GetSwitch(L"VICTORY_KEEP_OLD_SHADERS").empty());
-        SelectComboByTag(PreloadJobsCombo(), GetSwitch(L"VICTORY_PRELOAD_JOBS"));
-        SelectComboByTag(CacheDaysCombo(), GetSwitch(L"VICTORY_SHADER_CACHE_DAYS"));
-        loading_ = false;
-    }
-
-    std::wstring DiagnosticsPage::GetSwitch(std::wstring const& key, std::wstring const& fallback) const
-    {
-        auto& switches = AppContext::Get().State().graphics.switches;
-        auto exact = switches.find(key);
-        if (exact != switches.end())
-        {
-            return exact->second;
-        }
-        for (const auto& [name, value] : switches)
-        {
-            if (_wcsicmp(name.c_str(), key.c_str()) == 0)
-            {
-                return value;
-            }
-        }
-        return fallback;
-    }
-
-    void DiagnosticsPage::SetSwitch(std::wstring const& key, std::wstring const& value, std::wstring const& defaultValue)
-    {
-        auto& switches = AppContext::Get().State().graphics.switches;
-        if (value.empty() || value == defaultValue)
-        {
-            switches.erase(key);
-            return;
-        }
-        switches[key] = value;
-    }
-
-    void DiagnosticsPage::SaveShaderChange(std::wstring const& message)
-    {
-        if (AppContext::Get().Save())
-        {
-            ShaderStatus().Text(hstring(message));
-            if (auto window = MainWindow::Current())
-            {
-                window->UpdateLeftPanel();
-            }
-        }
-        else
-        {
-            ShaderStatus().Text(hstring(L"保存失败；请检查启动器目录是否可写。"));
-        }
-    }
-
-    void DiagnosticsPage::OnShaderToggleChanged(IInspectable const& sender, RoutedEventArgs const&)
-    {
-        if (loading_)
-        {
-            return;
-        }
-        auto toggle = sender.try_as<ToggleSwitch>();
-        if (!toggle)
-        {
-            return;
-        }
-        std::wstring tag = TagOf(toggle);
-        bool value = toggle.IsOn();
-        if (tag == L"preloadOnStart")
-        {
-            AppContext::Get().State().graphics.preloadShaders = value;
-            SaveShaderChange(L"已保存「启动时自动预载」。下次启动游戏时生效。");
-        }
-        else if (tag == L"keepOld")
-        {
-            SetSwitch(L"VICTORY_KEEP_OLD_SHADERS", value ? L"1" : L"", L"");
-            SaveShaderChange(L"已保存「保留旧着色器」。下次预载时生效。");
-        }
-    }
-
-    void DiagnosticsPage::OnShaderComboChanged(IInspectable const& sender, SelectionChangedEventArgs const&)
-    {
-        if (loading_)
-        {
-            return;
-        }
-        auto combo = sender.try_as<ComboBox>();
-        if (!combo)
-        {
-            return;
-        }
-        std::wstring tag = TagOf(combo);
-        auto selected = combo.SelectedItem().try_as<ComboBoxItem>();
-        std::wstring value = selected ? TagOf(selected) : std::wstring{};
-        if (tag == L"preloadJobs")
-        {
-            SetSwitch(L"VICTORY_PRELOAD_JOBS", value, L"");
-            SaveShaderChange(L"已保存「预载线程数」。下次预载时生效。");
-        }
-        else if (tag == L"cacheDays")
-        {
-            SetSwitch(L"VICTORY_SHADER_CACHE_DAYS", value, L"");
-            SaveShaderChange(L"已保存「缓存保留天数」。下次预载/清理时生效。");
-        }
-    }
-
     void DiagnosticsPage::OnRefreshChecksClick(IInspectable const&, RoutedEventArgs const&)
     {
-        RefreshChecks();
-    }
-
-    void DiagnosticsPage::OnRefreshCacheClick(IInspectable const&, RoutedEventArgs const&)
-    {
-        RefreshCacheAsync();
-    }
-
-    void DiagnosticsPage::OnOpenCacheClick(IInspectable const&, RoutedEventArgs const&)
-    {
-        auto& context = AppContext::Get();
-        cachePath_ = ShaderCacheDirectory(context.State(), context.State().graphics);
-        if (!EnsureDirectory(cachePath_) || !DirectoryExists(cachePath_))
-        {
-            ShaderStatus().Text(hstring(L"缓存目录不存在，也无法创建：" + cachePath_));
-            return;
-        }
-        ShaderStatus().Text(hstring(L"已打开缓存目录。"));
-        OpenFolder(cachePath_);
-    }
-
-    void DiagnosticsPage::OnPreloadClick(IInspectable const&, RoutedEventArgs const&)
-    {
-        auto& context = AppContext::Get();
-        if (context.IsGameRunning())
-        {
-            ShaderStatus().Text(hstring(L"游戏或预载进程正在运行。请等它退出后再预载。"));
-            return;
-        }
-        if (!context.CanLaunch())
-        {
-            ShaderStatus().Text(hstring(L"无法启动预载：请先在「启动」页选择有效的 victory.exe。"));
-            return;
-        }
-        if (auto window = MainWindow::Current())
-        {
-            window->StartGame(true);
-            ShaderStatus().Text(hstring(L"已启动预载。它会在后台构建着色器，完成后游戏进程退出。"));
-        }
-    }
-
-    winrt::fire_and_forget DiagnosticsPage::ConfirmClearCacheAsync()
-    {
-        auto lifetime = get_strong();
-        ContentDialog dialog;
-        dialog.XamlRoot(XamlRoot());
-        dialog.Title(box_value(hstring(L"清除着色器缓存？")));
-        dialog.PrimaryButtonText(hstring(L"清除"));
-        dialog.CloseButtonText(hstring(L"取消"));
-        dialog.DefaultButton(ContentDialogButton::Close);
-        TextBlock content;
-        content.TextWrapping(TextWrapping::Wrap);
-        content.Text(hstring(L"将调用 victory.exe clear-shaders 删除着色器缓存。不会删除存档、state.json 或 victory-settings.txt。\n\n下次启动或预载会重新构建缓存，首次可能较慢。"));
-        dialog.Content(content);
-        ContentDialogResult result = co_await dialog.ShowAsync();
-        if (result != ContentDialogResult::Primary)
-        {
-            co_return;
-        }
-        std::wstring error;
-        if (AppContext::Get().RunTool(L"clear-shaders", error))
-        {
-            ShaderStatus().Text(hstring(L"已启动缓存清理。进程完成后点「刷新统计」查看结果。"));
-        }
-        else
-        {
-            ShaderStatus().Text(hstring(L"清理失败：" + error));
-        }
-    }
-
-    void DiagnosticsPage::OnClearCacheClick(IInspectable const&, RoutedEventArgs const&)
-    {
-        ConfirmClearCacheAsync();
-    }
-
-    winrt::fire_and_forget DiagnosticsPage::ConfirmSafeModeAsync()
-    {
-        auto lifetime = get_strong();
-        StackPanel content;
-        content.Spacing(8);
-        TextBlock summary;
-        summary.TextWrapping(TextWrapping::Wrap);
-        summary.Text(hstring(L"将切换到以下保守组合：\n• 主机档位 Series S · 场景 720p\n• DLSS 关闭 · 帧生成关闭 · 60 FPS\n• 窗口模式 · 关闭强制无边框\n• 关闭光线追踪 / 硬件光追 · 光照默认\n• 纹素预算 70% · 管线 4 · 关闭启动预载\n• 关闭性能面板 · 打开 FPS 行"));
-        content.Children().Append(summary);
-        TextBlock warning;
-        warning.TextWrapping(TextWrapping::Wrap);
-        warning.Text(hstring(L"同时会清空 F1 的覆盖项、额外环境变量、额外命令行参数和原生尺寸覆盖；这些内容可能包含你手动加的优化参数。应用前会先把当前 state.json 备份到 VictoryLauncher.runtime\\data\\backups。\n\n安全模式需要重启游戏才生效。"));
-        content.Children().Append(warning);
-
-        ContentDialog dialog;
-        dialog.XamlRoot(XamlRoot());
-        dialog.Title(box_value(hstring(L"启用一键安全模式？")));
-        dialog.PrimaryButtonText(hstring(L"备份并应用"));
-        dialog.CloseButtonText(hstring(L"取消"));
-        dialog.DefaultButton(ContentDialogButton::Close);
-        dialog.Content(content);
-        ContentDialogResult result = co_await dialog.ShowAsync();
-        if (result != ContentDialogResult::Primary)
-        {
-            co_return;
-        }
-
-        std::wstring backupPath;
-        std::wstring backupError;
-        if (!BackupState(backupPath, backupError))
-        {
-            CheckStatus().Text(hstring(L"未应用安全模式：" + backupError));
-            co_return;
-        }
-
-        auto& context = AppContext::Get();
-        ApplySafeMode(context.State().graphics);
-        if (!context.Save())
-        {
-            CheckStatus().Text(hstring(L"安全模式已套用到内存，但保存 state.json 失败；请检查目录权限。"));
-            co_return;
-        }
-        if (auto window = MainWindow::Current())
-        {
-            window->UpdateLeftPanel();
-        }
         RefreshAll();
-        CheckStatus().Text(hstring(backupPath.empty()
-            ? L"已应用安全模式。state.json 原本不存在，因此没有生成备份。"
-            : L"已应用安全模式。原配置已备份到：" + backupPath));
-    }
-
-    void DiagnosticsPage::OnSafeModeClick(IInspectable const&, RoutedEventArgs const&)
-    {
-        ConfirmSafeModeAsync();
     }
 
     void DiagnosticsPage::OnExportSupportClick(IInspectable const&, RoutedEventArgs const&)
     {
-        ConfirmExportSupportAsync();
-    }
-
-    winrt::fire_and_forget DiagnosticsPage::ConfirmExportSupportAsync()
-    {
-        auto lifetime = get_strong();
-        ContentDialog dialog;
-        dialog.XamlRoot(XamlRoot());
-        dialog.Title(box_value(hstring(L"生成诊断支持包？")));
-        dialog.PrimaryButtonText(hstring(L"生成"));
-        dialog.CloseButtonText(hstring(L"取消"));
-        dialog.DefaultButton(ContentDialogButton::Close);
-        TextBlock content;
-        content.TextWrapping(TextWrapping::Wrap);
-        content.Text(hstring(L"会收集启动器日志、崩溃日志、state.json、victory-settings.txt、最近游戏日志、运行环境和校验结果，并压缩成 zip。\n\n支持包可能包含本机路径、显卡信息和日志内容；发送给他人前请先检查。"));
-        dialog.Content(content);
-        ContentDialogResult result = co_await dialog.ShowAsync();
-        if (result != ContentDialogResult::Primary)
-        {
-            co_return;
-        }
-
-        std::wstring report = BuildSystemReport();
-        StartSupportBundle(report);
-        co_return;
-    }
-
-    void DiagnosticsPage::StartSupportBundle(std::wstring const& report)
-    {
-        SupportStatus().Text(hstring(L"正在收集日志和配置…"));
-        OpenSupportButton().Visibility(Visibility::Collapsed);
-        OpenSupportFolderButton().Visibility(Visibility::Collapsed);
+        ExportSupportButton().IsEnabled(false);
+        SupportStatus().Text(L"正在收集日志并生成支持包…");
         auto strong = get_strong();
         auto queue = DispatcherQueue();
-        std::wstring checks = BuildChecksReport();
-        AppState stateCopy = AppContext::Get().State();
-        std::thread([this, strong, queue, report, checks, stateCopy]()
+        std::thread([strong, queue, report = BuildSystemReport(), checks = BuildChecksReport(), this]()
         {
-            SupportBundleResult result = BuildSupportBundle(report, checks, stateCopy);
-            queue.TryEnqueue([this, strong, result]()
+            SupportBundleResult result = BuildSupportBundle(report, checks);
+            queue.TryEnqueue([strong, result, this]()
             {
+                ExportSupportButton().IsEnabled(true);
                 supportZip_ = result.zip;
                 supportFolder_ = result.folder;
                 if (result.ok)
@@ -749,22 +424,21 @@ namespace winrt::VictoryLauncher::implementation
                 else
                 {
                     SupportStatus().Text(hstring(L"生成压缩包失败：" + result.error + L"\r\n临时文件保留在：" + result.folder));
+                    OpenSupportButton().Visibility(Visibility::Collapsed);
                     OpenSupportFolderButton().Visibility(Visibility::Visible);
                 }
             });
         }).detach();
     }
 
-    DiagnosticsPage::SupportBundleResult DiagnosticsPage::BuildSupportBundle(std::wstring const& report, std::wstring const& checksReport, AppState const& state) const
+    DiagnosticsPage::SupportBundleResult DiagnosticsPage::BuildSupportBundle(std::wstring const& report, std::wstring const& checksReport) const
     {
         SupportBundleResult result;
-        std::wstring home = state.victoryHome.empty() ? DefaultVictoryHome() : state.victoryHome;
         std::wstring stamp = SafeStamp();
         std::wstring root = JoinPath(StateDirectory(), L"support");
         std::wstring folder = JoinPath(root, L"support-" + stamp);
         result.folder = folder;
         result.zip = JoinPath(root, L"support-" + stamp + L".zip");
-
         if (!EnsureDirectory(folder))
         {
             result.error = L"无法创建支持包目录：" + folder;
@@ -772,23 +446,14 @@ namespace winrt::VictoryLauncher::implementation
         }
 
         CopyFileIfExists(StateFile(), JoinPath(folder, L"state.json"));
-        CopyFileIfExists(MenuFilePath(home), JoinPath(folder, L"victory-settings.txt"));
-        CopyRecentLogs(LauncherLogDirectory(), JoinPath(folder, L"launcher-logs"), 8);
-        CopyRecentLogs(JoinPath(home, L"logs"), JoinPath(folder, L"game-logs"), 4);
-
-        ShaderCacheInfo cache = InspectShaderCache(ShaderCacheDirectory(state, state.graphics));
-        std::wstringstream cacheInfo;
-        cacheInfo << L"路径：" << cache.path << L"\r\n";
-        cacheInfo << L"存在：" << (cache.exists ? L"是" : L"否") << L"\r\n";
-        cacheInfo << L"文件：" << cache.files << L"\r\n";
-        cacheInfo << L"大小：" << HumanBytes(cache.bytes) << L"\r\n";
-        WriteTextFile(JoinPath(folder, L"cache-info.txt"), cacheInfo.str());
+        CopyFileIfExists(PortWatchCacheFile(), JoinPath(folder, L"portwatch.json"));
+        CopyRecentLogs(LauncherLogDirectory(), JoinPath(folder, L"launcher-logs"), 10);
         WriteTextFile(JoinPath(folder, L"system-info.txt"), report);
         WriteTextFile(JoinPath(folder, L"checks.txt"), checksReport);
         WriteTextFile(JoinPath(folder, L"README.txt"),
-            L"VIctory Launcher 诊断支持包\r\n"
-            L"包含：运行环境、设置校验、state.json、victory-settings.txt、启动器日志、最近游戏日志和着色器缓存统计。\r\n"
-            L"支持包可能包含本机路径和日志内容，发送前请确认。\r\n");
+            L"VI Port Launcher 诊断支持包\r\n"
+            L"包含：项目/运行库/游戏路径、PortWatch 缓存、state.json、启动检查、系统信息和最近启动器日志。\r\n"
+            L"不包含游戏文件或移植项目二进制；可能包含本机路径，发送前请确认。\r\n");
 
         std::wstring error;
         if (!CreateZipFromDirectory(folder, result.zip, error))
@@ -796,7 +461,6 @@ namespace winrt::VictoryLauncher::implementation
             result.error = error;
             return result;
         }
-
         std::error_code removeError;
         std::filesystem::remove_all(folder, removeError);
         result.ok = true;
@@ -811,7 +475,7 @@ namespace winrt::VictoryLauncher::implementation
         }
         else
         {
-            SupportStatus().Text(hstring(L"压缩包不存在；请重新生成支持包。"));
+            SupportStatus().Text(L"压缩包不存在；请重新生成支持包。");
         }
     }
 
@@ -824,7 +488,7 @@ namespace winrt::VictoryLauncher::implementation
         }
         else
         {
-            SupportStatus().Text(hstring(L"支持包目录不存在；请重新生成支持包。"));
+            SupportStatus().Text(L"支持包目录不存在；请重新生成支持包。");
         }
     }
 }
