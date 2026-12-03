@@ -1,5 +1,7 @@
 #pragma once
 #include "ProjectsPage.g.h"
+#include "pch.h"
+#include "Core/PortWatch.h"
 
 namespace winrt::VictoryLauncher::implementation
 {
