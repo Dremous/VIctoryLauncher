@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "Core/AppContext.h"
+#include "Core/Hash.h"
 #include "Core/Log.h"
 #include "Core/Paths.h"
 #include "Core/PortAdapters.h"

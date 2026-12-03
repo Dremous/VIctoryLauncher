@@ -19,8 +19,15 @@ namespace winrt::VictoryLauncher::implementation
     private:
         void ApplyCatalog(const ::VictoryLauncher::Core::PortWatchCatalog& catalog);
         void FetchCatalogAsync();
-        bool Matches(const ::VictoryLauncher::Core::PortProject& project) const;
+        bool Matches(const ::VictoryLauncher::Core::PortProject& project);
         winrt::Microsoft::UI::Xaml::Controls::Border BuildProjectCard(const ::VictoryLauncher::Core::PortProject& project);
         std::wstring selectedFilter_ = L"all";
+    };
+}
+
+namespace winrt::VictoryLauncher::factory_implementation
+{
+    struct ProjectsPage : ProjectsPageT<ProjectsPage, implementation::ProjectsPage>
+    {
     };
 }

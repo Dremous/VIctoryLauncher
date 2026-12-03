@@ -12,6 +12,7 @@
 using namespace winrt;
 using namespace winrt::Microsoft::UI;
 using namespace winrt::Microsoft::UI::Xaml;
+using namespace winrt::Microsoft::UI::Xaml::Controls;
 using namespace winrt::Microsoft::UI::Xaml::Media;
 using winrt::Windows::UI::Color;
 using namespace ::VictoryLauncher::Core;

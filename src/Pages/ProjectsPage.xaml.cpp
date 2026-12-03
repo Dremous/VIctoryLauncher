@@ -9,6 +9,7 @@
 #include "MainWindow.xaml.h"
 
 using namespace winrt;
+using namespace winrt::Microsoft::UI;
 using namespace winrt::Microsoft::UI::Xaml;
 using namespace winrt::Microsoft::UI::Xaml::Controls;
 using namespace winrt::Microsoft::UI::Xaml::Media;
@@ -164,7 +165,7 @@ namespace winrt::VictoryLauncher::implementation
         EmptyText().Visibility(visible.empty() ? Visibility::Visible : Visibility::Collapsed);
     }
 
-    bool ProjectsPage::Matches(const PortProject& project) const
+    bool ProjectsPage::Matches(const PortProject& project)
     {
         std::wstring filter = selectedFilter_;
         if (filter == L"playable" && !project.score.playable)
