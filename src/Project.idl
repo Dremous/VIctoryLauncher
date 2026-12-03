@@ -25,24 +25,6 @@ namespace VictoryLauncher
     }
 
     [default_interface]
-    runtimeclass GraphicsPage : Microsoft.UI.Xaml.Controls.Page
-    {
-        GraphicsPage();
-    }
-
-    [default_interface]
-    runtimeclass F1Page : Microsoft.UI.Xaml.Controls.Page
-    {
-        F1Page();
-    }
-
-    [default_interface]
-    runtimeclass AdvancedPage : Microsoft.UI.Xaml.Controls.Page
-    {
-        AdvancedPage();
-    }
-
-    [default_interface]
     runtimeclass DiagnosticsPage : Microsoft.UI.Xaml.Controls.Page
     {
         DiagnosticsPage();
