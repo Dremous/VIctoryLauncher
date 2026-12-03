@@ -1,68 +1,80 @@
 # VIctory Launcher
 
-A native Windows launcher for [VIctory-NVIDIA](https://github.com/trustno1-coder/VIctory-NVIDIA), written in C++/WinRT with WinUI 3 — the fastest UI stack Windows offers. The UI has a blue gradient title bar, top page tabs, a left launch panel and rounded cards.
+面向 [PortWatch VI](https://portwatch-vi.xyz) 移植项目的原生 Windows 启动器，C++/WinRT + WinUI 3，单文件、便携、无安装。
 
-## What it does
+v0.6.0 起不再作为 VIctory-NVIDIA 专用前端：原有的 F1 菜单、DLSS/补帧、Series X|S、光追、着色器预载等专属页面与参数注入已从导航和启动流程中移除。现在它读取 PortWatch 的项目目录，按项目选择运行库和命令模板，并显示该项目的可游玩度评分。
 
-- **Launch** your own copy of the supported title through `victory.exe play`, with the graphics profile you pick.
-- **Check versions**: reads the installed `victory.exe`, compares it with GitHub Releases, and shows release notes.
-- **Update** with one click: downloads `victory.exe` from the upstream release, verifies its SHA-256 against the digest GitHub publishes, keeps a backup of the old build and swaps it in.
-- **Update the launcher itself**: checks `Dremous/VIctoryLauncher` releases, downloads the new single-file `VictoryLauncher.exe`, verifies SHA-256, and replaces the outer exe. Restart the launcher to unpack the new runtime.
-- **Configure the picture**: Series X / Series S, 2560x1440 / 1080p-to-1440p / 1080p-to-4K / 4K, DLSS mode, DLSS / FSR frame generation, frame cap, borderless fullscreen, lighting estimate, grey shadow lift, ray tracing, texture budget, pipeline workers, shader preload and the rest of the F1 switches.
-- **Set every F1 row**: a dedicated F1 page covers every settings row of the upstream F1 menu, grouped by PICTURE, LIGHTING, MEMORY, FRAME GENERATION, DISPLAY AND INFO, STATS PANEL, CONTROLS and ADVANCED. Each row shows the exact `VICTORY_` key, what it changes, what it costs in performance, and whether it is live in the game. The page writes values to the launch command and, with F1 sync on, to `victory-settings.txt`.
-- **One-click F1 presets**: CUSTOM, ULTRA PERFORMANCE, LOW, MEDIUM, HIGH, VERY HIGH and MAX, with a confirmation dialog that lists exactly what will be overwritten before applying.
-- **Settings checks and one-click safe mode**: a read-only validator flags risky combinations (Series S + DLAA, missing DXR, DLSS/frame-generation mismatches, VRAM over-budget, fullscreen conflicts, and more). Safe mode backs up `state.json`, then applies a conservative Series S / 720p / DLSS-off / 60 FPS / windowed profile and clears the F1 overrides that can fight it.
-- **Shader preload manager**: shows the cache path, file count and size, opens the cache folder, starts `victory.exe preload`, clears the cache with confirmation, and exposes `VICTORY_PRELOAD_JOBS`, `VICTORY_KEEP_OLD_SHADERS`, `VICTORY_SHADER_CACHE_DAYS` and `preloadShaders`.
-- **Diagnostics and support bundle**: a diagnostics page shows OS/CPU/RAM/GPU, runtime and paths, then exports a zip with launcher logs, crash logs, `state.json`, `victory-settings.txt`, recent game logs, the system report and the validation report.
-- **Keep the game's F1 menu in step**: optionally writes the chosen values to `victory-settings.txt` (with a backup), so the game menu does not silently override the launcher.
-- **Logs**: reads the play logs `victory.exe` writes, and keeps a launcher diagnostics log for startup, update, download and crash troubleshooting.
+## 功能
 
-The launcher contains no game files, no game assets and no upstream binaries. It only downloads the upstream `victory.exe` at your request.
+- **项目库**：拉取 `4lwayz/portwatch-vi` 的 `data/tracker.json`，展示项目阶段、评分、GPU、仓库状态、摘要、证据链接和已内置适配器。
+- **可游玩度**：按 PortWatch 的评分模型计算 0–100 分，50 分为 Playable 门槛。达到可游玩后，继续按剧情、画面、帧率、稳定性加权。
+- **通用启动**：选择项目后自动套用适配器的可执行文件名和参数模板；支持 `{gameDir}`、`{gameExe}`、`{gameName}`、`{projectId}`、`{projectName}` 占位符和附加参数。
+- **启动检查**：运行库、游戏目录、游戏本体、显卡、内存、系统版本逐项检查；不再检查 F1 设置、着色器缓存或安全模式。
+- **诊断与支持包**：导出 `state.json`、`portwatch.json`、启动器日志、系统信息和检查报告。
+- **启动器自更新**：只维护启动器自身版本，不再检查或替换 `victory.exe`。
+- **便携**：所有状态、缓存和日志都在 exe 旁的 `VictoryLauncher.runtime`，不写 AppData 和注册表。
 
-## Single exe, portable
+## 数据来源
 
-The build produces exactly one file: `VictoryLauncher.exe` (about 22 MB). Put it directly in the game folder and run it. It looks for `game_scarlett_master.exe` and `victory.exe` next to itself and preselects that folder. The outer exe and the unpacked UI both carry the multi-resolution V icon for Explorer, the taskbar and Alt-Tab.
+依次尝试：
 
-The WinUI 3 app and its self-contained Windows App SDK runtime are embedded in the exe as a compressed payload. The stub always unpacks them to one fixed folder, `VictoryLauncher.runtime\app`, next to the exe. A fingerprint marker means a newer exe replaces that folder in place instead of creating a new `0.5.0`/`0.6.0` folder for every build, so launcher updates do not keep growing the disk footprint.
+1. `https://cdn.jsdelivr.net/gh/4lwayz/portwatch-vi@main/data/tracker.json`
+2. `https://raw.githubusercontent.com/4lwayz/portwatch-vi/main/data/tracker.json`
+3. 本地缓存 `VictoryLauncher.runtime/data/portwatch.json`
+4. 内置离线快照
 
-Everything the launcher owns stays beside the exe; nothing is installed and no registry entries are written:
+站点自身的 `/data/tracker.json` 受 Cloudflare 保护，不作为客户端数据源。
+
+## 内置适配器
+
+| 项目 | 运行库 | 参数模板 |
+| --- | --- | --- |
+| `kelvaroq` | `Kelvaroq.exe` / `kelvaroq.exe` | `play "{gameDir}"` |
+| `xcl` | `xcl.exe` | `run "{gameDir}"` |
+| `percyscarlett` | `percyscarlett.exe` | `launch "{gameExe}"` |
+| VIctory 兼容分支 | `victory.exe` | `play "{gameExe}"` |
+
+VIctory 兼容分支包括 `marvis`、`victory-gta6`、`victory-nvidia`、`dexnom`、`vitoriabr`、`zettrox`、`avatarmanz`、`belobug`，以及 `basedOn` 指向这些项目的分支。该适配器只使用通用 `play` 命令，不注入任何 NVIDIA 专属开关。
+
+其他项目使用「自定义命令」适配器，参数模板为空，由用户在启动页填写。
+
+## 项目状态
+
+项目卡片会标明：
+
+- `公开`：仓库可访问，可查看证据和源码；
+- `已下架`：PortWatch 标记 `nuked`，通常为 DMCA / HTTP 451；
+- `无公开仓库` / `仓库不可用`：没有可访问的公开仓库；
+- `已归档`：上游停止维护。
+
+已下架项目仍可选择本地副本启动；启动器不内置、不下载任何游戏文件或上游运行库。
+
+## 单文件与便携布局
+
+构建产物是一个 `VictoryLauncher.exe`（约 22 MB），WinUI 3 与 Windows App SDK 运行时以压缩载荷内嵌，运行时解包到 exe 旁：
 
 ```
 VictoryLauncher.exe
 VictoryLauncher.runtime\
-  app\            WinUI 3 + Windows App SDK runtime (fixed, replaced in place)
-  data\           state.json and victory.exe backups
-  runtime\        victory.exe downloaded by the launcher, when used
-  victory-home\   default VICTORY_HOME: F1 settings and play logs
-  log\            launcher.log and crash.log
+  app\      WinUI 3 + Windows App SDK 运行时（固定目录，原地替换）
+  data\     state.json、portwatch.json 缓存
+  log\      launcher.log、crash.log
 ```
 
-`VICTORY_HOME` is forwarded to `victory.exe` so its settings and play logs use the portable folder by default. An explicitly chosen VICTORY_HOME in Settings is still honored.
+## 构建
 
-## Diagnostics
-
-Logs live beside the exe at `VictoryLauncher.runtime\log\launcher.log`. They include stub unpacking, app startup, window/DPI setup, page navigation, GitHub requests, update download/verification/replacement and unhandled exceptions. The file rotates at 2 MB and keeps five files; Settings → 诊断日志 → 打开目录 opens it directly. Unhandled UI exceptions also write `VictoryLauncher.runtime\log\crash.log`.
-
-## Requirements
-
-- Windows 10 1809+ or Windows 11, x64.
-- Windows App SDK runtime — not needed: the whole runtime is inside the single exe.
-- For playing: the requirements of VIctory-NVIDIA itself (an NVIDIA RTX card, 32 GB RAM, an SSD, your own dump of the supported title).
-
-## Build
-
-The project builds with MSBuild and the Windows App SDK NuGet packages; nothing else is required beyond Visual Studio 2022 with the C++ desktop workload.
+需要 Visual Studio 2022（C++ 桌面工作负载）和 Windows App SDK NuGet 包：
 
 ```powershell
-msbuild VictoryLauncher.sln -t:Restore -p:Configuration=Release -p:Platform=x64
-msbuild VictoryLauncher.sln -p:Configuration=Release -p:Platform=x64
+msbuild VictoryLauncher.sln -t:Restore -p:Configuration=Release -p:Platform=x64 -p:RestorePackagesConfig=false
+msbuild VictoryLauncher.sln -p:Configuration=Release -p:Platform=x64 -p:WindowsAppSDKSelfContained=true -m
 ```
 
-The UI build output is `out\Release\x64\VictoryLauncher.exe` plus its self-contained runtime folder. CI packs that folder into the single-file stub and uploads only `VictoryLauncher.exe` as the artifact and release asset.
+CI 在 `.github/workflows/build.yml` 中先跑核心测试，再构建并打包 `VictoryLauncher.exe`。
 
-## Tests
+## 测试
 
-Core logic is covered without starting WinUI or touching the user's real state. The test project compiles the same `src\Core` sources with a lightweight test precompiled header and writes everything under the OS temp folder.
+测试工程复用 `src\Core` 的纯逻辑源码，不启动 WinUI，也不读写用户真实状态。覆盖评分模型、适配器模板、版本比较、参数引用、路径处理和 SHA-256 等。
 
 ```powershell
 msbuild tests\VictoryLauncher.Tests.vcxproj -p:Configuration=Release -p:Platform=x64
@@ -70,26 +82,6 @@ msbuild tests\VictoryLauncher.Tests.vcxproj -p:Configuration=Release -p:Platform
 .\out\tests\Release\x64\VictoryLauncher.Tests.exe --stability
 ```
 
-The functional suite covers validation rules, safe mode, shader-cache discovery, support-bundle zip creation, F1 settings read/write/backup, argument quoting, line splitting, version comparison and SHA-256. The stability suite repeats validation, safe mode and F1 round-trips 100 times, adds four concurrent workers doing 50 more iterations each, and checks working-set growth, handle count, exceptions and total runtime. It fails on any hang beyond 60 seconds or failed assertion.
+## 说明
 
-Both `.github/workflows/build.yml` and `.github/workflows/release.yml` run a separate `tests` job before the build/release job; a failing test blocks the artifact and the release.
-
-## Layout
-
-```
-src/
-  Core/       state, paths, GitHub release client, download and hash, PE/version helpers, process launch
-  Pages/      Launch, Versions, Graphics, F1, Advanced, Diagnostics, Logs, Settings
-  MainWindow  shell: title bar, tabs, left launch panel
-  Core/CorePch.h  lightweight test precompiled header selected by VICTORY_CORE_TEST
-```
-
-```
-tests/
-  main.cpp                 core functional and stability harness
-  VictoryLauncher.Tests.vcxproj  console test project
-```
-
-## Legal
-
-VIctory-NVIDIA is GPL-3.0. This launcher is an independent front end: it starts the program and edits its documented settings; it does not link against it or ship any of its code. The title's game files are never included or downloaded by this project.
+PortWatch 的分数是社区评估，不等于本机实测帧率或兼容性。启动器只负责选择项目、拼装命令和记录诊断信息；每个移植项目能否运行仍取决于它自己的运行库、游戏副本和显卡驱动。
