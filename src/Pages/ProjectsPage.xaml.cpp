@@ -340,7 +340,7 @@ namespace winrt::VictoryLauncher::implementation
         {
             return;
         }
-        std::wstring id = unbox_value<hstring>(button.Tag());
+        std::wstring id = unbox_value<hstring>(button.Tag()).c_str();
         std::wstring error;
         if (!AppContext::Get().SelectProject(id, error))
         {
@@ -365,7 +365,7 @@ namespace winrt::VictoryLauncher::implementation
         {
             return;
         }
-        std::wstring url = unbox_value<hstring>(button.Tag());
+        std::wstring url = unbox_value<hstring>(button.Tag()).c_str();
         if (!url.empty())
         {
             OpenUrl(url);
