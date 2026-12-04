@@ -16,7 +16,7 @@ use windows::Win32::Graphics::Gdi::{
     UpdateWindow, TRANSPARENT,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::UI::Controls::{DefSubclassProc, SetWindowSubclass, DRAWITEMSTRUCT};
+use windows::Win32::UI::Controls::DRAWITEMSTRUCT;
 use windows::Win32::UI::HiDpi::GetDpiForSystem;
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -446,7 +446,6 @@ impl App {
         self.add(edit);
         unsafe {
             SendMessageW(edit, 0x0443, WPARAM(0), LPARAM(COLOR_FIELD as isize));
-            let _ = SetWindowSubclass(edit, Some(edit_erase_proc), 0, 0);
         }
         edit
     }
@@ -2519,27 +2518,6 @@ fn draw_owner_list(lparam: LPARAM) {
         };
         fill_rect_color(item.hDC, &line, theme.border);
     }
-}
-
-unsafe extern "system" fn edit_erase_proc(
-    hwnd: HWND,
-    message: u32,
-    wparam: WPARAM,
-    lparam: LPARAM,
-    _id: usize,
-    _data: usize,
-) -> LRESULT {
-    if message == 0x0014 {
-        let hdc = HDC(wparam.0 as *mut c_void);
-        let mut rect = windows::Win32::Foundation::RECT::default();
-        if GetClientRect(hwnd, &mut rect).is_ok() {
-            if let Some(theme) = THEME_PAINT.with(|slot| slot.get()) {
-                FillRect(hdc, &rect, HBRUSH(theme.field as *mut c_void));
-                return LRESULT(1);
-            }
-        }
-    }
-    DefSubclassProc(hwnd, message, wparam, lparam)
 }
 
 fn static_background_brush(parent: HWND, child: HWND) -> HBRUSH {
