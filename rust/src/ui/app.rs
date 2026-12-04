@@ -18,7 +18,7 @@ use windows::Win32::UI::Controls::DRAWITEMSTRUCT;
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetClientRect,
-    GetDlgItem, GetMessageW, MessageBoxW, PostMessageW, PostQuitMessage,
+    GetDlgItem, GetMessageW, GetWindow, MessageBoxW, PostMessageW, PostQuitMessage,
     RegisterClassExW, ShowWindow, TranslateMessage,
     HMENU, MB_ICONERROR, MB_ICONINFORMATION, MB_OK, MESSAGEBOX_STYLE, MSG, SW_SHOW,
     SW_SHOWNORMAL, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSEXW, WNDCLASS_STYLES,
@@ -37,6 +37,9 @@ use crate::core::APP_VERSION;
 use crate::ui::widgets::{self, *};
 
 const WM_APP_CATALOG: u32 = 0x8000 + 1;
+const WM_APP_REPAINT: u32 = 0x8000 + 3;
+const GW_CHILD_WINDOW: u32 = 5;
+const GW_HWNDNEXT_WINDOW: u32 = 2;
 const WM_APP_UPDATE: u32 = 0x8000 + 2;
 const WM_CREATE_MSG: u32 = 0x0001;
 const WM_PAINT_MSG: u32 = 0x000F;
@@ -358,6 +361,9 @@ impl App {
             unsafe {
                 let _ = DestroyWindow(hwnd);
             }
+        }
+        unsafe {
+            let _ = PostMessageW(self.hwnd, WM_APP_REPAINT, WPARAM(0), LPARAM(0));
         }
     }
 
@@ -1948,6 +1954,9 @@ unsafe extern "system" fn wnd_proc(
             app.navigate(Page::Launch);
             app.start_catalog_refresh();
         });
+        unsafe {
+            let _ = PostMessageW(hwnd, WM_APP_REPAINT, WPARAM(0), LPARAM(0));
+        }
         return LRESULT(0);
     }
     if message == WM_DRAWITEM_MSG {
@@ -1987,6 +1996,19 @@ unsafe extern "system" fn wnd_proc(
                 SetTextColor(hdc, COLORREF(theme.text));
             }
             return LRESULT(theme.white);
+        }
+        return LRESULT(0);
+    }
+    if message == WM_APP_REPAINT {
+        unsafe {
+            let _ = windows::Win32::Graphics::Gdi::InvalidateRect(hwnd, None, true);
+            let _ = UpdateWindow(hwnd);
+            let mut child = GetWindow(hwnd, GW_CHILD_WINDOW);
+            while !child.0.is_null() {
+                let _ = windows::Win32::Graphics::Gdi::InvalidateRect(child, None, true);
+                let _ = UpdateWindow(child);
+                child = GetWindow(child, GW_HWNDNEXT_WINDOW);
+            }
         }
         return LRESULT(0);
     }
