@@ -494,8 +494,7 @@ impl App {
                 );
                 self.save_state("状态已保存");
                 if self.page == Page::Projects {
-                    self.render_projects();
-                    self.invalidate_all();
+                    self.navigate(Page::Projects);
                 } else {
                     unsafe {
                         let _ = windows::Win32::Graphics::Gdi::InvalidateRect(self.hwnd, None, true);
@@ -516,9 +515,9 @@ impl App {
         if matches!(self.update_ui, UpdateUi::Checking | UpdateUi::Downloading) {
             return;
         }
+        self.status = "正在检查更新…".into();
         self.update_ui = UpdateUi::Checking;
-        self.render_update();
-        self.invalidate_all();
+        self.navigate(Page::Update);
         let tx = self.update_tx.clone();
         let hwnd_raw = self.hwnd.0 as isize;
         thread::spawn(move || {
@@ -539,13 +538,16 @@ impl App {
         for event in events {
             match event {
                 UpdateEvent::Checked(Ok(Some(info))) => {
+                    self.status = format!("发现新版本 {}。", info.tag);
                     self.update_ui = UpdateUi::Available(info);
                 }
                 UpdateEvent::Checked(Ok(None)) => {
+                    self.status = "已是最新版本。".into();
                     self.update_ui = UpdateUi::Latest;
                 }
                 UpdateEvent::Checked(Err(error)) => {
                     log::warn(&error);
+                    self.status = format!("检查更新失败：{error}");
                     self.update_ui = UpdateUi::Failed(error);
                 }
                 UpdateEvent::Installed(Ok(())) => {
@@ -556,20 +558,20 @@ impl App {
                 }
                 UpdateEvent::Installed(Err(error)) => {
                     log::error(&error);
+                    self.status = format!("安装更新失败：{error}");
                     self.update_ui = UpdateUi::Failed(error);
                 }
             }
         }
         if self.page == Page::Update {
-            self.render_update();
-            self.invalidate_all();
+            self.navigate(Page::Update);
         }
     }
 
     fn start_install(&mut self, info: UpdateInfo) {
+        self.status = "正在下载更新…".into();
         self.update_ui = UpdateUi::Downloading;
-        self.render_update();
-        self.invalidate_all();
+        self.navigate(Page::Update);
         let tx = self.update_tx.clone();
         let hwnd_raw = self.hwnd.0 as isize;
         let dir = self.paths.update.clone();
@@ -867,8 +869,18 @@ impl App {
         );
         self.add(detail);
 
-        let status = widgets::label(
-            self.hwnd, self.instance, &self.status, 24, 664, 1100, 40, self.fonts.ui,
+        let status = widgets::control(
+            self.hwnd,
+            self.instance,
+            "STATIC",
+            &self.status,
+            widgets::WS_CHILD_VISIBLE,
+            40,
+            664,
+            1100,
+            40,
+            ID_PROJECT_STATUS,
+            self.fonts.ui,
         );
         self.add(status);
     }
@@ -1062,8 +1074,18 @@ impl App {
         );
         self.add(notes);
 
-        let status = widgets::label(
-            self.hwnd, self.instance, &self.status, 40, 570, 1100, 80, self.fonts.ui,
+        let status = widgets::control(
+            self.hwnd,
+            self.instance,
+            "STATIC",
+            &self.status,
+            widgets::WS_CHILD_VISIBLE,
+            40,
+            570,
+            1100,
+            80,
+            ID_UPDATE_STATUS,
+            self.fonts.ui,
         );
         self.add(status);
 
@@ -1121,12 +1143,22 @@ impl App {
         self.add(log);
 
         let report = widgets::edit(
-            self.hwnd, self.instance, "", 40, 204, 1100, 390, ID_DIAG_REPORT,
+            self.hwnd, self.instance, "", 40, 232, 1100, 362, ID_DIAG_REPORT,
             self.fonts.ui, true, true,
         );
         self.add(report);
-        let status = widgets::label(
-            self.hwnd, self.instance, &self.status, 40, 610, 1100, 60, self.fonts.ui,
+        let status = widgets::control(
+            self.hwnd,
+            self.instance,
+            "STATIC",
+            &self.status,
+            widgets::WS_CHILD_VISIBLE,
+            40,
+            610,
+            1100,
+            60,
+            ID_DIAG_STATUS,
+            self.fonts.ui,
         );
         self.add(status);
     }
@@ -1169,12 +1201,22 @@ impl App {
             .map(|path| log::read_tail(path, 512 * 1024))
             .unwrap_or_else(|| "没有找到日志文件。".into());
         let text = widgets::edit(
-            self.hwnd, self.instance, &initial, 40, 204, 1100, 390, ID_LOGS_TEXT,
+            self.hwnd, self.instance, &initial, 40, 232, 1100, 362, ID_LOGS_TEXT,
             self.fonts.ui, true, true,
         );
         self.add(text);
-        let status = widgets::label(
-            self.hwnd, self.instance, &self.status, 40, 610, 1100, 40, self.fonts.ui,
+        let status = widgets::control(
+            self.hwnd,
+            self.instance,
+            "STATIC",
+            &self.status,
+            widgets::WS_CHILD_VISIBLE,
+            40,
+            610,
+            1100,
+            40,
+            ID_LOGS_STATUS,
+            self.fonts.ui,
         );
         self.add(status);
     }
@@ -1255,8 +1297,18 @@ impl App {
         );
         self.add(about);
 
-        let status = widgets::label(
-            self.hwnd, self.instance, &self.status, 40, 500, 1100, 60, self.fonts.ui,
+        let status = widgets::control(
+            self.hwnd,
+            self.instance,
+            "STATIC",
+            &self.status,
+            widgets::WS_CHILD_VISIBLE,
+            40,
+            500,
+            1100,
+            60,
+            ID_SET_STATUS,
+            self.fonts.ui,
         );
         self.add(status);
     }
@@ -1488,8 +1540,7 @@ impl App {
         match id {
             ID_LOGS_COMBO if code == 1 => self.show_selected_log(),
             ID_LOGS_REFRESH => {
-                self.render_logs();
-                self.invalidate_all();
+                self.navigate(Page::Logs);
             }
             ID_LOGS_OPEN => {
                 let dir = if !self.state.game_dir.is_empty()
