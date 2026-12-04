@@ -61,6 +61,7 @@ const WM_CTLCOLORSTATIC_MSG: u32 = 0x0138;
 const WM_CTLCOLOREDIT_MSG: u32 = 0x0133;
 const WM_CTLCOLORLISTBOX_MSG: u32 = 0x0134;
 const WM_CTLCOLORBTN_MSG: u32 = 0x0135;
+const WM_MOUSEWHEEL_MSG: u32 = 0x020A;
 const WM_CLOSE_MSG: u32 = 0x0010;
 const WM_DESTROY_MSG: u32 = 0x0002;
 
@@ -3269,6 +3270,22 @@ unsafe extern "system" fn wnd_proc(
             return LRESULT(theme.field);
         }
         return LRESULT(0);
+    }
+    if message == WM_MOUSEWHEEL_MSG {
+        let x = (lparam.0 as u32 & 0xffff) as i16 as i32;
+        let y = ((lparam.0 as u32 >> 16) & 0xffff) as i16 as i32;
+        let child = unsafe { WindowFromPoint(POINT { x, y }) };
+        if !child.0.is_null() {
+            let id = unsafe { GetDlgCtrlID(child) };
+            if matches!(id, ID_PROJECT_DETAIL | ID_UPDATE_NOTES | ID_DIAG_REPORT | ID_LOGS_TEXT) {
+                let delta = ((wparam.0 as u32 >> 16) & 0xffff) as i16;
+                let lines = if delta < 0 { 3 } else { -3 };
+                unsafe {
+                    SendMessageW(child, 0x00B6, WPARAM(0), LPARAM(lines as isize));
+                }
+                return LRESULT(0);
+            }
+        }
     }
     if message == WM_APP_REPAINT {
         unsafe {
