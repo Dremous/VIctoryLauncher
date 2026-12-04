@@ -114,6 +114,17 @@ const ID_LAUNCH_STATUS: u16 = 317;
 
 const ID_PROJECT_SEARCH: u16 = 400;
 const ID_PROJECT_FILTER: u16 = 401;
+const ID_PROJECT_FILTER_ALL: u16 = 410;
+const ID_PROJECT_FILTER_PLAYABLE: u16 = 411;
+const ID_PROJECT_FILTER_PUBLIC: u16 = 412;
+const ID_PROJECT_FILTER_DELISTED: u16 = 413;
+const PROJECT_FILTER_IDS: [u16; 4] = [
+    ID_PROJECT_FILTER_ALL,
+    ID_PROJECT_FILTER_PLAYABLE,
+    ID_PROJECT_FILTER_PUBLIC,
+    ID_PROJECT_FILTER_DELISTED,
+];
+const PROJECT_FILTER_LABELS: [&str; 4] = ["全部", "可玩", "公开", "下架"];
 const ID_PROJECT_REFRESH: u16 = 402;
 const ID_PROJECT_STATS: u16 = 403;
 const ID_PROJECT_LIST: u16 = 404;
@@ -1280,21 +1291,29 @@ impl App {
         );
         widgets::set_cue_banner(search, "搜索项目名称、ID 或简介");
         self.add(search);
-        let filter = widgets::combo(
-            self.hwnd, self.instance, 366, 148, 180, 180, ID_PROJECT_FILTER, self.fonts.ui,
-        );
-        for item in ["全部项目", "可游玩", "公开", "已下架"] {
-            widgets::combo_add(filter, item);
+        let active_filter = self.filter.min(PROJECT_FILTER_IDS.len() - 1);
+        FILTER_PAINT.with(|slot| slot.set(active_filter));
+        for (index, label) in PROJECT_FILTER_LABELS.iter().enumerate() {
+            let filter = widgets::button(
+                self.hwnd,
+                self.instance,
+                label,
+                366 + index as i32 * 58,
+                148,
+                54,
+                28,
+                PROJECT_FILTER_IDS[index],
+                self.fonts.ui,
+            );
+            self.add(filter);
         }
-        widgets::combo_select(filter, self.filter as i32);
-        self.add(filter);
         let refresh = widgets::button(
-            self.hwnd, self.instance, "刷新数据", 558, 148, 100, 28, ID_PROJECT_REFRESH,
+            self.hwnd, self.instance, "刷新", 606, 148, 92, 28, ID_PROJECT_REFRESH,
             self.fonts.ui,
         );
         self.add(refresh);
         let stats = widgets::label(
-            self.hwnd, self.instance, &self.project_stats(), 674, 152, 480, 24, self.fonts.ui,
+            self.hwnd, self.instance, &self.project_stats(), 710, 152, 450, 24, self.fonts.ui,
         );
         self.add(stats);
 
@@ -2171,10 +2190,19 @@ impl App {
                 self.search = widgets::get_text(widgets::child(self.hwnd, ID_PROJECT_SEARCH));
                 self.fill_project_list();
             }
-            ID_PROJECT_FILTER if code == 1 => {
-                let index = widgets::combo_index(widgets::child(self.hwnd, ID_PROJECT_FILTER));
-                self.filter = index.max(0) as usize;
-                self.fill_project_list();
+            id if code == 0 && PROJECT_FILTER_IDS.contains(&id) => {
+                if let Some(index) = PROJECT_FILTER_IDS.iter().position(|candidate| *candidate == id) {
+                    self.filter = index;
+                    FILTER_PAINT.with(|slot| slot.set(index));
+                    self.fill_project_list();
+                    for button in PROJECT_FILTER_IDS {
+                        unsafe {
+                            if let Ok(hwnd) = GetDlgItem(self.hwnd, button as i32) {
+                                let _ = InvalidateRect(hwnd, None, false);
+                            }
+                        }
+                    }
+                }
             }
             ID_PROJECT_REFRESH => {
                 self.start_catalog_refresh();
@@ -2647,6 +2675,7 @@ thread_local! {
     static NAV_PAINT: Cell<Option<NavPaint>> = Cell::new(None);
     static THEME_PAINT: Cell<Option<ThemePaint>> = Cell::new(None);
     static MOTION_PAINT: Cell<MotionPaint> = const { Cell::new(MotionPaint::initial(0, 0)) };
+    static FILTER_PAINT: Cell<usize> = const { Cell::new(0) };
     static CARD_RECTS: RefCell<Vec<(i32, i32, i32, i32)>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -2774,6 +2803,11 @@ fn draw_owner_button(lparam: LPARAM) {
         id,
         ID_LAUNCH_BUTTON | ID_SET_SAVE | ID_UPDATE_INSTALL | ID_PROJECT_SELECT | ID_DIAG_EXPORT
     );
+    let filter_active = PROJECT_FILTER_IDS
+        .iter()
+        .position(|candidate| *candidate == id)
+        .map(|index| FILTER_PAINT.with(|slot| slot.get()) == index)
+        .unwrap_or(false);
     let disabled = item.itemState.0 & 0x0004 != 0;
     let selected = item.itemState.0 & 0x0001 != 0;
     let focus = item.itemState.0 & 0x0010 != 0;
@@ -2789,6 +2823,12 @@ fn draw_owner_button(lparam: LPARAM) {
     };
     let (fill, border, text) = if disabled {
         (COLOR_ROW_ALT, COLOR_BORDER, COLOR_MUTED)
+    } else if filter_active {
+        (
+            COLOR_ACCENT_SOFT,
+            COLOR_ACCENT,
+            COLOR_ACCENT_DARK,
+        )
     } else if primary {
         let fill = if selected {
             COLOR_PRIMARY_PRESS
@@ -2814,7 +2854,8 @@ fn draw_owner_button(lparam: LPARAM) {
         (fill, border, if selected { COLOR_ACCENT_DARK } else { COLOR_TEXT })
     };
     unsafe {
-        let radius = widgets::px(13);
+        let is_filter = PROJECT_FILTER_IDS.contains(&id);
+        let radius = widgets::px(if is_filter { 10 } else { 13 });
         if hover > 0.02 || primary {
             let shadow = windows::Win32::Foundation::RECT {
                 left: item.rcItem.left + widgets::px(2),
