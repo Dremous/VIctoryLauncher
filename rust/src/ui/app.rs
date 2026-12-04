@@ -20,8 +20,8 @@ use windows::Win32::UI::HiDpi::GetDpiForSystem;
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetClientRect,
-    ClientToScreen, GetDlgItem, GetMessageW, GetSystemMetrics, GetWindow,
-    GetWindowRect, GET_WINDOW_CMD, MessageBoxW,
+    GetDlgItem, GetMessageW, GetSystemMetrics, GetWindow, GetWindowRect,
+    GET_WINDOW_CMD, MessageBoxW,
     PostMessageW, PostQuitMessage, RegisterClassExW, SendMessageW, ShowWindow,
     TranslateMessage, HMENU, MB_ICONERROR, MB_ICONINFORMATION, MB_OK, MESSAGEBOX_STYLE,
     MSG, SW_SHOW, SM_CXSCREEN, SM_CYSCREEN, SW_SHOWNORMAL, WINDOW_EX_STYLE, WINDOW_STYLE,
@@ -2470,13 +2470,19 @@ fn static_background_brush(parent: HWND, child: HWND) -> HBRUSH {
         slot.try_borrow().ok().and_then(|app| {
             let app = app.as_ref()?;
             let mut child_rect = windows::Win32::Foundation::RECT::default();
-            let mut origin = windows::Win32::Foundation::POINT::default();
+            let mut parent_rect = windows::Win32::Foundation::RECT::default();
+            let mut client_rect = windows::Win32::Foundation::RECT::default();
             unsafe {
                 let _ = GetWindowRect(child, &mut child_rect);
-                let _ = ClientToScreen(parent, &mut origin);
+                let _ = GetWindowRect(parent, &mut parent_rect);
+                let _ = GetClientRect(parent, &mut client_rect);
             }
-            let x = child_rect.left - origin.x;
-            let y = child_rect.top - origin.y;
+            let border_x =
+                (parent_rect.right - parent_rect.left - client_rect.right) / 2;
+            let border_y =
+                parent_rect.bottom - parent_rect.top - client_rect.bottom - border_x;
+            let x = child_rect.left - parent_rect.left - border_x;
+            let y = child_rect.top - parent_rect.top - border_y;
             let inside = app.card_rects().iter().any(|(cx, cy, cw, ch)| {
                 x >= widgets::px(*cx)
                     && y >= widgets::px(*cy)
@@ -2538,7 +2544,10 @@ unsafe extern "system" fn wnd_proc(
                 SetTextColor(hdc, COLORREF(theme.text));
             }
             if message == WM_CTLCOLORSTATIC_MSG {
-                let brush = static_background_brush(hwnd, lparam);
+                let brush = static_background_brush(
+                    hwnd,
+                    HWND(lparam.0 as *mut c_void),
+                );
                 if !brush.0.is_null() {
                     return LRESULT(brush.0 as isize);
                 }
