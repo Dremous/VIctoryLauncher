@@ -3278,6 +3278,24 @@ unsafe extern "system" fn wnd_proc(
         }
         return LRESULT(0);
     }
+    if message == 0x00A1 && (wparam.0 & 0xFFFF) == 20 {
+        unsafe {
+            let _ = PostMessageW(hwnd, WM_APP_CLOSE, WPARAM(0), LPARAM(0));
+        }
+        return LRESULT(0);
+    }
+    if message == 0x0202 {
+        let x = (lparam.0 as u32 & 0xffff) as i16 as i32;
+        let y = ((lparam.0 as u32 >> 16) & 0xffff) as i16 as i32;
+        let mut client = RECT::default();
+        unsafe { let _ = GetClientRect(hwnd, &mut client); }
+        if x >= client.right - 46 && x <= client.right && y <= 28 {
+            unsafe {
+                let _ = PostMessageW(hwnd, WM_APP_CLOSE, WPARAM(0), LPARAM(0));
+            }
+            return LRESULT(0);
+        }
+    }
     if message == WM_MOUSEWHEEL_MSG {
         let x = (lparam.0 as u32 & 0xffff) as i16 as i32;
         let y = ((lparam.0 as u32 >> 16) & 0xffff) as i16 as i32;
