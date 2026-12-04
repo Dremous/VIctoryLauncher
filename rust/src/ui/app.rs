@@ -77,7 +77,6 @@ const COLOR_SHADOW_DEEP: u32 = 0x00D2E0CC;
 const COLOR_ROW_ALT: u32 = 0x00F1F7E9;
 const COLOR_LIGHT: u32 = 0x00F7FAF2;
 const COLOR_NAV_IDLE: u32 = 0x00C6D6C5;
-const COLOR_NAV_HOVER: u32 = 0x00405A47;
 const COLOR_NAV_ACTIVE: u32 = 0x00D9E8D3;
 const COLOR_CHIP: u32 = 0x00465E4C;
 const COLOR_CHIP_BORDER: u32 = 0x005B735F;
@@ -2827,19 +2826,18 @@ fn draw_owner_nav(lparam: LPARAM) {
         FillRect(item.hDC, &item.rcItem, HBRUSH(nav.header as *mut c_void));
         if let Some(index) = hover_index {
             if hover > 0.01 {
-                let hover_rect = windows::Win32::Foundation::RECT {
-                    left: item.rcItem.left + index as i32 * width + widgets::px(4),
-                    top: item.rcItem.top + widgets::px(3),
-                    right: item.rcItem.left + (index as i32 + 1) * width - widgets::px(4),
+                let underline = windows::Win32::Foundation::RECT {
+                    left: item.rcItem.left + index as i32 * width + widgets::px(18),
+                    top: item.rcItem.bottom - widgets::px(5),
+                    right: item.rcItem.left + (index as i32 + 1) * width - widgets::px(18),
                     bottom: item.rcItem.bottom - widgets::px(3),
                 };
-                let hover_color = blend_color(COLOR_HEADER, COLOR_NAV_HOVER, hover);
                 fill_round_rect(
                     item.hDC,
-                    &hover_rect,
-                    hover_color,
-                    hover_color,
-                    widgets::px(15),
+                    &underline,
+                    blend_color(COLOR_HEADER, COLOR_NAV_ACTIVE, hover * 0.6),
+                    blend_color(COLOR_HEADER, COLOR_NAV_ACTIVE, hover * 0.6),
+                    widgets::px(1),
                 );
             }
         }
