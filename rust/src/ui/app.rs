@@ -2804,10 +2804,12 @@ fn draw_owner_nav(lparam: LPARAM) {
     let width = widgets::px(NAV_BUTTON_WIDTH);
     let hover_index = if (ID_NAV_BASE..ID_NAV_BASE + NAV_LABELS.len() as u16)
         .contains(&(motion.hover_id))
+        && (motion.hover_id - ID_NAV_BASE) as usize != nav.page
     {
         Some((motion.hover_id - ID_NAV_BASE) as usize)
     } else if (ID_NAV_BASE..ID_NAV_BASE + NAV_LABELS.len() as u16)
         .contains(&(motion.hover_old_id))
+        && (motion.hover_old_id - ID_NAV_BASE) as usize != nav.page
     {
         Some((motion.hover_old_id - ID_NAV_BASE) as usize)
     } else {
