@@ -833,11 +833,6 @@ impl App {
         }
         self.field_rects.clear();
         self.focused_field = None;
-        unsafe {
-            let _ = InvalidateRect(self.hwnd, None, false);
-            self.invalidate_nav();
-            let _ = PostMessageW(self.hwnd, WM_APP_REPAINT, WPARAM(0), LPARAM(0));
-        }
     }
 
     fn navigate(&mut self, page: Page) {
