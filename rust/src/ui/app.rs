@@ -26,8 +26,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW,
     GetClassNameW, GetClientRect, GetCursorPos, GetDlgCtrlID, GetDlgItem, GetMessageW,
     GetSystemMetrics, GetWindowRect, IsChild, KillTimer, MessageBoxW, PostMessageW,
-    PostQuitMessage, RegisterClassExW, SendMessageW, SetForegroundWindow, SetTimer, ShowScrollBar,
-    ShowWindow, TranslateMessage, WindowFromPoint, HMENU, MB_ICONERROR,
+    PostQuitMessage, RegisterClassExW, SendMessageW, SetForegroundWindow, SetTimer, ShowWindow, TranslateMessage, WindowFromPoint, HMENU, MB_ICONERROR,
     MB_ICONINFORMATION, MB_OK, MESSAGEBOX_STYLE, MSG, SW_SHOW, SW_SHOWNORMAL, SM_CXSCREEN,
     SM_CYSCREEN, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSEXW, WNDCLASS_STYLES,
     WS_OVERLAPPEDWINDOW,
@@ -49,6 +48,11 @@ const WM_APP_CLOSE: u32 = 0x8000 + 4;
 const WM_APP_REPAINT: u32 = 0x8000 + 3;
 const WM_APP_UPDATE: u32 = 0x8000 + 2;
 const WM_CREATE_MSG: u32 = 0x0001;
+#[link(name = "user32")]
+extern "system" {
+    fn ShowScrollBar(hwnd: HWND, wbar: i32, bshow: i32) -> i32;
+}
+
 const WM_PAINT_MSG: u32 = 0x000F;
 const WM_ERASEBKGND_MSG: u32 = 0x0014;
 const WM_DRAWITEM_MSG: u32 = 0x002B;
@@ -788,7 +792,7 @@ impl App {
         unsafe {
             SendMessageW(edit, 0x0443, WPARAM(0), LPARAM(COLOR_FIELD as isize));
             if multiline {
-                let _ = ShowScrollBar(edit, 1, false);
+                let _ = ShowScrollBar(edit, 1, 0);
             }
         }
         edit
