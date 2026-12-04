@@ -80,7 +80,7 @@ namespace VictoryLauncher::Core
         {
             if (object == nullptr || !object.HasKey(key))
             {
-                return JsonObject{};
+                return JsonObject{ nullptr };
             }
             try
             {
@@ -88,7 +88,7 @@ namespace VictoryLauncher::Core
             }
             catch (...)
             {
-                return JsonObject{};
+                return JsonObject{ nullptr };
             }
         }
 
