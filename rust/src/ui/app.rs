@@ -25,7 +25,7 @@ use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW,
     GetClassNameW, GetClientRect, GetCursorPos, GetDlgCtrlID, GetDlgItem, GetMessageW,
-    EnableWindow, GetParent, GetSystemMetrics, GetWindowRect, IsChild, KillTimer, MessageBoxW, PostMessageW,
+    GetParent, GetSystemMetrics, GetWindowRect, IsChild, KillTimer, MessageBoxW, PostMessageW,
     PostQuitMessage, RegisterClassExW, SendMessageW, SetForegroundWindow, SetTimer, ShowWindow, TranslateMessage, WindowFromPoint, HMENU, MB_ICONERROR,
     MB_ICONINFORMATION, MB_OK, MESSAGEBOX_STYLE, MSG, SW_SHOW, SW_SHOWNORMAL, SM_CXSCREEN,
     SM_CYSCREEN, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSEXW, WNDCLASS_STYLES,
