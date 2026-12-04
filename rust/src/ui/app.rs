@@ -2691,15 +2691,30 @@ pub fn run() {
             return;
         }
         widgets::set_scale(initial_scale());
+        let screen_w = GetSystemMetrics(SM_CXSCREEN);
+        let screen_h = GetSystemMetrics(SM_CYSCREEN);
+        let window_w = widgets::px(1180);
+        let window_h = widgets::px(820);
+        let small_screen = screen_h < 900;
+        let x = if small_screen {
+            ((screen_w - window_w) / 2).max(0)
+        } else {
+            0x8000_0000u32 as i32
+        };
+        let y = if small_screen {
+            0
+        } else {
+            0x8000_0000u32 as i32
+        };
         let hwnd = CreateWindowExW(
             WINDOW_EX_STYLE(0),
             PCWSTR(class_name.as_ptr()),
             PCWSTR(window_title.as_ptr()),
             WINDOW_STYLE(WS_OVERLAPPEDWINDOW.0 | 0x0200_0000),
-            0x8000_0000u32 as i32,
-            0x8000_0000u32 as i32,
-            widgets::px(1180),
-            widgets::px(820),
+            x,
+            y,
+            window_w,
+            window_h,
             null_hwnd(),
             HMENU(std::ptr::null_mut()),
             instance,
