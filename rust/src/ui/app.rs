@@ -66,6 +66,7 @@ const COLOR_ACCENT_LIGHT: u32 = 0x00A6D67F;
 const COLOR_TEXT: u32 = 0x0020251A;
 const COLOR_MUTED: u32 = 0x006E7569;
 const COLOR_BORDER: u32 = 0x00E0E5DE;
+const COLOR_FIELD_BORDER: u32 = 0x00D4DCD4;
 const COLOR_FIELD: u32 = 0x00F8FAF8;
 const COLOR_SHADOW: u32 = 0x00E7EDE8;
 const COLOR_ROW_ALT: u32 = 0x00F4F8F5;
@@ -972,9 +973,9 @@ impl App {
 
         for (text, x, width) in [
             ("评分", 34, 46),
-            ("项目", 90, 224),
-            ("状态", 324, 64),
-            ("可玩", 400, 64),
+            ("项目", 90, 200),
+            ("状态", 306, 84),
+            ("可玩", 398, 64),
             ("适配器", 478, 270),
         ] {
             let header = widgets::label(
@@ -1550,7 +1551,7 @@ impl App {
                     right: widgets::px(*x + *width),
                     bottom: widgets::px(*y + *height),
                 };
-                fill_round_rect(hdc, &rect, COLOR_FIELD, COLOR_BORDER, widgets::px(7));
+                fill_round_rect(hdc, &rect, COLOR_FIELD, COLOR_FIELD_BORDER, widgets::px(7));
             }
         }
     }
@@ -2421,16 +2422,16 @@ fn draw_owner_list(lparam: LPARAM) {
         draw_text_center(item.hDC, &score, fields[0], font);
 
         let name = windows::Win32::Foundation::RECT {
-            left: left + widgets::px(66),
+            left: left + widgets::px(62),
             top,
-            right: left + widgets::px(290),
+            right: left + widgets::px(272),
             bottom,
         };
         SetTextColor(item.hDC, COLORREF(COLOR_TEXT));
         draw_text_left_center(item.hDC, &name, fields[1], font);
 
         let status = windows::Win32::Foundation::RECT {
-            left: left + widgets::px(300),
+            left: left + widgets::px(278),
             top,
             right: left + widgets::px(366),
             bottom,
@@ -2439,9 +2440,9 @@ fn draw_owner_list(lparam: LPARAM) {
         draw_text_left_center(item.hDC, &status, fields[2], font);
 
         let playable = windows::Win32::Foundation::RECT {
-            left: left + widgets::px(376),
+            left: left + widgets::px(370),
             top,
-            right: left + widgets::px(444),
+            right: left + widgets::px(450),
             bottom,
         };
         SetTextColor(
@@ -2451,7 +2452,7 @@ fn draw_owner_list(lparam: LPARAM) {
         draw_text_left_center(item.hDC, &playable, fields[3], font);
 
         let adapter = windows::Win32::Foundation::RECT {
-            left: left + widgets::px(454),
+            left: left + widgets::px(450),
             top,
             right: item.rcItem.right - widgets::px(8),
             bottom,
