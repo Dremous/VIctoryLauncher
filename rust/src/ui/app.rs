@@ -26,8 +26,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW,
     GetClassNameW, GetClientRect, GetCursorPos, GetDlgCtrlID, GetDlgItem, GetMessageW,
     GetSystemMetrics, GetWindowRect, IsChild, KillTimer, MessageBoxW, PostMessageW,
-    PostQuitMessage, RegisterClassExW, SendMessageW, SetForegroundWindow, SetTimer, ShowWindow,
-    TranslateMessage, WindowFromPoint, HMENU, MB_ICONERROR,
+    PostQuitMessage, RegisterClassExW, SendMessageW, SetForegroundWindow, SetTimer, ShowScrollBar,
+    ShowWindow, TranslateMessage, WindowFromPoint, HMENU, MB_ICONERROR,
     MB_ICONINFORMATION, MB_OK, MESSAGEBOX_STYLE, MSG, SW_SHOW, SW_SHOWNORMAL, SM_CXSCREEN,
     SM_CYSCREEN, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSEXW, WNDCLASS_STYLES,
     WS_OVERLAPPEDWINDOW,
@@ -787,6 +787,9 @@ impl App {
         self.add(edit);
         unsafe {
             SendMessageW(edit, 0x0443, WPARAM(0), LPARAM(COLOR_FIELD as isize));
+            if multiline {
+                let _ = ShowScrollBar(edit, 1, false);
+            }
         }
         edit
     }
