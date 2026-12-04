@@ -203,21 +203,10 @@ pub fn group(
     id: u16,
     font: HFONT,
 ) -> HWND {
-    // Use a plain static panel plus a caption instead of BS_GROUPBOX: Wine's
-    // group box theme paints an opaque black rectangle behind the title.
-    let _panel = control(
-        parent,
-        instance,
-        "STATIC",
-        "",
-        WS_CHILD_VISIBLE,
-        x,
-        y,
-        width,
-        height,
-        0,
-        font,
-    );
+    // Avoid BS_GROUPBOX: Wine's group box theme paints an opaque black
+    // rectangle. A bold caption over the page background reads cleanly and
+    // remains fully portable across themes.
+    let _ = height;
     control(
         parent,
         instance,

@@ -842,7 +842,7 @@ impl App {
         self.add(stats);
 
         let list = widgets::listbox(
-            self.hwnd, self.instance, 24, 190, 740, 390, ID_PROJECT_LIST, self.fonts.mono,
+            self.hwnd, self.instance, 24, 190, 740, 390, ID_PROJECT_LIST, self.fonts.ui,
         );
         self.add(list);
         self.fill_project_list();
@@ -1122,7 +1122,7 @@ impl App {
 
         let report = widgets::edit(
             self.hwnd, self.instance, "", 40, 204, 1100, 390, ID_DIAG_REPORT,
-            self.fonts.mono, true, true,
+            self.fonts.ui, true, true,
         );
         self.add(report);
         let status = widgets::label(
@@ -1170,7 +1170,7 @@ impl App {
             .unwrap_or_else(|| "没有找到日志文件。".into());
         let text = widgets::edit(
             self.hwnd, self.instance, &initial, 40, 204, 1100, 390, ID_LOGS_TEXT,
-            self.fonts.mono, true, true,
+            self.fonts.ui, true, true,
         );
         self.add(text);
         let status = widgets::label(
@@ -1236,7 +1236,7 @@ impl App {
             self.paths.base.display()
         );
         let path_label = widgets::label(
-            self.hwnd, self.instance, &paths, 40, 330, 1000, 90, self.fonts.mono,
+            self.hwnd, self.instance, &paths, 40, 330, 1000, 90, self.fonts.ui,
         );
         self.add(path_label);
 
