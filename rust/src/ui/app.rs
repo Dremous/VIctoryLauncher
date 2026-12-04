@@ -1308,8 +1308,9 @@ impl App {
         );
         self.add(log);
 
+        let empty = "点击「生成报告」开始收集诊断信息。".to_string();
         let report = self.field(
-            "", 40, 232, 1100, 362, ID_DIAG_REPORT, true, true,
+            &empty, 40, 232, 1100, 362, ID_DIAG_REPORT, true, true,
         );
         self.add(report);
         let status = widgets::control(

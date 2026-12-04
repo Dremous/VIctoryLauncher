@@ -6,8 +6,8 @@ fn main() {
         res.set_manifest_file("assets/app.manifest");
         res.set("FileDescription", "VI Port Launcher");
         res.set("ProductName", "VI Port Launcher");
-        res.set("FileVersion", "0.7.1.0");
-        res.set("ProductVersion", "0.7.1.0");
+        res.set("FileVersion", "0.8.0.0");
+        res.set("ProductVersion", "0.8.0.0");
         if let Err(error) = res.compile() {
             println!("cargo:warning=winres: {error}");
         }
