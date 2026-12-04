@@ -662,6 +662,15 @@ impl App {
         if row_t < 1.0 && self.row_hover_target >= 0 {
             list_dirty = true;
         }
+        if self.page == Page::Projects {
+            if let Ok(list) = unsafe { GetDlgItem(self.hwnd, ID_PROJECT_LIST as i32) } {
+                let top = unsafe { SendMessageW(list, 0x018E, WPARAM(0), LPARAM(0)).0 as i32 };
+                if top != LIST_TOP.with(|slot| slot.get()) {
+                    LIST_TOP.with(|slot| slot.set(top));
+                    parent_dirty = true;
+                }
+            }
+        }
 
         self.publish_motion();
 
@@ -756,7 +765,7 @@ impl App {
             self.instance,
             x + 4,
             y + 4,
-            width - 8,
+            width - 20,
             height - 8,
             id,
             self.fonts.ui,
@@ -1410,6 +1419,7 @@ impl App {
             return;
         }
         widgets::list_clear(list);
+        LIST_TOP.with(|slot| slot.set(0));
         let indices = self.filtered_indices();
         for index in &indices {
             let project = &self.catalog.projects[*index];
@@ -1436,6 +1446,7 @@ impl App {
             if let Ok(stats) = GetDlgItem(self.hwnd, ID_PROJECT_STATS as i32) {
                 widgets::set_text(stats, &self.project_stats());
             }
+            let _ = InvalidateRect(self.hwnd, None, true);
         }
     }
 
@@ -1857,6 +1868,7 @@ impl App {
             FillRect(hdc, &client, self.bg_brush);
             self.paint_cards(hdc);
             self.paint_fields(hdc);
+            self.paint_list_scrollbar(hdc);
             self.paint_header(hdc, &client);
             self.paint_page_heading(hdc, &client);
             self.paint_footer(hdc, &client);
@@ -1872,6 +1884,40 @@ impl App {
             Page::Diagnostics => &[(24, 222, 1132, 374)],
             Page::Logs => &[(24, 222, 1132, 374)],
             Page::Settings => &[(24, 158, 1132, 280)],
+        }
+    }
+
+    fn paint_list_scrollbar(&self, hdc: HDC) {
+        if self.page != Page::Projects {
+            return;
+        }
+        unsafe {
+            let Ok(list) = GetDlgItem(self.hwnd, ID_PROJECT_LIST as i32) else { return };
+            let count = SendMessageW(list, 0x018B, WPARAM(0), LPARAM(0)).0 as i32;
+            let top = SendMessageW(list, 0x018E, WPARAM(0), LPARAM(0)).0 as i32;
+            let visible = 10i32;
+            if count <= visible {
+                return;
+            }
+            let track = windows::Win32::Foundation::RECT {
+                left: widgets::px(754),
+                top: widgets::px(224),
+                right: widgets::px(760),
+                bottom: widgets::px(574),
+            };
+            fill_round_rect(hdc, &track, COLOR_BORDER, COLOR_BORDER, widgets::px(3));
+            let track_height = track.bottom - track.top;
+            let thumb_height = (track_height * visible / count).max(widgets::px(28));
+            let max_top = (count - visible).max(1);
+            let travel = (track_height - thumb_height).max(0);
+            let thumb_top = track.top + travel * top.max(0) / max_top;
+            let thumb = windows::Win32::Foundation::RECT {
+                left: track.left,
+                top: thumb_top,
+                right: track.right,
+                bottom: thumb_top + thumb_height,
+            };
+            fill_round_rect(hdc, &thumb, COLOR_ACCENT, COLOR_ACCENT, widgets::px(3));
         }
     }
 
@@ -2676,6 +2722,7 @@ thread_local! {
     static THEME_PAINT: Cell<Option<ThemePaint>> = Cell::new(None);
     static MOTION_PAINT: Cell<MotionPaint> = const { Cell::new(MotionPaint::initial(0, 0)) };
     static FILTER_PAINT: Cell<usize> = const { Cell::new(0) };
+    static LIST_TOP: Cell<i32> = const { Cell::new(0) };
     static CARD_RECTS: RefCell<Vec<(i32, i32, i32, i32)>> = const { RefCell::new(Vec::new()) };
 }
 
