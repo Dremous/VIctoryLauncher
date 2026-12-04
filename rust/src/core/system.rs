@@ -1,3 +1,4 @@
+#[cfg(windows)]
 use std::process::Command;
 
 pub fn os_version() -> String {
