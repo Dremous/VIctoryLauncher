@@ -271,6 +271,7 @@ pub struct App {
     catalog: Catalog,
     project: Project,
     page: Page,
+    page_ready: bool,
     controls: Vec<HWND>,
     field_rects: Vec<(u16, i32, i32, i32, i32)>,
     focused_field: Option<u16>,
@@ -353,6 +354,7 @@ impl App {
             catalog,
             project,
             page,
+            page_ready: false,
             controls: Vec::new(),
             field_rects: Vec::new(),
             focused_field: None,
@@ -512,7 +514,11 @@ impl App {
     }
 
     fn navigate(&mut self, page: Page) {
+        if self.page == page && self.page_ready {
+            return;
+        }
         self.page = page;
+        self.page_ready = false;
         set_nav_page(page);
         CARD_RECTS.with(|slot| *slot.borrow_mut() = self.card_rects().to_vec());
         self.destroy_page();
@@ -524,6 +530,7 @@ impl App {
             Page::Logs => self.render_logs(),
             Page::Settings => self.render_settings(),
         }
+        self.page_ready = true;
         self.invalidate_all();
         unsafe {
             let _ = RedrawWindow(
