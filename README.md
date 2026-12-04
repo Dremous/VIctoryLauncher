@@ -67,7 +67,7 @@ VictoryLauncher.runtime\
 
 ## 构建
 
-需要 Rust stable 与 Windows MSVC 工具链。CI 在 `.github/workflows/build.yml` 中执行格式检查、单元测试和 release 构建：
+需要 Rust stable 与 Windows MSVC 工具链。CI 在 `.github/workflows/rust.yml` 中执行格式化、单元测试和 release 构建：
 
 ```powershell
 cargo fmt --manifest-path rust/Cargo.toml --all -- --check

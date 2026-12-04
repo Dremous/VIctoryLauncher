@@ -22,9 +22,15 @@ pub struct UpdateInfo {
     pub size: u64,
 }
 
+fn tag_version(tag: &str) -> Option<&str> {
+    tag.strip_prefix("rust-v")
+        .or_else(|| tag.strip_prefix('v'))
+        .filter(|version| !version.is_empty())
+}
+
 fn version_numbers(tag: &str) -> Vec<u64> {
-    tag.trim_start_matches("rust-v")
-        .trim_start_matches('v')
+    tag_version(tag)
+        .unwrap_or(tag)
         .split('.')
         .map(|part| {
             part.chars()
@@ -65,10 +71,10 @@ pub fn check_update() -> Result<Option<UpdateInfo>, String> {
             .and_then(Value::as_str)
             .unwrap_or_default()
             .to_owned();
-        if !tag.starts_with("rust-v") {
+        let Some(version) = tag_version(&tag) else {
             continue;
-        }
-        let version = tag.trim_start_matches("rust-v").to_owned();
+        };
+        let version = version.to_owned();
         if !is_newer(&version, APP_VERSION) {
             continue;
         }
@@ -220,5 +226,13 @@ mod tests {
         assert!(!is_newer("0.7.0", "0.7.0"));
         assert!(!is_newer("0.6.1", "0.7.0"));
         assert!(is_newer("0.10.0", "0.9.0"));
+    }
+
+    #[test]
+    fn reads_both_release_tag_formats() {
+        assert_eq!(tag_version("v0.8.5"), Some("0.8.5"));
+        assert_eq!(tag_version("rust-v0.8.5"), Some("0.8.5"));
+        assert_eq!(tag_version("0.8.5"), None);
+        assert!(is_newer("v0.8.6", "0.8.5"));
     }
 }

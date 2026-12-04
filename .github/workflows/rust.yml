@@ -2,7 +2,7 @@ name: Rust Launcher
 
 on:
   push:
-    branches: [rust]
+    branches: [main]
   workflow_dispatch:
 
 permissions:

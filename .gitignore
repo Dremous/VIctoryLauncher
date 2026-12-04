@@ -11,3 +11,5 @@ packages/
 *.tlog
 *.ipch
 src/Generated Files/
+
+rust/target/
