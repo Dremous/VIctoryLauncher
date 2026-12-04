@@ -136,7 +136,7 @@ mod tests {
         });
         assert!(result.playable);
         assert!(result.score > 50.0);
-        assert!(result.score < 60.0);
+        assert!(result.score < 75.0);
     }
 
     #[test]

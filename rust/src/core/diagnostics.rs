@@ -1,6 +1,6 @@
 use std::fs;
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use chrono::Local;
 use zip::write::FileOptions;
@@ -78,7 +78,7 @@ pub fn build_report(
 pub fn export_support(
     state: &State,
     project: &Project,
-    catalog: &Catalog,
+    _catalog: &Catalog,
     paths: &Paths,
     report: &str,
     catalog_error: &str,
@@ -129,7 +129,6 @@ pub fn export_support(
             .map_err(|error| format!("写入数据错误失败：{error}"))?;
     }
 
-    let _ = project;
     zip.finish().map_err(|error| format!("完成支持包失败：{error}"))?;
     Ok(target)
 }
