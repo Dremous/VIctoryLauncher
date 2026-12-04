@@ -99,23 +99,14 @@ const NAV_PILL_INSET: i32 = 7;
 const NAV_PILL_WIDTH: i32 = 104;
 
 const ID_NAV_BASE: u16 = 100;
-const ID_RUNTIME_EDIT: u16 = 300;
-const ID_RUNTIME_BROWSE: u16 = 301;
-const ID_GAME_DIR_EDIT: u16 = 302;
-const ID_GAME_DIR_BROWSE: u16 = 303;
-const ID_GAME_EXE_EDIT: u16 = 304;
-const ID_GAME_EXE_BROWSE: u16 = 305;
 const ID_TEMPLATE_EDIT: u16 = 306;
 const ID_TEMPLATE_RESET: u16 = 307;
 const ID_EXTRA_ARGS_EDIT: u16 = 308;
 const ID_WORKDIR_COMBO: u16 = 309;
-const ID_WORKDIR_EDIT: u16 = 310;
-const ID_WORKDIR_BROWSE: u16 = 311;
 const ID_PREVIEW_EDIT: u16 = 312;
 const ID_LAUNCH_BUTTON: u16 = 313;
 const ID_SAVE_BUTTON: u16 = 314;
 const ID_CHECK_BUTTON: u16 = 315;
-const ID_RUNTIME_AUTO: u16 = 318;
 const ID_OPEN_DATA_BUTTON: u16 = 316;
 const ID_LAUNCH_STATUS: u16 = 317;
 
@@ -160,17 +151,9 @@ const ID_LOGS_OPEN: u16 = 702;
 const ID_LOGS_TEXT: u16 = 703;
 const ID_LOGS_STATUS: u16 = 704;
 
-const ID_SET_RUNTIME: u16 = 800;
-const ID_SET_RUNTIME_BROWSE: u16 = 801;
-const ID_SET_GAME_DIR: u16 = 802;
-const ID_SET_GAME_DIR_BROWSE: u16 = 803;
-const ID_SET_GAME_EXE: u16 = 804;
-const ID_SET_GAME_EXE_BROWSE: u16 = 805;
-const ID_SET_SAVE: u16 = 806;
 const ID_SET_DATA: u16 = 807;
 const ID_SET_ABOUT: u16 = 808;
-const ID_SET_PATHS: u16 = 809;
-const ID_SET_STATUS: u16 = 810;
+const ID_SET_GAMES: u16 = 811;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
@@ -906,13 +889,13 @@ impl App {
         widgets::set_text(widgets::child(self.hwnd, ID_PREVIEW_EDIT), &preview);
         self.catalog_error = self.catalog.error.clone();
         let mut status = Vec::new();
-        if launch::find_runtime(&self.state, &self.project, &self.paths).is_none() {
+        if launch::find_runtime(&self.project, &self.paths).is_none() {
             status.push("运行库未找到");
         }
-        if launch::find_game_exe(&self.state, &self.project).is_none() {
+        if launch::find_game_exe(&self.project, &self.paths).is_none() {
             status.push("游戏本体未找到");
         }
-        if !Path::new(&self.state.game_dir).is_dir() {
+        if !self.paths.game_dir(&self.project.id).is_dir() {
             status.push("游戏目录不存在");
         }
         if status.is_empty() {
@@ -924,28 +907,15 @@ impl App {
     }
 
     fn sync_launch(&mut self) {
-        let runtime = widgets::get_text(widgets::child(self.hwnd, ID_RUNTIME_EDIT));
-        let game_dir = widgets::get_text(widgets::child(self.hwnd, ID_GAME_DIR_EDIT));
-        let game_exe = widgets::get_text(widgets::child(self.hwnd, ID_GAME_EXE_EDIT));
         let template = widgets::get_text(widgets::child(self.hwnd, ID_TEMPLATE_EDIT));
         let extra = widgets::get_text(widgets::child(self.hwnd, ID_EXTRA_ARGS_EDIT));
-        let workdir_edit = widgets::get_text(widgets::child(self.hwnd, ID_WORKDIR_EDIT));
         let workdir_index = widgets::combo_index(widgets::child(self.hwnd, ID_WORKDIR_COMBO));
-        self.state.runtime_path = runtime;
-        self.state.game_dir = game_dir;
-        self.state.game_exe = game_exe;
         self.state.arguments_template = template;
         self.state.extra_args = extra;
-        self.state.working_directory = match workdir_index {
-            1 => "game".into(),
-            2 => {
-                if workdir_edit.trim().is_empty() {
-                    "runtime".into()
-                } else {
-                    workdir_edit
-                }
-            }
-            _ => "runtime".into(),
+        self.state.working_directory = if workdir_index == 1 {
+            "game".into()
+        } else {
+            "runtime".into()
         };
     }
 
@@ -1103,27 +1073,18 @@ fn resolve_project(catalog: &Catalog, state: &State, paths: &Paths) -> Project {
     if let Some(project) = choose(&state.project_id) {
         return project;
     }
-    let runtime = launch::find_runtime(state, &Project::default(), paths)
+    let runtime = launch::find_runtime(&Project::default(), paths)
         .map(|path| path.to_string_lossy().to_lowercase())
         .unwrap_or_default();
-    let inferred = if runtime.contains("kelvaroq") {
-        "kelvaroq"
-    } else if runtime.contains("xcl") {
-        "xcl"
-    } else if runtime.contains("percyscarlett") {
-        "percyscarlett"
-    } else if runtime.contains("victory") {
-        "victory-nvidia"
-    } else {
-        ""
-    };
-    if let Some(project) = choose(inferred) {
-        return project;
+    if runtime.contains("victory") {
+        if let Some(project) = choose("victory-nvidia") {
+            return project;
+        }
     }
     catalog
         .projects
         .iter()
-        .find(|project| project.score.playable && project.status == "公开")
+        .find(|project| project.is_victory_family() && project.score.playable && project.status == "公开")
         .or_else(|| catalog.projects.first())
         .cloned()
         .unwrap_or_else(|| Project {
@@ -1157,48 +1118,47 @@ impl App {
         );
         self.add(group);
 
-        for (text, y) in [("运行库", 186), ("游戏目录", 220), ("游戏本体", 254)] {
-            let label = widgets::label(self.hwnd, self.instance, text, 40, y, 90, 20, self.fonts.ui);
+        let runtime_text = launch::find_runtime(&self.project, &self.paths)
+            .map(|path| path.display().to_string())
+            .unwrap_or_else(|| {
+                let name = self
+                    .project
+                    .adapter
+                    .exe_names
+                    .first()
+                    .cloned()
+                    .unwrap_or_else(|| "victory.exe".into());
+                format!("{}\u{FF08}未找到\u{FF09}", self.paths.base.join(name).display())
+            });
+        let game_dir_text = self.paths.game_dir(&self.project.id).display().to_string();
+        let game_exe_text = launch::find_game_exe(&self.project, &self.paths)
+            .map(|path| path.display().to_string())
+            .unwrap_or_else(|| "未检测到（把游戏放进 games\\<项目ID>）".into());
+        for (text, y, value) in [
+            ("运行库", 186, runtime_text),
+            ("游戏目录", 220, game_dir_text),
+            ("游戏本体", 254, game_exe_text),
+        ] {
+            let label = widgets::label(
+                self.hwnd, self.instance, text, 40, y, 90, 20, self.fonts.ui,
+            );
             self.add(label);
+            let value = widgets::label(
+                self.hwnd, self.instance, &truncate(&value, 82), 136, y, 1000, 20, self.fonts.ui,
+            );
+            self.add(value);
         }
-
-        let runtime_text = launch::find_runtime(&self.state, &self.project, &self.paths)
-            .map(|path| path.display().to_string())
-            .unwrap_or_else(|| self.state.runtime_path.clone());
-        let runtime_edit = self.field(
-            &runtime_text, 136, 186, 800, 27, ID_RUNTIME_EDIT, false, false,
+        let note = widgets::label(
+            self.hwnd,
+            self.instance,
+            "目录固定在 exe 所在文件夹，不再手动指定；运行时只读取这里。",
+            40,
+            286,
+            1080,
+            20,
+            self.fonts.ui,
         );
-        self.add(runtime_edit);
-        let runtime_browse = widgets::button(
-            self.hwnd, self.instance, "浏览", 952, 186, 80, 27, ID_RUNTIME_BROWSE, self.fonts.ui,
-        );
-        self.add(runtime_browse);
-        let runtime_check = widgets::button(
-            self.hwnd, self.instance, "自动检测", 1040, 186, 96, 27, ID_RUNTIME_AUTO, self.fonts.ui,
-        );
-        self.add(runtime_check);
-
-        let game_dir_text = self.state.game_dir.clone();
-        let game_dir_edit = self.field(
-            &game_dir_text, 136, 220, 800, 27, ID_GAME_DIR_EDIT, false, false,
-        );
-        self.add(game_dir_edit);
-        let game_dir_browse = widgets::button(
-            self.hwnd, self.instance, "浏览", 952, 220, 80, 27, ID_GAME_DIR_BROWSE, self.fonts.ui,
-        );
-        self.add(game_dir_browse);
-
-        let game_exe_text = launch::find_game_exe(&self.state, &self.project)
-            .map(|path| path.display().to_string())
-            .unwrap_or_else(|| self.state.game_exe.clone());
-        let game_exe_edit = self.field(
-            &game_exe_text, 136, 254, 800, 27, ID_GAME_EXE_EDIT, false, false,
-        );
-        self.add(game_exe_edit);
-        let game_exe_browse = widgets::button(
-            self.hwnd, self.instance, "浏览", 952, 254, 80, 27, ID_GAME_EXE_BROWSE, self.fonts.ui,
-        );
-        self.add(game_exe_browse);
+        self.add(note);
 
         let params_group = widgets::group(
             self.hwnd, self.instance, "启动参数", 24, 326, 1132, 270, 0, self.fonts.bold,
@@ -1241,33 +1201,26 @@ impl App {
         );
         widgets::combo_add(workdir_combo, "运行库目录");
         widgets::combo_add(workdir_combo, "游戏目录");
-        widgets::combo_add(workdir_combo, "自定义");
         widgets::combo_select(
             workdir_combo,
             if self.state.working_directory.eq_ignore_ascii_case("game") {
                 1
-            } else if self.state.working_directory.eq_ignore_ascii_case("runtime") {
-                0
             } else {
-                2
+                0
             },
         );
         self.add(workdir_combo);
-        let workdir_text = if self.state.working_directory.eq_ignore_ascii_case("game")
-            || self.state.working_directory.eq_ignore_ascii_case("runtime")
-        {
-            String::new()
-        } else {
-            self.state.working_directory.clone()
-        };
-        let workdir_edit = self.field(
-            &workdir_text, 210, 482, 780, 27, ID_WORKDIR_EDIT, false, false,
+        let workdir_note = widgets::label(
+            self.hwnd,
+            self.instance,
+            "只在程序目录内选择运行库或游戏目录，不再填写自定义路径。",
+            210,
+            482,
+            820,
+            27,
+            self.fonts.ui,
         );
-        self.add(workdir_edit);
-        let workdir_browse = widgets::button(
-            self.hwnd, self.instance, "浏览", 1000, 482, 80, 27, ID_WORKDIR_BROWSE, self.fonts.ui,
-        );
-        self.add(workdir_browse);
+        self.add(workdir_note);
 
         let preview_label = widgets::label(
             self.hwnd, self.instance, "命令预览", 40, 518, 200, 20, self.fonts.ui,
@@ -1322,7 +1275,7 @@ impl App {
         );
         self.add(title);
         let subtitle = widgets::label(
-            self.hwnd, self.instance, "从 PortWatch 索引读取；评分只用于筛选，不代表本机可运行。",
+            self.hwnd, self.instance, "仅显示 VIctory 及其分支；评分只用于筛选，不代表本机可运行。",
             36, 112, 1100, 24, self.fonts.ui,
         );
         self.add(subtitle);
@@ -1729,71 +1682,68 @@ impl App {
         );
         self.add(title);
         let subtitle = widgets::label(
-            self.hwnd, self.instance, "所有数据都在程序目录的 VictoryLauncher.runtime 下，不写 AppData、不写注册表。",
-            36, 112, 1100, 24, self.fonts.ui,
+            self.hwnd,
+            self.instance,
+            "所有文件只保存在程序所在目录，不写 AppData、不写注册表。",
+            36,
+            112,
+            1100,
+            24,
+            self.fonts.ui,
         );
         self.add(subtitle);
 
-        let labels = [("运行库", 172, ID_SET_RUNTIME), ("游戏目录", 220, ID_SET_GAME_DIR), ("游戏本体", 268, ID_SET_GAME_EXE)];
-        for (text, y, _id) in labels {
-            let label = widgets::label(self.hwnd, self.instance, text, 40, y, 100, 20, self.fonts.ui);
+        let lines = [
+            ("程序目录", self.paths.base.display().to_string(), 176),
+            ("数据目录", self.paths.data.display().to_string(), 208),
+            ("日志目录", self.paths.log.display().to_string(), 240),
+            ("游戏目录", self.paths.game_dir(&self.project.id).display().to_string(), 272),
+            ("运行库目录", self.paths.data.join("runtime").display().to_string(), 304),
+        ];
+        for (label_text, value, y) in lines {
+            let label = widgets::label(
+                self.hwnd, self.instance, label_text, 40, y, 100, 20, self.fonts.ui,
+            );
             self.add(label);
+            let path = widgets::label(
+                self.hwnd,
+                self.instance,
+                &truncate(&value, 72),
+                148,
+                y,
+                980,
+                20,
+                self.fonts.ui,
+            );
+            self.add(path);
         }
-
-        let runtime_text = self.state.runtime_path.clone();
-        let runtime = self.field(
-            &runtime_text, 40, 192, 920, 28, ID_SET_RUNTIME, false, false,
-        );
-        self.add(runtime);
-        let runtime_browse = widgets::button(
-            self.hwnd, self.instance, "浏览", 972, 192, 80, 28, ID_SET_RUNTIME_BROWSE,
+        let note = widgets::label(
+            self.hwnd,
+            self.instance,
+            "游戏放在 games\\<项目ID>，运行库 victory.exe 放在程序目录；启动器会自动识别。",
+            40,
+            342,
+            1080,
+            20,
             self.fonts.ui,
         );
-        self.add(runtime_browse);
+        self.add(note);
 
-        let game_dir_text = self.state.game_dir.clone();
-        let game_dir = self.field(
-            &game_dir_text, 40, 240, 920, 28, ID_SET_GAME_DIR, false, false,
-        );
-        self.add(game_dir);
-        let game_dir_browse = widgets::button(
-            self.hwnd, self.instance, "浏览", 972, 240, 80, 28, ID_SET_GAME_DIR_BROWSE,
-            self.fonts.ui,
-        );
-        self.add(game_dir_browse);
-
-        let game_exe_text = self.state.game_exe.clone();
-        let game_exe = self.field(
-            &game_exe_text, 40, 288, 920, 28, ID_SET_GAME_EXE, false, false,
-        );
-        self.add(game_exe);
-        let game_exe_browse = widgets::button(
-            self.hwnd, self.instance, "浏览", 972, 288, 80, 28, ID_SET_GAME_EXE_BROWSE,
-            self.fonts.ui,
-        );
-        self.add(game_exe_browse);
-
-        let paths = "数据：VictoryLauncher.runtime\\data\r\n日志：VictoryLauncher.runtime\\log\r\n程序：当前程序所在目录（便携）".to_string();
-        let path_label = widgets::label(
-            self.hwnd, self.instance, &paths, 40, 336, 1040, 72, self.fonts.ui,
-        );
-        self.add(path_label);
-
-        let save = widgets::button(
-            self.hwnd, self.instance, "保存设置", 40, 452, 120, 32, ID_SET_SAVE, self.fonts.bold,
-        );
-        self.add(save);
         let data = widgets::button(
-            self.hwnd, self.instance, "打开数据目录", 174, 452, 130, 32, ID_SET_DATA,
+            self.hwnd, self.instance, "打开数据目录", 40, 452, 130, 32, ID_SET_DATA,
             self.fonts.ui,
         );
         self.add(data);
+        let games = widgets::button(
+            self.hwnd, self.instance, "打开游戏目录", 182, 452, 130, 32, ID_SET_GAMES,
+            self.fonts.ui,
+        );
+        self.add(games);
         let about = widgets::button(
-            self.hwnd, self.instance, "关于", 318, 452, 100, 32, ID_SET_ABOUT,
+            self.hwnd, self.instance, "关于", 324, 452, 100, 32, ID_SET_ABOUT,
             self.fonts.ui,
         );
         self.add(about);
-
     }
 }
 
@@ -2187,30 +2137,6 @@ impl App {
 
     fn command_launch(&mut self, id: u16, _code: u16) {
         match id {
-            ID_RUNTIME_BROWSE => {
-                if let Some(path) = pick_file() {
-                    widgets::set_text(
-                        widgets::child(self.hwnd, ID_RUNTIME_EDIT),
-                        &path.display().to_string(),
-                    );
-                }
-            }
-            ID_GAME_DIR_BROWSE => {
-                if let Some(path) = pick_folder() {
-                    widgets::set_text(
-                        widgets::child(self.hwnd, ID_GAME_DIR_EDIT),
-                        &path.display().to_string(),
-                    );
-                }
-            }
-            ID_GAME_EXE_BROWSE => {
-                if let Some(path) = pick_file() {
-                    widgets::set_text(
-                        widgets::child(self.hwnd, ID_GAME_EXE_EDIT),
-                        &path.display().to_string(),
-                    );
-                }
-            }
             ID_TEMPLATE_RESET => {
                 widgets::set_text(
                     widgets::child(self.hwnd, ID_TEMPLATE_EDIT),
@@ -2219,26 +2145,13 @@ impl App {
                 self.state.custom_arguments = false;
                 self.status = "已套用当前项目的内置模板。".into();
             }
-            ID_WORKDIR_BROWSE => {
-                if let Some(path) = pick_folder() {
-                    widgets::set_text(
-                        widgets::child(self.hwnd, ID_WORKDIR_COMBO),
-                        "",
-                    );
-                    widgets::combo_select(widgets::child(self.hwnd, ID_WORKDIR_COMBO), 2);
-                    widgets::set_text(
-                        widgets::child(self.hwnd, ID_WORKDIR_EDIT),
-                        &path.display().to_string(),
-                    );
-                }
-            }
             ID_LAUNCH_BUTTON => self.launch_now(),
             ID_SAVE_BUTTON => {
                 self.sync_launch();
                 self.save_state("配置已保存。");
                 self.refresh_checks();
             }
-            ID_CHECK_BUTTON | ID_RUNTIME_AUTO => self.auto_detect(),
+            ID_CHECK_BUTTON => self.refresh_checks(),
             ID_OPEN_DATA_BUTTON => open_path(self.hwnd, &self.paths.data),
             _ => {}
         }
@@ -2310,10 +2223,9 @@ impl App {
                 self.navigate(Page::Logs);
             }
             ID_LOGS_OPEN => {
-                let dir = if !self.state.game_dir.is_empty()
-                    && Path::new(&self.state.game_dir).join("logs").is_dir()
-                {
-                    Path::new(&self.state.game_dir).join("logs")
+                let game_logs = self.paths.game_dir(&self.project.id).join("logs");
+                let dir = if game_logs.is_dir() {
+                    game_logs
                 } else {
                     self.paths.log.clone()
                 };
@@ -2325,62 +2237,11 @@ impl App {
 
     fn command_settings(&mut self, id: u16) {
         match id {
-            ID_SET_RUNTIME_BROWSE => {
-                if let Some(path) = pick_file() {
-                    widgets::set_text(widgets::child(self.hwnd, ID_SET_RUNTIME), &path.display().to_string());
-                }
-            }
-            ID_SET_GAME_DIR_BROWSE => {
-                if let Some(path) = pick_folder() {
-                    widgets::set_text(widgets::child(self.hwnd, ID_SET_GAME_DIR), &path.display().to_string());
-                }
-            }
-            ID_SET_GAME_EXE_BROWSE => {
-                if let Some(path) = pick_file() {
-                    widgets::set_text(widgets::child(self.hwnd, ID_SET_GAME_EXE), &path.display().to_string());
-                }
-            }
-            ID_SET_SAVE => {
-                self.sync_settings();
-                self.save_state("设置已保存。");
-                self.status = "设置已保存。".into();
-                widgets::set_text(widgets::child(self.hwnd, ID_SET_STATUS), &self.status);
-            }
             ID_SET_DATA => open_path(self.hwnd, &self.paths.data),
+            ID_SET_GAMES => open_path(self.hwnd, &self.paths.games),
             ID_SET_ABOUT => about_box(self.hwnd),
             _ => {}
         }
-    }
-
-    fn sync_settings(&mut self) {
-        self.state.runtime_path = widgets::get_text(widgets::child(self.hwnd, ID_SET_RUNTIME));
-        self.state.game_dir = widgets::get_text(widgets::child(self.hwnd, ID_SET_GAME_DIR));
-        self.state.game_exe = widgets::get_text(widgets::child(self.hwnd, ID_SET_GAME_EXE));
-    }
-
-    fn auto_detect(&mut self) {
-        self.sync_launch();
-        if self.state.runtime_path.trim().is_empty()
-            || !Path::new(&self.state.runtime_path).is_file()
-        {
-            if let Some(path) = launch::find_runtime(&self.state, &self.project, &self.paths) {
-                widgets::set_text(
-                    widgets::child(self.hwnd, ID_RUNTIME_EDIT),
-                    &path.display().to_string(),
-                );
-            }
-        }
-        if self.state.game_exe.trim().is_empty()
-            || !Path::new(&self.state.game_exe).is_file()
-        {
-            if let Some(path) = launch::find_game_exe(&self.state, &self.project) {
-                widgets::set_text(
-                    widgets::child(self.hwnd, ID_GAME_EXE_EDIT),
-                    &path.display().to_string(),
-                );
-            }
-        }
-        self.refresh_checks();
     }
 
     fn launch_now(&mut self) {
@@ -2466,9 +2327,7 @@ impl App {
 fn scan_logs(app: &App) -> Vec<PathBuf> {
     let mut files = Vec::new();
     let mut roots = vec![app.paths.log.clone()];
-    if !app.state.game_dir.is_empty() {
-        roots.push(Path::new(&app.state.game_dir).join("logs"));
-    }
+    roots.push(app.paths.game_dir(&app.project.id).join("logs"));
     for root in roots {
         if let Ok(entries) = std::fs::read_dir(&root) {
             let mut found: Vec<PathBuf> = entries
@@ -2600,19 +2459,6 @@ unsafe fn fill_round_rect(
     SelectObject(hdc, old_pen);
     let _ = DeleteObject(HGDIOBJ(brush.0));
     let _ = DeleteObject(HGDIOBJ(pen.0));
-}
-
-fn pick_file() -> Option<PathBuf> {
-    rfd::FileDialog::new()
-        .add_filter("可执行文件", &["exe"])
-        .set_title("选择运行库或游戏本体")
-        .pick_file()
-}
-
-fn pick_folder() -> Option<PathBuf> {
-    rfd::FileDialog::new()
-        .set_title("选择目录")
-        .pick_folder()
 }
 
 fn open_path(hwnd: HWND, path: &Path) {
@@ -2933,7 +2779,7 @@ fn draw_owner_button(lparam: LPARAM) {
     }
     let primary = matches!(
         id,
-        ID_LAUNCH_BUTTON | ID_SET_SAVE | ID_UPDATE_INSTALL | ID_PROJECT_SELECT | ID_DIAG_EXPORT
+        ID_LAUNCH_BUTTON | ID_UPDATE_INSTALL | ID_PROJECT_SELECT | ID_DIAG_EXPORT
     );
     let filter_active = PROJECT_FILTER_IDS
         .iter()

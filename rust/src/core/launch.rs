@@ -22,14 +22,8 @@ fn file_name(path: &Path) -> String {
         .to_lowercase()
 }
 
-pub fn find_game_exe(state: &State, project: &Project) -> Option<PathBuf> {
-    if !state.game_exe.trim().is_empty() {
-        let path = PathBuf::from(&state.game_exe);
-        if path.is_file() {
-            return Some(path);
-        }
-    }
-    let dir = Path::new(&state.game_dir);
+pub fn find_game_exe(project: &Project, paths: &Paths) -> Option<PathBuf> {
+    let dir = paths.game_dir(&project.id);
     if !dir.is_dir() {
         return None;
     }
@@ -45,7 +39,7 @@ pub fn find_game_exe(state: &State, project: &Project) -> Option<PathBuf> {
         .iter()
         .map(|name| name.to_lowercase())
         .collect();
-    let mut candidates: Vec<PathBuf> = fs::read_dir(dir)
+    let mut candidates: Vec<PathBuf> = fs::read_dir(&dir)
         .ok()?
         .flatten()
         .map(|entry| entry.path())
@@ -56,25 +50,15 @@ pub fn find_game_exe(state: &State, project: &Project) -> Option<PathBuf> {
         })
         .filter(|path| {
             let name = file_name(path);
-            !adapter_names.contains(&name) && name != "victorylauncher.exe"
+            !adapter_names.contains(&name) && !name.starts_with("victorylauncher")
         })
         .collect();
     candidates.sort();
     candidates.into_iter().next()
 }
 
-pub fn find_runtime(state: &State, project: &Project, paths: &Paths) -> Option<PathBuf> {
-    if !state.runtime_path.trim().is_empty() {
-        let path = PathBuf::from(&state.runtime_path);
-        if path.is_file() {
-            return Some(path);
-        }
-    }
-    let mut roots = Vec::new();
-    if !state.game_dir.trim().is_empty() {
-        roots.push(PathBuf::from(&state.game_dir));
-    }
-    roots.push(paths.base.clone());
+pub fn find_runtime(project: &Project, paths: &Paths) -> Option<PathBuf> {
+    let mut roots = vec![paths.game_dir(&project.id), paths.base.clone()];
     roots.push(paths.data.join("runtime"));
     for root in roots {
         for name in &project.adapter.exe_names {
@@ -130,12 +114,13 @@ pub fn command_line(
     project: &Project,
     paths: &Paths,
 ) -> Result<(String, Vec<String>), String> {
-    let runtime = find_runtime(state, project, paths).ok_or_else(|| "找不到运行库。".to_string())?;
-    let game_exe = find_game_exe(state, project).unwrap_or_default();
+    let runtime = find_runtime(project, paths)
+        .ok_or_else(|| format!("找不到运行库。请把 {} 放到程序目录或 games/{}。", project.adapter.exe_names.join(" / "), project.id))?;
+    let game_exe = find_game_exe(project, paths).unwrap_or_default();
     let game_dir = if game_exe.is_file() {
         game_exe.parent().unwrap_or(Path::new("")).to_path_buf()
     } else {
-        PathBuf::from(&state.game_dir)
+        paths.game_dir(&project.id)
     };
     let args = build_arguments(state, project, &game_dir, &game_exe);
     Ok((
@@ -144,9 +129,14 @@ pub fn command_line(
     ))
 }
 
-pub fn working_directory(state: &State, runtime: &Path) -> PathBuf {
-    if state.working_directory.eq_ignore_ascii_case("game") && !state.game_dir.trim().is_empty() {
-        return PathBuf::from(&state.game_dir);
+pub fn working_directory(
+    state: &State,
+    project: &Project,
+    runtime: &Path,
+    paths: &Paths,
+) -> PathBuf {
+    if state.working_directory.eq_ignore_ascii_case("game") {
+        return paths.game_dir(&project.id);
     }
     runtime
         .parent()
@@ -155,20 +145,24 @@ pub fn working_directory(state: &State, runtime: &Path) -> PathBuf {
 }
 
 pub fn start(state: &State, project: &Project, paths: &Paths) -> Result<Child, String> {
-    let runtime = find_runtime(state, project, paths).ok_or_else(|| {
-        "找不到运行库，请先在启动页选择运行库。".to_string()
+    let runtime = find_runtime(project, paths).ok_or_else(|| {
+        format!(
+            "找不到运行库。请把 {} 放到程序目录或 games/{}。",
+            project.adapter.exe_names.join(" / "),
+            project.id
+        )
     })?;
-    let game_exe = find_game_exe(state, project).unwrap_or_default();
+    let game_exe = find_game_exe(project, paths).unwrap_or_default();
     if game_exe.as_os_str().is_empty() {
         crate::core::log::warn("没有检测到游戏本体，仍按当前参数尝试启动。");
     }
     let game_dir = if game_exe.is_file() {
         game_exe.parent().unwrap_or(Path::new("")).to_path_buf()
     } else {
-        PathBuf::from(&state.game_dir)
+        paths.game_dir(&project.id)
     };
     let args = build_arguments(state, project, &game_dir, &game_exe);
-    let cwd = working_directory(state, &runtime);
+    let cwd = working_directory(state, project, &runtime, paths);
     let mut command = Command::new(&runtime);
     command.args(&args);
     if cwd.is_dir() {
@@ -206,9 +200,9 @@ mod tests {
     #[test]
     fn builds_args_from_project_template() {
         let project = Project {
-            id: "kelvaroq".into(),
-            name: "Kelvaroq".into(),
-            adapter: adapter_for("kelvaroq", &[]),
+            id: "victory-nvidia".into(),
+            name: "VIctory-NVIDIA".into(),
+            adapter: adapter_for("victory-nvidia", &[]),
             ..Project::default()
         };
         let state = State {

@@ -8,6 +8,7 @@ pub struct Paths {
     pub log: PathBuf,
     pub runtime: PathBuf,
     pub update: PathBuf,
+    pub games: PathBuf,
 }
 
 impl Paths {
@@ -21,12 +22,14 @@ impl Paths {
         let log = portable.join("log");
         let runtime = base.clone();
         let update = data.join("update");
+        let games = base.join("games");
         Self {
             base,
             data,
             log,
             runtime,
             update,
+            games,
         }
     }
 
@@ -43,9 +46,13 @@ impl Paths {
     }
 
     pub fn ensure(&self) {
-        for dir in [&self.data, &self.log, &self.update] {
+        for dir in [&self.data, &self.log, &self.update, &self.games] {
             let _ = fs::create_dir_all(dir);
         }
+    }
+
+    pub fn game_dir(&self, project_id: &str) -> PathBuf {
+        self.games.join(project_id)
     }
 
     pub fn support_file(&self, stamp: &str) -> PathBuf {

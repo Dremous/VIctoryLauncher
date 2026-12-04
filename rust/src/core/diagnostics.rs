@@ -27,11 +27,10 @@ pub fn build_report(
     report.push_str(&format!("程序目录：{}\r\n", paths.base.display()));
     report.push_str(&format!("数据目录：{}\r\n", paths.data.display()));
     report.push_str(&format!("日志目录：{}\r\n", paths.log.display()));
+    report.push_str(&format!("游戏目录：{}\r\n", paths.game_dir(&project.id).display()));
+    report.push_str(&format!("运行库目录：{}\r\n", paths.data.join("runtime").display()));
     report.push_str("\r\n[状态]\r\n");
     report.push_str(&format!("项目：{}\r\n", state.project_id));
-    report.push_str(&format!("运行库：{}\r\n", state.runtime_path));
-    report.push_str(&format!("游戏目录：{}\r\n", state.game_dir));
-    report.push_str(&format!("游戏本体：{}\r\n", state.game_exe));
     report.push_str(&format!("工作目录：{}\r\n", state.working_directory));
     report.push_str(&format!("参数模板：{}\r\n", state.arguments_template));
     report.push_str(&format!("附加参数：{}\r\n", state.extra_args));
@@ -49,7 +48,7 @@ pub fn build_report(
     report.push_str(&format!("GPU：{}\r\n", project.gpu.join(", ")));
     report.push_str(&format!("依据：{}\r\n", project.based_on.join(", ")));
     report.push_str("\r\n[检查]\r\n");
-    let runtime = find_runtime(state, project, paths);
+    let runtime = find_runtime(project, paths);
     report.push_str(&format!(
         "运行库：{}\r\n",
         runtime
@@ -57,16 +56,13 @@ pub fn build_report(
             .map(|path| path.display().to_string())
             .unwrap_or_else(|| "未找到".into())
     ));
-    let game = find_game_exe(state, project);
+    let game = find_game_exe(project, paths);
     report.push_str(&format!(
         "游戏本体：{}\r\n",
         game.as_ref()
             .map(|path| path.display().to_string())
             .unwrap_or_else(|| "未找到".into())
     ));
-    if !state.working_directory.eq_ignore_ascii_case("game") && !state.working_directory.eq_ignore_ascii_case("runtime") {
-        report.push_str(&format!("自定义工作目录：{}\r\n", state.working_directory));
-    }
     report.push_str("\r\n[PortWatch]\r\n");
     report.push_str(&format!("数据源：{}\r\n", catalog.source));
     report.push_str(&format!("更新时间：{}\r\n", catalog.updated));

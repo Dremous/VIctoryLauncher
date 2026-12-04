@@ -1,18 +1,18 @@
 # VIctory Launcher
 
-面向 [PortWatch VI](https://portwatch-vi.xyz) 移植项目的原生 Windows 启动器，C++/WinRT + WinUI 3，单文件、便携、无安装。
+面向 [PortWatch VI](https://portwatch-vi.xyz) 移植项目的 Rust + 原生 Win32 启动器，单文件、便携、无安装。
 
-v0.6.0 起不再作为 VIctory-NVIDIA 专用前端：原有的 F1 菜单、DLSS/补帧、Series X|S、光追、着色器预载等专属页面与参数注入已从导航和启动流程中移除。现在它读取 PortWatch 的项目目录，按项目选择运行库和命令模板，并显示该项目的可游玩度评分。
+v0.8.3 起只保留 VIctory 及其分支项目，项目页不再显示 XCL、PercyScarlett、Xbox 模拟器等非 VIctory 系项目；运行库统一使用 `victory.exe`，不再提供目录选择，所有数据、日志和游戏目录都在 exe 所在文件夹内。
 
 ## 功能
 
-- **项目库**：拉取 `4lwayz/portwatch-vi` 的 `data/tracker.json`，展示项目阶段、评分、GPU、仓库状态、摘要、证据链接和已内置适配器。
+- **项目库**：拉取 `4lwayz/portwatch-vi` 的 `data/tracker.json`，只展示 VIctory 系项目及其分支，显示评分、GPU、仓库状态、摘要和证据链接。
 - **可游玩度**：按 PortWatch 的评分模型计算 0–100 分，50 分为 Playable 门槛。达到可游玩后，继续按剧情、画面、帧率、稳定性加权。
-- **通用启动**：选择项目后自动套用适配器的可执行文件名和参数模板；支持 `{gameDir}`、`{gameExe}`、`{gameName}`、`{projectId}`、`{projectName}` 占位符和附加参数。
+- **通用启动**：统一使用 `victory.exe` 和 `play "{gameExe}"`；支持 `{gameDir}`、`{gameExe}`、`{gameName}`、`{projectId}`、`{projectName}` 占位符和附加参数。
 - **启动检查**：运行库、游戏目录、游戏本体、显卡、内存、系统版本逐项检查；不再检查 F1 设置、着色器缓存或安全模式。
 - **诊断与支持包**：导出 `state.json`、`portwatch.json`、启动器日志、系统信息和检查报告。
 - **启动器自更新**：只维护启动器自身版本，不再检查或替换 `victory.exe`。
-- **便携**：所有状态、缓存和日志都在 exe 旁的 `VictoryLauncher.runtime`，不写 AppData 和注册表。
+- **便携**：所有目录都在 exe 所在文件夹：状态和日志在 `VictoryLauncher.runtime`，游戏在 `games\<项目ID>`；不写 AppData 和注册表，也不需要手动指定路径。
 
 ## 数据来源
 
@@ -29,14 +29,9 @@ v0.6.0 起不再作为 VIctory-NVIDIA 专用前端：原有的 F1 菜单、DLSS/
 
 | 项目 | 运行库 | 参数模板 |
 | --- | --- | --- |
-| `kelvaroq` | `Kelvaroq.exe` / `kelvaroq.exe` | `play "{gameDir}"` |
-| `xcl` | `xcl.exe` | `run "{gameDir}"` |
-| `percyscarlett` | `percyscarlett.exe` | `launch "{gameExe}"` |
-| VIctory 兼容分支 | `victory.exe` | `play "{gameExe}"` |
+| VIctory 及分支 | `victory.exe` | `play "{gameExe}"` |
 
-VIctory 兼容分支包括 `marvis`、`victory-gta6`、`victory-nvidia`、`dexnom`、`vitoriabr`、`zettrox`、`avatarmanz`、`belobug`，以及 `basedOn` 指向这些项目的分支。该适配器只使用通用 `play` 命令，不注入任何 NVIDIA 专属开关。
-
-其他项目使用「自定义命令」适配器，参数模板为空，由用户在启动页填写。
+VIctory 系包括 `marvis`、`victory-gta6`、`victory-nvidia`、`dexnom`、`vitoriabr`、`zettrox`、`avatarmanz`、`belobug`，以及 `basedOn` 指向这些项目的分支（`kelvaroq`、`cgbj`、`darkworldhm`、`suri`、`omonkey` 等）。只使用通用 `play` 命令，不注入任何 NVIDIA 专属开关。
 
 ## 项目状态
 
@@ -55,8 +50,9 @@ VIctory 兼容分支包括 `marvis`、`victory-gta6`、`victory-nvidia`、`dexno
 
 ```
 VictoryLauncher.exe
+victory.exe                 运行库（放在这里即可被自动识别）
+games\<项目ID>\            每个项目自己的游戏目录
 VictoryLauncher.runtime\
-  app\      WinUI 3 + Windows App SDK 运行时（固定目录，原地替换）
   data\     state.json、portwatch.json 缓存
   log\      launcher.log、crash.log
 ```

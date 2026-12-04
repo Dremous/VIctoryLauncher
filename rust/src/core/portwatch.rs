@@ -218,7 +218,11 @@ pub fn parse_catalog(json: &str, source: &str) -> Catalog {
     };
     catalog.updated = str_value(root.get("updated"));
     if let Some(efforts) = root.get("efforts").and_then(Value::as_array) {
-        catalog.projects = efforts.iter().filter_map(parse_project).collect();
+        catalog.projects = efforts
+            .iter()
+            .filter_map(parse_project)
+            .filter(Project::is_victory_family)
+            .collect();
         catalog
             .projects
             .sort_by(|left, right| {
@@ -304,7 +308,8 @@ mod tests {
     #[test]
     fn bundled_snapshot_parses() {
         let catalog = load_snapshot();
-        assert_eq!(catalog.projects.len(), 45);
+        assert_eq!(catalog.projects.len(), 13);
+        assert!(catalog.projects.iter().all(Project::is_victory_family));
         assert!(catalog.error.is_empty());
     }
 
@@ -312,10 +317,10 @@ mod tests {
     fn nuked_is_not_defaulted_for_every_project() {
         let catalog = load_snapshot();
         let nuked = catalog.projects.iter().filter(|project| project.nuked).count();
-        assert_eq!(nuked, 11);
+        assert_eq!(nuked, 8);
         assert_eq!(
             catalog.projects.iter().filter(|project| project.status == "已下架").count(),
-            11
+            8
         );
         let kelvaroq = catalog
             .projects
@@ -331,16 +336,16 @@ mod tests {
         let json = r#"{
             "updated":"now",
             "efforts":[
-                {"id":"public","name":"Public","repo":"owner/repo","gta":{"loads":1,"playable":1}},
-                {"id":"gone","name":"Gone","repo":"owner/gone","nuked":{"note":"DMCA"},"stats":{"missingStatus":451}},
-                {"id":"private","name":"Private","repo":null}
+                {"id":"victory-public","name":"VIctory Public","repo":"owner/repo","gta":{"loads":1,"playable":1}},
+                {"id":"victory-gone","name":"VIctory Gone","repo":"owner/gone","nuked":{"note":"DMCA"},"stats":{"missingStatus":451}},
+                {"id":"victory-private","name":"VIctory Private","repo":null}
             ]
         }"#;
         let catalog = parse_catalog(json, "test");
         assert_eq!(catalog.projects.len(), 3);
-        let public = catalog.projects.iter().find(|p| p.id == "public").unwrap();
-        let gone = catalog.projects.iter().find(|p| p.id == "gone").unwrap();
-        let private = catalog.projects.iter().find(|p| p.id == "private").unwrap();
+        let public = catalog.projects.iter().find(|p| p.id == "victory-public").unwrap();
+        let gone = catalog.projects.iter().find(|p| p.id == "victory-gone").unwrap();
+        let private = catalog.projects.iter().find(|p| p.id == "victory-private").unwrap();
         assert_eq!(public.status, "公开");
         assert_eq!(gone.status, "已下架");
         assert_eq!(private.status, "无公开仓库");

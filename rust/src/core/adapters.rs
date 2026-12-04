@@ -21,12 +21,11 @@ impl Adapter {
     }
 }
 
-fn has(values: &[String], needle: &str) -> bool {
-    values.iter().any(|value| value.eq_ignore_ascii_case(needle))
-}
-
-fn is_victory_family(project_id: &str, based_on: &[String]) -> bool {
-    if has(based_on, "marvis") || has(based_on, "victory-gta6") {
+pub fn is_victory_family(project_id: &str, based_on: &[String]) -> bool {
+    if based_on.iter().any(|value| {
+        let name = value.to_ascii_lowercase();
+        name == "marvis" || name == "victory-gta6" || name.contains("victory")
+    }) {
         return true;
     }
     matches!(
@@ -44,30 +43,6 @@ fn is_victory_family(project_id: &str, based_on: &[String]) -> bool {
 
 pub fn adapter_for(project_id: &str, based_on: &[String]) -> Adapter {
     match project_id {
-        "kelvaroq" => Adapter {
-            id: "kelvaroq".into(),
-            label: "Kelvaroq 原生启动器".into(),
-            exe_names: vec!["Kelvaroq.exe".into(), "kelvaroq.exe".into()],
-            arguments_template: "play \"{gameDir}\"".into(),
-            note: "Kelvaroq 自带桌面工作区；这里的命令走它的命令行入口。首次启动会编译管线.".into(),
-            known: true,
-        },
-        "xcl" => Adapter {
-            id: "xcl".into(),
-            label: "XCL CLI".into(),
-            exe_names: vec!["xcl.exe".into()],
-            arguments_template: "run \"{gameDir}\"".into(),
-            note: "XCL 需要自行构建；把 xcl.exe 指向已解包的 Xbox Series 游戏目录。".into(),
-            known: true,
-        },
-        "percyscarlett" => Adapter {
-            id: "percyscarlett".into(),
-            label: "PercyScarlett CLI".into(),
-            exe_names: vec!["percyscarlett.exe".into()],
-            arguments_template: "launch \"{gameExe}\"".into(),
-            note: "PercyScarlett 需要 release 运行时；launch 会直接启动目标 exe。".into(),
-            known: true,
-        },
         _ if is_victory_family(project_id, based_on) => Adapter {
             id: "victory".into(),
             label: "VIctory 兼容运行时".into(),
@@ -172,9 +147,9 @@ mod tests {
 
     #[test]
     fn known_adapters() {
-        let adapter = adapter_for("kelvaroq", &[]);
+        let adapter = adapter_for("victory-nvidia", &[]);
         assert!(adapter.known);
-        assert_eq!(adapter.arguments_template, "play \"{gameDir}\"");
+        assert_eq!(adapter.arguments_template, "play \"{gameExe}\"");
 
         let adapter = adapter_for("whatever", &["marvis".into()]);
         assert_eq!(adapter.id, "victory");

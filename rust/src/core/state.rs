@@ -6,9 +6,6 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct State {
-    pub runtime_path: String,
-    pub game_dir: String,
-    pub game_exe: String,
     pub theme: String,
     pub auto_update_check: bool,
     pub include_prereleases: bool,
@@ -26,9 +23,6 @@ pub struct State {
 impl Default for State {
     fn default() -> Self {
         Self {
-            runtime_path: String::new(),
-            game_dir: String::new(),
-            game_exe: String::new(),
             theme: "light".into(),
             auto_update_check: true,
             include_prereleases: false,
@@ -74,7 +68,6 @@ mod tests {
     fn round_trip_state() {
         let mut state = State::default();
         state.project_id = "kelvaroq".into();
-        state.game_dir = "C:\\Game".into();
         state.arguments_template = "play \"{gameDir}\"".into();
         state.extra_env = "KEY=VALUE".into();
         let dir = std::env::temp_dir().join(format!("vl-state-{}", std::process::id()));

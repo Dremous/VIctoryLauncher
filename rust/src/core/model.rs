@@ -42,6 +42,11 @@ pub struct Project {
 }
 
 impl Project {
+    pub fn is_victory_family(&self) -> bool {
+        crate::core::adapters::is_victory_family(&self.id, &self.based_on)
+            || self.name.to_ascii_lowercase().contains("victory")
+    }
+
     pub fn repo_url(&self) -> Option<String> {
         if self.repo.trim().is_empty() {
             None
