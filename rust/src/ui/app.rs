@@ -536,26 +536,22 @@ impl App {
     }
 
     fn invalidate_nav(&self) {
-        for index in 0..NAV_LABELS.len() {
-            unsafe {
-                if let Ok(hwnd) = GetDlgItem(self.hwnd, ID_NAV_BASE as i32 + index as i32) {
-                    let _ = InvalidateRect(hwnd, None, false);
-                }
+        unsafe {
+            if let Ok(hwnd) = GetDlgItem(self.hwnd, ID_NAV_BASE as i32) {
+                let _ = InvalidateRect(hwnd, None, false);
             }
         }
     }
 
     fn repaint_nav(&self) {
-        for index in 0..NAV_LABELS.len() {
-            unsafe {
-                if let Ok(hwnd) = GetDlgItem(self.hwnd, ID_NAV_BASE as i32 + index as i32) {
-                    let _ = RedrawWindow(
-                        hwnd,
-                        None,
-                        None,
-                        REDRAW_WINDOW_FLAGS(0x0001 | 0x0020 | 0x0100),
-                    );
-                }
+        unsafe {
+            if let Ok(hwnd) = GetDlgItem(self.hwnd, ID_NAV_BASE as i32) {
+                let _ = RedrawWindow(
+                    hwnd,
+                    None,
+                    None,
+                    REDRAW_WINDOW_FLAGS(0x0001 | 0x0020 | 0x0100),
+                );
             }
         }
     }
@@ -575,6 +571,14 @@ impl App {
             let class = String::from_utf16_lossy(&class_buffer[..class_len.max(0) as usize]);
             let id = GetDlgCtrlID(hit).max(0) as u16;
             if class.eq_ignore_ascii_case("Button") {
+                if id == ID_NAV_BASE {
+                    let mut rect = RECT::default();
+                    let _ = GetWindowRect(hit, &mut rect);
+                    let local_x = (point.x - rect.left).max(0);
+                    let index = (local_x / widgets::px(NAV_BUTTON_WIDTH))
+                        .clamp(0, NAV_LABELS.len() as i32 - 1) as u16;
+                    return (ID_NAV_BASE + index, -1);
+                }
                 return (id, -1);
             }
             if class.eq_ignore_ascii_case("ListBox") && id == ID_PROJECT_LIST {
@@ -805,24 +809,23 @@ impl App {
     }
 
     fn create_nav(&mut self) {
-        for (index, label) in NAV_LABELS.iter().enumerate() {
-            let _hwnd = widgets::control(
-                self.hwnd,
-                self.instance,
-                "BUTTON",
-                label,
-                WS_CHILD_VISIBLE | WS_TABSTOP | 0x0000_000B,
-                NAV_START + index as i32 * NAV_BUTTON_WIDTH,
-                14,
-                NAV_BUTTON_WIDTH,
-                36,
-                ID_NAV_BASE + index as u16,
-                self.fonts.bold,
-            );
-            // Navigation buttons live for the whole window lifetime and must
-            // not be added to the page-control list, otherwise the first
-            // navigate() destroys them and the header becomes dead pixels.
-        }
+        let width = NAV_BUTTON_WIDTH * NAV_LABELS.len() as i32;
+        let _hwnd = widgets::control(
+            self.hwnd,
+            self.instance,
+            "BUTTON",
+            "",
+            WS_CHILD_VISIBLE | WS_TABSTOP | 0x0000_000B,
+            NAV_START,
+            14,
+            width,
+            36,
+            ID_NAV_BASE,
+            self.fonts.bold,
+        );
+        // One owner-drawn strip for the whole navigation bar keeps the moving
+        // pill and every label inside a single paint pass, so nothing flickers
+        // or clears between per-button invalidation.
     }
 
     fn destroy_page(&mut self) {
@@ -2125,11 +2128,13 @@ impl App {
             }
             return;
         }
-        if (ID_NAV_BASE..ID_NAV_BASE + NAV_LABELS.len() as u16).contains(&id)
-            && code == 0
-        {
-            log::info(&format!("navigate to {}", id - ID_NAV_BASE));
-            self.navigate(Page::from_index(id - ID_NAV_BASE));
+        if id == ID_NAV_BASE && code == 0 {
+            let (nav_id, _) = self.hit_test_hover();
+            if (ID_NAV_BASE..ID_NAV_BASE + NAV_LABELS.len() as u16).contains(&nav_id) {
+                let index = nav_id - ID_NAV_BASE;
+                log::info(&format!("navigate to {}", index));
+                self.navigate(Page::from_index(index));
+            }
             return;
         }
 
@@ -2789,70 +2794,89 @@ fn draw_owner_nav(lparam: LPARAM) {
         return;
     }
     let id = item.CtlID as u16;
-    if !(ID_NAV_BASE..ID_NAV_BASE + NAV_LABELS.len() as u16).contains(&id) {
+    if id != ID_NAV_BASE {
         return;
     }
-    let index = (id - ID_NAV_BASE) as usize;
     let nav = NAV_PAINT.with(|slot| slot.get());
     let Some(nav) = nav else { return };
     let motion = MOTION_PAINT.with(|slot| slot.get());
-    let button_left = nav_button_left(index);
-    let hover = if motion.hover_id == id {
+    let origin = nav_button_left(0);
+    let width = widgets::px(NAV_BUTTON_WIDTH);
+    let hover_index = if (ID_NAV_BASE..ID_NAV_BASE + NAV_LABELS.len() as u16)
+        .contains(&(motion.hover_id))
+    {
+        Some((motion.hover_id - ID_NAV_BASE) as usize)
+    } else if (ID_NAV_BASE..ID_NAV_BASE + NAV_LABELS.len() as u16)
+        .contains(&(motion.hover_old_id))
+    {
+        Some((motion.hover_old_id - ID_NAV_BASE) as usize)
+    } else {
+        None
+    };
+    let hover = if motion.hover_id >= ID_NAV_BASE {
         motion.hover_amount
-    } else if motion.hover_old_id == id {
+    } else if motion.hover_old_id >= ID_NAV_BASE {
         motion.hover_old_amount
     } else {
         0.0
     };
     unsafe {
-        FillRect(
-            item.hDC,
-            &item.rcItem,
-            HBRUSH(nav.header as *mut c_void),
-        );
-        if hover > 0.01 {
-            let hover_rect = windows::Win32::Foundation::RECT {
-                left: item.rcItem.left + widgets::px(4),
-                top: item.rcItem.top + widgets::px(3),
-                right: item.rcItem.right - widgets::px(4),
-                bottom: item.rcItem.bottom - widgets::px(3),
-            };
-            let hover_color = blend_color(COLOR_HEADER, COLOR_NAV_HOVER, hover);
-            fill_round_rect(
-                item.hDC,
-                &hover_rect,
-                hover_color,
-                hover_color,
-                widgets::px(15),
-            );
+        FillRect(item.hDC, &item.rcItem, HBRUSH(nav.header as *mut c_void));
+        if let Some(index) = hover_index {
+            if hover > 0.01 {
+                let hover_rect = windows::Win32::Foundation::RECT {
+                    left: item.rcItem.left + index as i32 * width + widgets::px(4),
+                    top: item.rcItem.top + widgets::px(3),
+                    right: item.rcItem.left + (index as i32 + 1) * width - widgets::px(4),
+                    bottom: item.rcItem.bottom - widgets::px(3),
+                };
+                let hover_color = blend_color(COLOR_HEADER, COLOR_NAV_HOVER, hover);
+                fill_round_rect(
+                    item.hDC,
+                    &hover_rect,
+                    hover_color,
+                    hover_color,
+                    widgets::px(15),
+                );
+            }
         }
 
+        let pill_left = motion.nav_left - origin + item.rcItem.left;
         let pill = windows::Win32::Foundation::RECT {
-            left: motion.nav_left - button_left + item.rcItem.left,
+            left: pill_left,
             top: item.rcItem.top + widgets::px(3),
-            right: motion.nav_left - button_left + item.rcItem.left + motion.nav_width,
+            right: pill_left + motion.nav_width,
             bottom: item.rcItem.bottom - widgets::px(3),
         };
-        let overlap = (pill.right.min(item.rcItem.right) - pill.left.max(item.rcItem.left)).max(0) as f32;
-        let active_amount = (overlap / motion.nav_width.max(1) as f32).clamp(0.0, 1.0);
-        if active_amount > 0.01 {
-            fill_round_rect(item.hDC, &pill, COLOR_NAV_ACTIVE, COLOR_NAV_ACTIVE, widgets::px(15));
-        }
+        fill_round_rect(item.hDC, &pill, COLOR_NAV_ACTIVE, COLOR_NAV_ACTIVE, widgets::px(15));
 
         SetBkMode(item.hDC, TRANSPARENT);
         SelectObject(item.hDC, HGDIOBJ(nav.bold as *mut c_void));
-        let text_color = if active_amount > 0.01 {
-            blend_color(nav.light, COLOR_ACCENT_DARK, active_amount)
-        } else {
-            blend_color(nav.muted, nav.light, hover * 0.7)
-        };
-        SetTextColor(item.hDC, COLORREF(text_color));
-        draw_text_center(
-            item.hDC,
-            &item.rcItem,
-            NAV_LABELS[index],
-            HFONT(nav.bold as *mut c_void),
-        );
+        for index in 0..NAV_LABELS.len() {
+            let label_left = item.rcItem.left + index as i32 * width;
+            let label_rect = windows::Win32::Foundation::RECT {
+                left: label_left,
+                top: item.rcItem.top,
+                right: label_left + width,
+                bottom: item.rcItem.bottom,
+            };
+            let overlap =
+                (pill.right.min(label_rect.right) - pill.left.max(label_rect.left)).max(0) as f32;
+            let active_amount = (overlap / motion.nav_width.max(1) as f32).clamp(0.0, 1.0);
+            let this_hover = if hover_index == Some(index) { hover } else { 0.0 };
+            let text_color = if active_amount > 0.01 {
+                blend_color(nav.light, COLOR_ACCENT_DARK, active_amount)
+            } else {
+                blend_color(nav.muted, nav.light, this_hover * 0.7)
+            };
+            SetTextColor(item.hDC, COLORREF(text_color));
+            draw_text_center(
+                item.hDC,
+                &label_rect,
+                NAV_LABELS[index],
+                HFONT(nav.bold as *mut c_void),
+            );
+        }
     }
 }
 
