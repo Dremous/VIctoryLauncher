@@ -15,14 +15,15 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Controls::DRAWITEMSTRUCT;
+use windows::Win32::UI::HiDpi::GetDpiForSystem;
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetClientRect,
-    GetDlgItem, GetMessageW, GetWindow, GET_WINDOW_CMD, MessageBoxW, PostMessageW, PostQuitMessage,
-    RegisterClassExW, ShowWindow, TranslateMessage,
+    GetDlgItem, GetMessageW, GetSystemMetrics, GetWindow, GET_WINDOW_CMD, MessageBoxW,
+    PostMessageW, PostQuitMessage, RegisterClassExW, ShowWindow, TranslateMessage,
     HMENU, MB_ICONERROR, MB_ICONINFORMATION, MB_OK, MESSAGEBOX_STYLE, MSG, SW_SHOW,
-    SW_SHOWNORMAL, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSEXW, WNDCLASS_STYLES,
-    WS_OVERLAPPEDWINDOW,
+    SM_CXSCREEN, SM_CYSCREEN, SW_SHOWNORMAL, WINDOW_EX_STYLE, WINDOW_STYLE,
+    WNDCLASSEXW, WNDCLASS_STYLES, WS_OVERLAPPEDWINDOW,
 };
 
 use crate::core::diagnostics;
@@ -208,14 +209,15 @@ struct Fonts {
 }
 
 impl Fonts {
-    unsafe fn new() -> Self {
+    unsafe fn new(scale: f32) -> Self {
         let face = wide("Microsoft YaHei UI");
         let mono_face = wide("Consolas");
+        let h = |size: i32| -((size as f32 * scale).round() as i32);
         Self {
-            ui: CreateFontW(-16, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, PCWSTR(face.as_ptr())),
-            bold: CreateFontW(-17, 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 5, 0, PCWSTR(face.as_ptr())),
-            title: CreateFontW(-28, 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 5, 0, PCWSTR(face.as_ptr())),
-            mono: CreateFontW(-15, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, PCWSTR(mono_face.as_ptr())),
+            ui: CreateFontW(h(16), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, PCWSTR(face.as_ptr())),
+            bold: CreateFontW(h(17), 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 5, 0, PCWSTR(face.as_ptr())),
+            title: CreateFontW(h(28), 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 5, 0, PCWSTR(face.as_ptr())),
+            mono: CreateFontW(h(15), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, PCWSTR(mono_face.as_ptr())),
         }
     }
 }
@@ -228,6 +230,22 @@ fn wide(text: &str) -> Vec<u16> {
 
 fn null_hwnd() -> HWND {
     HWND(std::ptr::null_mut())
+}
+
+fn initial_scale() -> f32 {
+    unsafe {
+        let dpi = GetDpiForSystem();
+        let mut scale = if dpi >= 72 { dpi as f32 / 96.0 } else { 1.0 };
+        let screen_width = GetSystemMetrics(SM_CXSCREEN) as f32;
+        let screen_height = GetSystemMetrics(SM_CYSCREEN) as f32;
+        if screen_width > 0.0 {
+            scale = scale.min((screen_width / 1240.0).max(1.0));
+        }
+        if screen_height > 0.0 {
+            scale = scale.min((screen_height / 900.0).max(1.0));
+        }
+        scale.clamp(1.0, 4.0)
+    }
 }
 
 pub struct App {
@@ -277,7 +295,7 @@ impl App {
         let instance = GetModuleHandleW(PCWSTR(std::ptr::null()))
             .map(|module| HINSTANCE(module.0))
             .unwrap_or(HINSTANCE(std::ptr::null_mut()));
-        let fonts = Fonts::new();
+        let fonts = Fonts::new(widgets::scale());
         let bg_brush = CreateSolidBrush(COLORREF(COLOR_BG));
         let card_brush = CreateSolidBrush(COLORREF(COLOR_CARD));
         let header_brush = CreateSolidBrush(COLORREF(COLOR_HEADER));
@@ -1362,23 +1380,23 @@ impl App {
                 left: 0,
                 top: 0,
                 right: client.right,
-                bottom: 64,
+                bottom: widgets::px(64),
             };
             FillRect(hdc, &header, self.header_brush);
             SetBkMode(hdc, TRANSPARENT);
             SelectObject(hdc, HGDIOBJ(self.fonts.title.0));
             SetTextColor(hdc, COLORREF(COLOR_LIGHT));
-            draw_text(hdc, 24, 10, "VI PORT LAUNCHER");
+            draw_text(hdc, widgets::px(24), widgets::px(10), "VI PORT LAUNCHER");
             SelectObject(hdc, HGDIOBJ(self.fonts.ui.0));
             SetTextColor(hdc, COLORREF(0x00BEB4A2));
-            draw_text(hdc, 26, 42, "PORTWATCH EDITION · RUST");
+            draw_text(hdc, widgets::px(26), widgets::px(42), "PORTWATCH EDITION · RUST");
 
             for index in 0..NAV_LABELS.len() {
                 let rect = windows::Win32::Foundation::RECT {
-                    left: 300 + index as i32 * 118,
-                    top: 14,
-                    right: 300 + index as i32 * 118 + 106,
-                    bottom: 50,
+                    left: widgets::px(300 + index as i32 * 118),
+                    top: widgets::px(14),
+                    right: widgets::px(300 + index as i32 * 118 + 106),
+                    bottom: widgets::px(50),
                 };
                 let active = self.page.index() as usize == index;
                 FillRect(
@@ -1400,14 +1418,14 @@ impl App {
 
             let status_rect = windows::Win32::Foundation::RECT {
                 left: 0,
-                top: client.bottom - 30,
+                top: client.bottom - widgets::px(30),
                 right: client.right,
                 bottom: client.bottom,
             };
             FillRect(hdc, &status_rect, self.card_brush);
             SelectObject(hdc, HGDIOBJ(self.fonts.ui.0));
             SetTextColor(hdc, COLORREF(COLOR_MUTED));
-            draw_text(hdc, 12, client.bottom - 24, &truncate(&self.status, 160));
+            draw_text(hdc, widgets::px(12), client.bottom - widgets::px(24), &truncate(&self.status, 160));
 
             let _ = EndPaint(self.hwnd, &paint);
         }
@@ -1851,6 +1869,8 @@ pub fn run() {
         let instance = GetModuleHandleW(PCWSTR(std::ptr::null()))
             .map(|module| HINSTANCE(module.0))
             .unwrap_or(HINSTANCE(std::ptr::null_mut()));
+        let scale = initial_scale();
+        widgets::set_scale(scale);
         let class_name = wide("VIPortLauncherRust");
         let window_title = wide("VI Port Launcher");
         let class_brush = CreateSolidBrush(COLORREF(COLOR_BG));
@@ -1874,8 +1894,8 @@ pub fn run() {
             WINDOW_STYLE(WS_OVERLAPPEDWINDOW.0 | 0x0200_0000),
             0x8000_0000u32 as i32,
             0x8000_0000u32 as i32,
-            1180,
-            820,
+            widgets::px(1180),
+            widgets::px(820),
             null_hwnd(),
             HMENU(std::ptr::null_mut()),
             instance,

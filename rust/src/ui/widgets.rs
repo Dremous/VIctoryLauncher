@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::ffi::c_void;
 
 use windows::core::PCWSTR;
@@ -20,6 +21,22 @@ pub const BS_PUSHBUTTON: u32 = 0x0000_0000;
 pub const BS_GROUPBOX: u32 = 0x0000_0007;
 pub const CBS_DROPDOWNLIST: u32 = 0x0000_0003;
 pub const LBS_NOTIFY: u32 = 0x0000_0001;
+
+thread_local! {
+    static UI_SCALE: Cell<f32> = Cell::new(1.0);
+}
+
+pub fn set_scale(scale: f32) {
+    UI_SCALE.with(|slot| slot.set(scale.clamp(1.0, 4.0)));
+}
+
+pub fn scale() -> f32 {
+    UI_SCALE.with(|slot| slot.get())
+}
+
+pub fn px(value: i32) -> i32 {
+    (value as f32 * scale()).round() as i32
+}
 
 pub fn to_wide(text: &str) -> Vec<u16> {
     let mut wide: Vec<u16> = text.encode_utf16().collect();
@@ -87,10 +104,10 @@ pub fn control(
             PCWSTR(class_wide.as_ptr()),
             PCWSTR(text_wide.as_ptr()),
             WINDOW_STYLE(style),
-            x,
-            y,
-            width,
-            height,
+            px(x),
+            px(y),
+            px(width),
+            px(height),
             parent,
             menu,
             instance,
