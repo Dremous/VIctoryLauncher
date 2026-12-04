@@ -18,7 +18,9 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Controls::DRAWITEMSTRUCT;
-use windows::Win32::UI::HiDpi::GetDpiForSystem;
+use windows::Win32::UI::HiDpi::{
+    DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForSystem, SetProcessDpiAwarenessContext,
+};
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW,
@@ -543,6 +545,21 @@ impl App {
         }
     }
 
+    fn repaint_nav(&self) {
+        for index in 0..NAV_LABELS.len() {
+            unsafe {
+                if let Ok(hwnd) = GetDlgItem(self.hwnd, ID_NAV_BASE as i32 + index as i32) {
+                    let _ = RedrawWindow(
+                        hwnd,
+                        None,
+                        None,
+                        REDRAW_WINDOW_FLAGS(0x0001 | 0x0020 | 0x0100),
+                    );
+                }
+            }
+        }
+    }
+
     fn hit_test_hover(&self) -> (u16, i32) {
         unsafe {
             let mut point = POINT::default();
@@ -585,6 +602,7 @@ impl App {
         let mut old_button_dirty = 0u16;
         let mut list_dirty = false;
 
+        let mut nav_finished = false;
         if self.nav_animating {
             let progress = (now.duration_since(self.nav_started).as_secs_f32() / 0.24).clamp(0.0, 1.0);
             let eased = ease_out_cubic(progress);
@@ -594,6 +612,7 @@ impl App {
             if progress >= 1.0 {
                 self.nav_animating = false;
                 self.motion.nav_left = self.nav_to;
+                nav_finished = true;
             }
         }
 
@@ -680,6 +699,9 @@ impl App {
         }
 
         self.publish_motion();
+        if nav_finished {
+            self.repaint_nav();
+        }
 
         unsafe {
             if parent_dirty {
@@ -2617,6 +2639,7 @@ fn about_box(hwnd: HWND) {
 
 pub fn run() {
     unsafe {
+        let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         let instance = GetModuleHandleW(PCWSTR(std::ptr::null()))
             .map(|module| HINSTANCE(module.0))
             .unwrap_or(HINSTANCE(std::ptr::null_mut()));
