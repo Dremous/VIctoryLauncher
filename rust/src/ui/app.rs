@@ -1278,7 +1278,7 @@ impl App {
         );
         self.add(save_button);
         let check_button = widgets::button(
-            self.hwnd, self.instance, "刷新检查", 334, 618, 110, 34, ID_CHECK_BUTTON, self.fonts.ui,
+            self.hwnd, self.instance, "重新检查", 334, 618, 110, 34, ID_CHECK_BUTTON, self.fonts.ui,
         );
         self.add(check_button);
         let data_button = widgets::button(
@@ -1309,7 +1309,7 @@ impl App {
         );
         self.add(title);
         let subtitle = widgets::label(
-            self.hwnd, self.instance, "PortWatch 的 45 个项目；评分与可游玩度只用于筛选，不代表可以在当前机器上运行。",
+            self.hwnd, self.instance, "从 PortWatch 索引读取；评分只用于筛选，不代表本机可运行。",
             36, 112, 1100, 24, self.fonts.ui,
         );
         self.add(subtitle);
@@ -1388,11 +1388,10 @@ impl App {
         let playable = self.catalog.projects.iter().filter(|project| project.score.playable).count();
         let nuked = self.catalog.projects.iter().filter(|project| project.status == "已下架").count();
         format!(
-            "{} 个项目 · {} 可游玩 · {} 已下架 · {}",
+            "{} 个项目 · {} 可游玩 · {} 已下架",
             self.catalog.projects.len(),
             playable,
-            nuked,
-            self.catalog.source
+            nuked
         )
     }
 
@@ -1537,7 +1536,7 @@ impl App {
         );
         self.add(title);
         let subtitle = widgets::label(
-            self.hwnd, self.instance, &format!("当前版本 {APP_VERSION}；只接受 rust-v* 发布，避免误装 C++ 版资产。"),
+            self.hwnd, self.instance, &format!("当前版本 {APP_VERSION}；只从正式 Rust 发布通道更新。"),
             36, 112, 1100, 24, self.fonts.ui,
         );
         self.add(subtitle);
@@ -1572,7 +1571,7 @@ impl App {
 
         let notes_text = self.update_text();
         let notes = self.field(
-            &notes_text, 40, 254, 1100, 300, ID_UPDATE_NOTES, true, true,
+            &notes_text, 40, 254, 1100, 420, ID_UPDATE_NOTES, true, true,
         );
         self.add(notes);
 
@@ -1632,7 +1631,7 @@ impl App {
 
         let empty = "点击「生成报告」开始收集诊断信息。".to_string();
         let report = self.field(
-            &empty, 40, 232, 1100, 362, ID_DIAG_REPORT, true, true,
+            &empty, 40, 232, 1100, 420, ID_DIAG_REPORT, true, true,
         );
         self.add(report);
     }
@@ -1663,7 +1662,7 @@ impl App {
 
         let loading = "正在读取日志…".to_string();
         let text = self.field(
-            &loading, 40, 232, 1100, 362, ID_LOGS_TEXT, true, true,
+            &loading, 40, 232, 1100, 420, ID_LOGS_TEXT, true, true,
         );
         self.add(text);
 
@@ -1977,7 +1976,7 @@ impl App {
 
             SelectObject(hdc, HGDIOBJ(self.fonts.ui.0));
             SetTextColor(hdc, COLORREF(COLOR_NAV_IDLE));
-            draw_text(hdc, widgets::px(26), widgets::px(42), "PortWatch Edition · Rust");
+            draw_text(hdc, widgets::px(26), widgets::px(42), "PortWatch Edition");
 
             let chip = windows::Win32::Foundation::RECT {
                 left: widgets::px(1070),
@@ -3203,12 +3202,26 @@ unsafe extern "system" fn wnd_proc(
     }
     if message == WM_CTLCOLORBTN_MSG {
         let hdc = windows::Win32::Graphics::Gdi::HDC(wparam.0 as *mut c_void);
+        let child = HWND(lparam.0 as *mut c_void);
+        if child == widgets::child(hwnd, ID_NAV_BASE) {
+            if let Some(nav) = NAV_PAINT.with(|slot| slot.get()) {
+                unsafe {
+                    SetBkMode(hdc, TRANSPARENT);
+                    SetBkColor(hdc, COLORREF(COLOR_HEADER));
+                }
+                return LRESULT(nav.header);
+            }
+        }
         let theme = THEME_PAINT.with(|slot| slot.get());
         if let Some(theme) = theme {
             unsafe {
                 SetBkMode(hdc, TRANSPARENT);
                 SetTextColor(hdc, COLORREF(theme.text));
                 SetBkColor(hdc, COLORREF(theme.bg as u32));
+            }
+            let brush = static_background_brush(hwnd, child);
+            if !brush.0.is_null() {
+                return LRESULT(brush.0 as isize);
             }
             return LRESULT(theme.bg);
         }
