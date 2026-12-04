@@ -10,9 +10,9 @@ use windows::Win32::Foundation::{
 };
 use windows::Win32::Graphics::Gdi::{
     BeginPaint, CreateFontW, CreatePen, CreateSolidBrush, DeleteObject, Ellipse, EndPaint,
-    FillRect, GetStockObject, GetTextExtentPoint32W, HBRUSH, HDC, HFONT, HGDIOBJ,
+    FillRect, GetTextExtentPoint32W, HBRUSH, HDC, HFONT, HGDIOBJ,
     PAINTSTRUCT, PS_SOLID, RoundRect, SelectObject, SetBkMode, SetTextColor, TextOutW,
-    UpdateWindow, HOLLOW_BRUSH, TRANSPARENT, WHITE_BRUSH,
+    UpdateWindow, TRANSPARENT,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Controls::DRAWITEMSTRUCT;
@@ -20,7 +20,8 @@ use windows::Win32::UI::HiDpi::GetDpiForSystem;
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetClientRect,
-    GetDlgItem, GetMessageW, GetSystemMetrics, GetWindow, GET_WINDOW_CMD, MessageBoxW,
+    ClientToScreen, GetDlgItem, GetMessageW, GetSystemMetrics, GetWindow,
+    GetWindowRect, GET_WINDOW_CMD, MessageBoxW,
     PostMessageW, PostQuitMessage, RegisterClassExW, SendMessageW, ShowWindow,
     TranslateMessage, HMENU, MB_ICONERROR, MB_ICONINFORMATION, MB_OK, MESSAGEBOX_STYLE,
     MSG, SW_SHOW, SM_CXSCREEN, SM_CYSCREEN, SW_SHOWNORMAL, WINDOW_EX_STYLE, WINDOW_STYLE,
@@ -1484,16 +1485,20 @@ impl App {
         }
     }
 
-    fn paint_cards(&self, hdc: HDC) {
-        unsafe {
-        let cards: &[(i32, i32, i32, i32)] = match self.page {
+    fn card_rects(&self) -> &'static [(i32, i32, i32, i32)] {
+        match self.page {
             Page::Launch => &[(24, 140, 1132, 170), (24, 326, 1132, 270)],
             Page::Projects => &[(22, 188, 744, 394), (778, 188, 380, 394)],
             Page::Update => &[(24, 146, 1132, 420)],
             Page::Diagnostics => &[(24, 222, 1132, 374)],
             Page::Logs => &[(24, 222, 1132, 374)],
             Page::Settings => &[(24, 158, 1132, 270)],
-        };
+        }
+    }
+
+    fn paint_cards(&self, hdc: HDC) {
+        unsafe {
+        let cards = self.card_rects();
         for (x, y, width, height) in cards {
             let shadow = windows::Win32::Foundation::RECT {
                 left: widgets::px(*x + 2),
@@ -2460,6 +2465,30 @@ fn draw_owner_list(lparam: LPARAM) {
     }
 }
 
+fn static_background_brush(parent: HWND, child: HWND) -> HBRUSH {
+    let brush = APP.with(|slot| {
+        slot.try_borrow().ok().and_then(|app| {
+            let app = app.as_ref()?;
+            let mut child_rect = windows::Win32::Foundation::RECT::default();
+            let mut origin = windows::Win32::Foundation::POINT::default();
+            unsafe {
+                let _ = GetWindowRect(child, &mut child_rect);
+                let _ = ClientToScreen(parent, &mut origin);
+            }
+            let x = child_rect.left - origin.x;
+            let y = child_rect.top - origin.y;
+            let inside = app.card_rects().iter().any(|(cx, cy, cw, ch)| {
+                x >= widgets::px(*cx)
+                    && y >= widgets::px(*cy)
+                    && x < widgets::px(*cx + *cw)
+                    && y < widgets::px(*cy + *ch)
+            });
+            Some(if inside { app.card_brush } else { app.bg_brush })
+        })
+    });
+    brush.unwrap_or(HBRUSH(std::ptr::null_mut()))
+}
+
 unsafe extern "system" fn wnd_proc(
     hwnd: HWND,
     message: u32,
@@ -2507,9 +2536,14 @@ unsafe extern "system" fn wnd_proc(
             unsafe {
                 SetBkMode(hdc, TRANSPARENT);
                 SetTextColor(hdc, COLORREF(theme.text));
-                let hollow = HBRUSH(GetStockObject(HOLLOW_BRUSH).0);
-                return LRESULT(hollow.0 as isize);
             }
+            if message == WM_CTLCOLORSTATIC_MSG {
+                let brush = static_background_brush(hwnd, lparam);
+                if !brush.0.is_null() {
+                    return LRESULT(brush.0 as isize);
+                }
+            }
+            return LRESULT(theme.bg);
         }
         return LRESULT(0);
     }
