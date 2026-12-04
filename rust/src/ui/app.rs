@@ -1342,14 +1342,6 @@ impl App {
         let combo = widgets::combo(
             self.hwnd, self.instance, 40, 156, 720, 200, ID_LOGS_COMBO, self.fonts.ui,
         );
-        let logs = scan_logs(self);
-        self.logs = logs;
-        for path in &self.logs {
-            widgets::combo_add(combo, &path.display().to_string());
-        }
-        if !self.logs.is_empty() {
-            widgets::combo_select(combo, 0);
-        }
         self.add(combo);
         let refresh = widgets::button(
             self.hwnd, self.instance, "刷新", 776, 156, 90, 28, ID_LOGS_REFRESH, self.fonts.ui,
@@ -1360,15 +1352,25 @@ impl App {
         );
         self.add(open);
 
+        let loading = "正在读取日志…".to_string();
+        let text = self.field(
+            &loading, 40, 232, 1100, 362, ID_LOGS_TEXT, true, true,
+        );
+        self.add(text);
+
+        self.logs = scan_logs(self);
+        for path in &self.logs {
+            widgets::combo_add(combo, &path.display().to_string());
+        }
+        if !self.logs.is_empty() {
+            widgets::combo_select(combo, 0);
+        }
         let initial = self
             .logs
             .first()
             .map(|path| log::read_tail(path, 512 * 1024))
             .unwrap_or_else(|| "没有找到日志文件。".into());
-        let text = self.field(
-            &initial, 40, 232, 1100, 362, ID_LOGS_TEXT, true, true,
-        );
-        self.add(text);
+        widgets::set_text(text, &initial);
         let status = widgets::control(
             self.hwnd,
             self.instance,
