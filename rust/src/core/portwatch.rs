@@ -308,7 +308,7 @@ mod tests {
     #[test]
     fn bundled_snapshot_parses() {
         let catalog = load_snapshot();
-        assert_eq!(catalog.projects.len(), 13);
+        assert_eq!(catalog.projects.len(), 10);
         assert!(catalog.projects.iter().all(Project::is_victory_family));
         assert!(catalog.error.is_empty());
     }
@@ -317,10 +317,10 @@ mod tests {
     fn nuked_is_not_defaulted_for_every_project() {
         let catalog = load_snapshot();
         let nuked = catalog.projects.iter().filter(|project| project.nuked).count();
-        assert_eq!(nuked, 8);
+        assert_eq!(nuked, 6);
         assert_eq!(
             catalog.projects.iter().filter(|project| project.status == "已下架").count(),
-            8
+            6
         );
         let kelvaroq = catalog
             .projects

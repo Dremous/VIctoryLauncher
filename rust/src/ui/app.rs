@@ -32,6 +32,16 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WS_OVERLAPPEDWINDOW,
 };
 
+#[link(name = "dwmapi")]
+extern "system" {
+    fn DwmSetWindowAttribute(
+        hwnd: *mut c_void,
+        attribute: u32,
+        value: *const c_void,
+        size: u32,
+    ) -> i32;
+}
+
 use crate::core::diagnostics;
 use crate::core::launch;
 use crate::core::log;
@@ -2534,6 +2544,26 @@ fn about_box(hwnd: HWND) {
     info_box(hwnd, "关于", &text);
 }
 
+fn apply_dark_frame(hwnd: HWND) {
+    unsafe {
+        let dark = 1u32;
+        let _ = DwmSetWindowAttribute(hwnd.0, 20, &dark as *const u32 as *const c_void, 4);
+        let corner = 2u32;
+        let _ = DwmSetWindowAttribute(hwnd.0, 33, &corner as *const u32 as *const c_void, 4);
+        let caption = COLOR_HEADER;
+        let text = COLOR_LIGHT;
+        let border = COLOR_HEADER;
+        let _ = DwmSetWindowAttribute(
+            hwnd.0,
+            35,
+            &caption as *const u32 as *const c_void,
+            4,
+        );
+        let _ = DwmSetWindowAttribute(hwnd.0, 36, &text as *const u32 as *const c_void, 4);
+        let _ = DwmSetWindowAttribute(hwnd.0, 34, &border as *const u32 as *const c_void, 4);
+    }
+}
+
 pub fn run() {
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -2595,6 +2625,7 @@ pub fn run() {
                 return;
             }
         };
+        apply_dark_frame(hwnd);
         let _ = ShowWindow(hwnd, SW_SHOW);
         let _ = SetForegroundWindow(hwnd);
         let _ = UpdateWindow(hwnd);
@@ -3096,7 +3127,7 @@ unsafe extern "system" fn wnd_proc(
             unsafe {
                 SetBkMode(hdc, TRANSPARENT);
                 SetTextColor(hdc, COLORREF(theme.text));
-                SetBkColor(hdc, COLORREF(theme.bg as u32));
+                SetBkColor(hdc, COLORREF(COLOR_BG));
             }
             let brush = static_background_brush(hwnd, child);
             if !brush.0.is_null() {
@@ -3112,7 +3143,7 @@ unsafe extern "system" fn wnd_proc(
         if let Some(theme) = theme {
             unsafe {
                 SetBkMode(hdc, OPAQUE);
-                SetBkColor(hdc, COLORREF(theme.field as u32));
+                SetBkColor(hdc, COLORREF(COLOR_FIELD));
                 SetTextColor(hdc, COLORREF(theme.text));
             }
             return LRESULT(theme.field);

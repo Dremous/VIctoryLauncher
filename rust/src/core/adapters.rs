@@ -28,17 +28,7 @@ pub fn is_victory_family(project_id: &str, based_on: &[String]) -> bool {
     }) {
         return true;
     }
-    matches!(
-        project_id,
-        "marvis"
-            | "victory-gta6"
-            | "victory-nvidia"
-            | "dexnom"
-            | "vitoriabr"
-            | "zettrox"
-            | "avatarmanz"
-            | "belobug"
-    )
+    matches!(project_id, "marvis" | "victory-gta6" | "victory-nvidia")
 }
 
 pub fn adapter_for(project_id: &str, based_on: &[String]) -> Adapter {
@@ -154,6 +144,16 @@ mod tests {
         let adapter = adapter_for("whatever", &["marvis".into()]);
         assert_eq!(adapter.id, "victory");
         assert_eq!(adapter.arguments_template, "play \"{gameExe}\"");
+    }
+
+    #[test]
+    fn only_victory_roots_and_branches_are_known() {
+        assert!(is_victory_family("victory-nvidia", &[]));
+        assert!(is_victory_family("branch", &["marvis".into()]));
+        assert!(!is_victory_family("dexnom", &[]));
+        assert!(!is_victory_family("zettrox", &[]));
+        assert!(!is_victory_family("vitoriabr", &[]));
+        assert!(!is_victory_family("unrelated", &["xcl".into()]));
     }
 
     #[test]
