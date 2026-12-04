@@ -46,36 +46,35 @@ VIctory 系包括 `marvis`、`victory-gta6`、`victory-nvidia`、`dexnom`、`vit
 
 ## 单文件与便携布局
 
-构建产物是一个 `VictoryLauncher.exe`（约 22 MB），WinUI 3 与 Windows App SDK 运行时以压缩载荷内嵌，运行时解包到 exe 旁：
+构建产物是一个约 2.3 MB 的原生 Win32 `VictoryLauncher.exe`，不依赖 WinUI 3、WebView2 或安装包，直接运行：
 
 ```
 VictoryLauncher.exe
 victory.exe                 运行库（放在这里即可被自动识别）
 games\<项目ID>\            每个项目自己的游戏目录
 VictoryLauncher.runtime\
-  data\     state.json、portwatch.json 缓存
+  data\     state.json、portwatch.json 缓存、update\
   log\      launcher.log、crash.log
 ```
 
 ## 构建
 
-需要 Visual Studio 2022（C++ 桌面工作负载）和 Windows App SDK NuGet 包：
+需要 Rust stable 与 Windows MSVC 工具链。CI 在 `.github/workflows/build.yml` 中执行格式检查、单元测试和 release 构建：
 
 ```powershell
-msbuild VictoryLauncher.sln -t:Restore -p:Configuration=Release -p:Platform=x64 -p:RestorePackagesConfig=false
-msbuild VictoryLauncher.sln -p:Configuration=Release -p:Platform=x64 -p:WindowsAppSDKSelfContained=true -m
+cargo fmt --manifest-path rust/Cargo.toml --all -- --check
+cargo test --manifest-path rust/Cargo.toml
+cargo build --release --manifest-path rust/Cargo.toml
 ```
 
-CI 在 `.github/workflows/build.yml` 中先跑核心测试，再构建并打包 `VictoryLauncher.exe`。
+产物位于 `rust/target/release/VictoryLauncher.exe`。
 
 ## 测试
 
-测试工程复用 `src\Core` 的纯逻辑源码，不启动 WinUI，也不读写用户真实状态。覆盖评分模型、适配器模板、版本比较、参数引用、路径处理和 SHA-256 等。
+单元测试覆盖项目过滤、Victory 适配器、目录布局、评分模型、版本比较、参数引用和 SHA-256 等纯逻辑：
 
 ```powershell
-msbuild tests\VictoryLauncher.Tests.vcxproj -p:Configuration=Release -p:Platform=x64
-.\out\tests\Release\x64\VictoryLauncher.Tests.exe --functional
-.\out\tests\Release\x64\VictoryLauncher.Tests.exe --stability
+cargo test --manifest-path rust/Cargo.toml
 ```
 
 ## 说明
