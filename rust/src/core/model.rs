@@ -39,6 +39,7 @@ pub struct Project {
     pub stability: f64,
     pub score: Score,
     pub adapter: Adapter,
+    pub source_only: bool,
 }
 
 impl Project {

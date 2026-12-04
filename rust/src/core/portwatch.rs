@@ -204,6 +204,34 @@ fn parse_project(value: &Value) -> Option<Project> {
     })
 }
 
+fn supplemental_projects() -> Vec<Project> {
+    vec![Project {
+        id: "victory-xmem".into(),
+        name: "VIctory-xmem".into(),
+        repo: "lobomfz/VIctory-xmem".into(),
+        summary: "VIctory 的 Linux + AMD 源码分支：用打过补丁的 RADV 把游戏内存直接映射到 GPU，"
+            .to_string()
+            + "减少每帧的显存拷贝。仓库只提供源码，需要在 Linux 环境按 README 自行构建，"
+            + "Windows 启动器不能直接启动它。",
+        approach: "Linux/AMD source branch".into(),
+        target: "GTA VI (Linux/AMD)".into(),
+        tier: "source".into(),
+        gpu: vec!["AMD".into()],
+        highlights: vec![
+            "Linux + AMD 的 VIctory 分支".into(),
+            "使用 patched RADV 直接映射游戏内存到 GPU".into(),
+            "仓库仍在维护，只提供源码，不包含游戏文件".into(),
+        ],
+        based_on: vec!["marvis".into()],
+        has_public_repo: true,
+        status: "公开".into(),
+        status_detail: "仅源码，需要 Linux + AMD 环境并按仓库说明构建；Windows 下无法直接启动。".into(),
+        adapter: adapter_for("victory-xmem", &["marvis".into()]),
+        source_only: true,
+        ..Project::default()
+    }]
+}
+
 pub fn parse_catalog(json: &str, source: &str) -> Catalog {
     let mut catalog = Catalog {
         source: source.into(),
@@ -232,6 +260,19 @@ pub fn parse_catalog(json: &str, source: &str) -> Catalog {
                     .total_cmp(&left.score.score)
                     .then_with(|| right.stars.cmp(&left.stars))
             });
+        // The tracker's ignored/candidate lists drop some source-only Victory
+        // branches. Keep the hand-curated ones visible without inventing scores.
+        if root.get("site").is_some() {
+            for project in supplemental_projects() {
+                let exists = catalog
+                    .projects
+                    .iter()
+                    .any(|item| item.id == project.id || item.repo.eq_ignore_ascii_case(&project.repo));
+                if !exists {
+                    catalog.projects.push(project);
+                }
+            }
+        }
     } else {
         catalog.error = "PortWatch 数据缺少 efforts 数组。".into();
     }
@@ -308,8 +349,9 @@ mod tests {
     #[test]
     fn bundled_snapshot_parses() {
         let catalog = load_snapshot();
-        assert_eq!(catalog.projects.len(), 10);
+        assert_eq!(catalog.projects.len(), 11);
         assert!(catalog.projects.iter().all(Project::is_victory_family));
+        assert!(catalog.projects.iter().any(|project| project.id == "victory-xmem"));
         assert!(catalog.error.is_empty());
     }
 

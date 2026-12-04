@@ -33,6 +33,14 @@ pub fn is_victory_family(project_id: &str, based_on: &[String]) -> bool {
 
 pub fn adapter_for(project_id: &str, based_on: &[String]) -> Adapter {
     match project_id {
+        "victory-xmem" => Adapter {
+            id: "source".into(),
+            label: "Linux/AMD 源码分支".into(),
+            exe_names: Vec::new(),
+            arguments_template: String::new(),
+            note: "这是 Linux + AMD 的 VIctory 源码分支，需要按仓库说明自行构建；Windows 启动器不能直接启动它。".into(),
+            known: true,
+        },
         _ if is_victory_family(project_id, based_on) => Adapter {
             id: "victory".into(),
             label: "VIctory 兼容运行时".into(),

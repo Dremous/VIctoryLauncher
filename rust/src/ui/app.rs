@@ -1134,13 +1134,20 @@ impl App {
             self.hwnd, self.instance, "启动", 36, 82, 600, 34, self.fonts.title,
         );
         self.add(title);
-        let subtitle = format!(
-            "{} · {} · 评分 {:.1} · {}",
-            self.project.name,
-            self.project.adapter.label,
-            self.project.score.score,
-            self.project.score.reached_label
-        );
+        let subtitle = if self.project.source_only {
+            format!(
+                "{} · {} · 仅源码分支",
+                self.project.name, self.project.adapter.label
+            )
+        } else {
+            format!(
+                "{} · {} · 评分 {:.1} · {}",
+                self.project.name,
+                self.project.adapter.label,
+                self.project.score.score,
+                self.project.score.reached_label
+            )
+        };
         let subtitle = widgets::label(
             self.hwnd, self.instance, &subtitle, 36, 112, 1100, 24, self.fonts.ui,
         );
@@ -1432,12 +1439,24 @@ impl App {
         let indices = self.filtered_indices();
         for index in &indices {
             let project = &self.catalog.projects[*index];
+            let score = if project.source_only {
+                "—".to_string()
+            } else {
+                format!("{:.1}", project.score.score)
+            };
+            let playable = if project.source_only {
+                "仅源码"
+            } else if project.score.playable {
+                "可玩"
+            } else {
+                "不可玩"
+            };
             let row = format!(
-                "{:.1}	{}	{}	{}	{}",
-                project.score.score,
+                "{}	{}	{}	{}	{}",
+                score,
                 truncate(&project.name, 22),
                 project.status,
-                if project.score.playable { "可玩" } else { "不可玩" },
+                playable,
                 truncate(&project.adapter.label, 18)
             );
             widgets::list_add(list, &row);
@@ -1463,7 +1482,11 @@ impl App {
         let mut detail = String::new();
         detail.push_str(&format!("{}\r\n{}\r\n", self.project.name, self.project.id));
         detail.push_str(&format!("状态：{}\r\n", self.project.status));
-        detail.push_str(&format!("评分：{:.1} / {}\r\n", self.project.score.score, self.project.score.reached_label));
+        if self.project.source_only {
+            detail.push_str("评分：未评分（仅源码分支）\r\n");
+        } else {
+            detail.push_str(&format!("评分：{:.1} / {}\r\n", self.project.score.score, self.project.score.reached_label));
+        }
         detail.push_str(&format!("可游玩：{}\r\n", if self.project.score.playable { "是" } else { "否" }));
         detail.push_str(&format!("适配器：{}\r\n", self.project.adapter.label));
         detail.push_str(&format!("仓库：{}\r\n", if self.project.repo.is_empty() { "无" } else { self.project.repo.as_str() }));
