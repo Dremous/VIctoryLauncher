@@ -23,7 +23,7 @@ fn file_name(path: &Path) -> String {
 }
 
 pub fn find_game_exe(project: &Project, paths: &Paths) -> Option<PathBuf> {
-    let dir = paths.game_dir(&project.id);
+    let dir = paths.project_dir(&project.id);
     if !dir.is_dir() {
         return None;
     }
@@ -58,14 +58,11 @@ pub fn find_game_exe(project: &Project, paths: &Paths) -> Option<PathBuf> {
 }
 
 pub fn find_runtime(project: &Project, paths: &Paths) -> Option<PathBuf> {
-    let mut roots = vec![paths.game_dir(&project.id), paths.base.clone()];
-    roots.push(paths.data.join("runtime"));
-    for root in roots {
-        for name in &project.adapter.exe_names {
-            let path = root.join(name);
-            if path.is_file() {
-                return Some(path);
-            }
+    let root = paths.project_dir(&project.id);
+    for name in &project.adapter.exe_names {
+        let path = root.join(name);
+        if path.is_file() {
+            return Some(path);
         }
     }
     None
@@ -109,6 +106,14 @@ pub fn build_arguments(
     args
 }
 
+fn missing_runtime(project: &Project) -> String {
+    format!(
+        "找不到运行库。请把 {} 放到 runtime\\{}。",
+        project.adapter.exe_names.join(" / "),
+        project.id
+    )
+}
+
 pub fn command_line(
     state: &State,
     project: &Project,
@@ -117,14 +122,9 @@ pub fn command_line(
     if project.source_only {
         return Err("仅源码分支，不能直接启动；请打开仓库按 README 构建。".into());
     }
-    let runtime = find_runtime(project, paths)
-        .ok_or_else(|| format!("找不到运行库。请把 {} 放到程序目录或 games/{}。", project.adapter.exe_names.join(" / "), project.id))?;
+    let runtime = find_runtime(project, paths).ok_or_else(|| missing_runtime(project))?;
     let game_exe = find_game_exe(project, paths).unwrap_or_default();
-    let game_dir = if game_exe.is_file() {
-        game_exe.parent().unwrap_or(Path::new("")).to_path_buf()
-    } else {
-        paths.game_dir(&project.id)
-    };
+    let game_dir = paths.project_dir(&project.id);
     let args = build_arguments(state, project, &game_dir, &game_exe);
     Ok((
         command_preview(&runtime.to_string_lossy(), &args),
@@ -133,40 +133,24 @@ pub fn command_line(
 }
 
 pub fn working_directory(
-    state: &State,
+    _state: &State,
     project: &Project,
-    runtime: &Path,
+    _runtime: &Path,
     paths: &Paths,
 ) -> PathBuf {
-    if state.working_directory.eq_ignore_ascii_case("game") {
-        return paths.game_dir(&project.id);
-    }
-    runtime
-        .parent()
-        .map(Path::to_path_buf)
-        .unwrap_or_else(|| PathBuf::from("."))
+    paths.project_dir(&project.id)
 }
 
 pub fn start(state: &State, project: &Project, paths: &Paths) -> Result<Child, String> {
     if project.source_only {
         return Err("仅源码分支，不能直接启动；请打开仓库按 README 构建。".into());
     }
-    let runtime = find_runtime(project, paths).ok_or_else(|| {
-        format!(
-            "找不到运行库。请把 {} 放到程序目录或 games/{}。",
-            project.adapter.exe_names.join(" / "),
-            project.id
-        )
-    })?;
+    let runtime = find_runtime(project, paths).ok_or_else(|| missing_runtime(project))?;
     let game_exe = find_game_exe(project, paths).unwrap_or_default();
     if game_exe.as_os_str().is_empty() {
         crate::core::log::warn("没有检测到游戏本体，仍按当前参数尝试启动。");
     }
-    let game_dir = if game_exe.is_file() {
-        game_exe.parent().unwrap_or(Path::new("")).to_path_buf()
-    } else {
-        paths.game_dir(&project.id)
-    };
+    let game_dir = paths.project_dir(&project.id);
     let args = build_arguments(state, project, &game_dir, &game_exe);
     let cwd = working_directory(state, project, &runtime, paths);
     let mut command = Command::new(&runtime);
@@ -222,5 +206,31 @@ mod tests {
             Path::new("C:\\Game\\game.exe"),
         );
         assert_eq!(args, vec!["play", "C:\\Game"]);
+    }
+
+    #[test]
+    fn selects_runtime_from_the_project_directory() {
+        let base = std::env::temp_dir().join(format!("vl-launch-{}", std::process::id()));
+        let paths = Paths::from_base(base.clone());
+        let project = Project {
+            id: "marvis".into(),
+            name: "VIctory".into(),
+            adapter: adapter_for("marvis", &[]),
+            ..Project::default()
+        };
+        let dir = paths.project_dir(&project.id);
+        fs::create_dir_all(&dir).unwrap();
+        let runtime = dir.join("victory.exe");
+        fs::write(&runtime, b"stub").unwrap();
+
+        assert_eq!(find_runtime(&project, &paths), Some(runtime));
+        let other = Project {
+            id: "victory-nvidia".into(),
+            adapter: adapter_for("victory-nvidia", &[]),
+            ..Project::default()
+        };
+        assert!(find_runtime(&other, &paths).is_none());
+
+        let _ = fs::remove_dir_all(base);
     }
 }

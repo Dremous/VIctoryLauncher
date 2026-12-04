@@ -135,7 +135,6 @@ const ID_NAV_BASE: u16 = 100;
 const ID_TEMPLATE_EDIT: u16 = 306;
 const ID_TEMPLATE_RESET: u16 = 307;
 const ID_EXTRA_ARGS_EDIT: u16 = 308;
-const ID_WORKDIR_COMBO: u16 = 309;
 const ID_PREVIEW_EDIT: u16 = 312;
 const ID_LAUNCH_BUTTON: u16 = 313;
 const ID_SAVE_BUTTON: u16 = 314;
@@ -186,7 +185,7 @@ const ID_LOGS_STATUS: u16 = 704;
 
 const ID_SET_DATA: u16 = 807;
 const ID_SET_ABOUT: u16 = 808;
-const ID_SET_GAMES: u16 = 811;
+const ID_SET_RUNTIME: u16 = 811;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
@@ -934,8 +933,8 @@ impl App {
         if launch::find_game_exe(&self.project, &self.paths).is_none() {
             status.push("游戏本体未找到");
         }
-        if !self.paths.game_dir(&self.project.id).is_dir() {
-            status.push("游戏目录不存在");
+        if !self.paths.project_dir(&self.project.id).is_dir() {
+            status.push("项目目录不存在");
         }
         if status.is_empty() {
             self.status = "检查通过，可以尝试启动。".into();
@@ -948,14 +947,8 @@ impl App {
     fn sync_launch(&mut self) {
         let template = widgets::get_text(widgets::child(self.hwnd, ID_TEMPLATE_EDIT));
         let extra = widgets::get_text(widgets::child(self.hwnd, ID_EXTRA_ARGS_EDIT));
-        let workdir_index = widgets::combo_index(widgets::child(self.hwnd, ID_WORKDIR_COMBO));
         self.state.arguments_template = template;
         self.state.extra_args = extra;
-        self.state.working_directory = if workdir_index == 1 {
-            "game".into()
-        } else {
-            "runtime".into()
-        };
     }
 
     fn save_state(&mut self, message: &str) {
@@ -1152,10 +1145,11 @@ impl App {
         self.add(subtitle);
 
         let group = widgets::group(
-            self.hwnd, self.instance, "运行库与游戏", 24, 147, 1132, 170, 0, self.fonts.bold,
+            self.hwnd, self.instance, "项目目录", 24, 147, 1132, 170, 0, self.fonts.bold,
         );
         self.add(group);
 
+        let project_dir = self.paths.project_dir(&self.project.id);
         let runtime_text = launch::find_runtime(&self.project, &self.paths)
             .map(|path| path.display().to_string())
             .unwrap_or_else(|| {
@@ -1166,15 +1160,15 @@ impl App {
                     .first()
                     .cloned()
                     .unwrap_or_else(|| "victory.exe".into());
-                format!("{}\u{FF08}未找到\u{FF09}", self.paths.base.join(name).display())
+                format!("{}\u{FF08}未找到\u{FF09}", project_dir.join(name).display())
             });
-        let game_dir_text = self.paths.game_dir(&self.project.id).display().to_string();
+        let project_dir_text = project_dir.display().to_string();
         let game_exe_text = launch::find_game_exe(&self.project, &self.paths)
             .map(|path| path.display().to_string())
-            .unwrap_or_else(|| "未检测到（把游戏放进 games\\<项目ID>）".into());
+            .unwrap_or_else(|| "未检测到（把游戏放进 runtime\\<项目ID>）".into());
         for (text, y, value) in [
-            ("运行库", 186, runtime_text),
-            ("游戏目录", 220, game_dir_text),
+            ("项目目录", 186, project_dir_text.clone()),
+            ("运行库", 220, runtime_text),
             ("游戏本体", 254, game_exe_text),
         ] {
             let label = widgets::label(
@@ -1189,7 +1183,7 @@ impl App {
         let note = widgets::label(
             self.hwnd,
             self.instance,
-            "目录固定在 exe 所在文件夹，不再手动指定；运行时只读取这里。",
+            "每个项目使用 runtime\\<项目ID> 独立目录；运行库和游戏本体都放在这里，切换项目不会串目录。",
             40,
             286,
             1080,
@@ -1234,28 +1228,25 @@ impl App {
             self.hwnd, self.instance, "工作目录", 40, 462, 100, 20, self.fonts.ui,
         );
         self.add(workdir_label);
-        let workdir_combo = widgets::combo(
-            self.hwnd, self.instance, 40, 482, 160, 200, ID_WORKDIR_COMBO, self.fonts.ui,
+        let workdir_value = widgets::label(
+            self.hwnd,
+            self.instance,
+            &shorten_path(&project_dir_text, 82),
+            136,
+            462,
+            950,
+            20,
+            self.fonts.ui,
         );
-        widgets::combo_add(workdir_combo, "运行库目录");
-        widgets::combo_add(workdir_combo, "游戏目录");
-        widgets::combo_select(
-            workdir_combo,
-            if self.state.working_directory.eq_ignore_ascii_case("game") {
-                1
-            } else {
-                0
-            },
-        );
-        self.add(workdir_combo);
+        self.add(workdir_value);
         let workdir_note = widgets::label(
             self.hwnd,
             self.instance,
-            "只在程序目录内选择运行库或游戏目录，不再填写自定义路径。",
-            210,
+            "固定为当前项目目录；切换项目会自动切换到对应的 runtime\\<项目ID>。",
+            40,
             482,
-            820,
-            27,
+            1000,
+            20,
             self.fonts.ui,
         );
         self.add(workdir_note);
@@ -1680,7 +1671,7 @@ impl App {
         );
         self.add(title);
         let subtitle = widgets::label(
-            self.hwnd, self.instance, "扫描游戏目录 logs 与启动器 log；只显示选中文件的末尾内容。",
+            self.hwnd, self.instance, "扫描项目目录 logs 与启动器 log；只显示选中文件的末尾内容。",
             36, 112, 1100, 24, self.fonts.ui,
         );
         self.add(subtitle);
@@ -1757,8 +1748,8 @@ impl App {
             ("程序目录", self.paths.base.display().to_string(), 176),
             ("数据目录", self.paths.data.display().to_string(), 208),
             ("日志目录", self.paths.log.display().to_string(), 240),
-            ("游戏目录", self.paths.game_dir(&self.project.id).display().to_string(), 272),
-            ("运行库目录", self.paths.data.join("runtime").display().to_string(), 304),
+            ("项目根目录", self.paths.runtime.display().to_string(), 272),
+            ("当前项目目录", self.paths.project_dir(&self.project.id).display().to_string(), 304),
         ];
         for (label_text, value, y) in lines {
             let label = widgets::label(
@@ -1780,7 +1771,7 @@ impl App {
         let note = widgets::label(
             self.hwnd,
             self.instance,
-            "游戏放在 games\\<项目ID>，运行库 victory.exe 放在程序目录；启动器会自动识别。",
+            "每个项目一个独立文件夹：runtime\\<项目ID>\\victory.exe 与游戏本体放在同一目录。",
             40,
             342,
             1080,
@@ -1794,11 +1785,11 @@ impl App {
             self.fonts.ui,
         );
         self.add(data);
-        let games = widgets::button(
-            self.hwnd, self.instance, "打开游戏目录", 182, 452, 130, 32, ID_SET_GAMES,
+        let project_dir = widgets::button(
+            self.hwnd, self.instance, "打开项目目录", 182, 452, 130, 32, ID_SET_RUNTIME,
             self.fonts.ui,
         );
-        self.add(games);
+        self.add(project_dir);
         let about = widgets::button(
             self.hwnd, self.instance, "关于", 324, 452, 100, 32, ID_SET_ABOUT,
             self.fonts.ui,
@@ -2283,7 +2274,7 @@ impl App {
                 self.navigate(Page::Logs);
             }
             ID_LOGS_OPEN => {
-                let game_logs = self.paths.game_dir(&self.project.id).join("logs");
+                let game_logs = self.paths.project_dir(&self.project.id).join("logs");
                 let dir = if game_logs.is_dir() {
                     game_logs
                 } else {
@@ -2298,7 +2289,7 @@ impl App {
     fn command_settings(&mut self, id: u16) {
         match id {
             ID_SET_DATA => open_path(self.hwnd, &self.paths.data),
-            ID_SET_GAMES => open_path(self.hwnd, &self.paths.games),
+            ID_SET_RUNTIME => open_path(self.hwnd, &self.paths.project_dir(&self.project.id)),
             ID_SET_ABOUT => about_box(self.hwnd),
             _ => {}
         }
@@ -2387,7 +2378,7 @@ impl App {
 fn scan_logs(app: &App) -> Vec<PathBuf> {
     let mut files = Vec::new();
     let mut roots = vec![app.paths.log.clone()];
-    roots.push(app.paths.game_dir(&app.project.id).join("logs"));
+    roots.push(app.paths.project_dir(&app.project.id).join("logs"));
     for root in roots {
         if let Ok(entries) = std::fs::read_dir(&root) {
             let mut found: Vec<PathBuf> = entries
