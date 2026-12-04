@@ -892,10 +892,8 @@ impl App {
     fn invalidate_all(&self) {
         unsafe {
             let _ = windows::Win32::Graphics::Gdi::InvalidateRect(self.hwnd, None, true);
-            for index in 0..NAV_LABELS.len() {
-                if let Ok(hwnd) = GetDlgItem(self.hwnd, ID_NAV_BASE as i32 + index as i32) {
-                    let _ = windows::Win32::Graphics::Gdi::InvalidateRect(hwnd, None, true);
-                }
+            if let Ok(nav) = GetDlgItem(self.hwnd, ID_NAV_BASE as i32) {
+                let _ = windows::Win32::Graphics::Gdi::InvalidateRect(nav, None, true);
             }
         }
     }
@@ -1714,6 +1712,15 @@ impl App {
             .map(|path| log::read_tail(path, 512 * 1024))
             .unwrap_or_else(|| "没有找到日志文件。".into());
         widgets::set_text(text, &initial);
+        unsafe {
+            let _ = SendMessageW(
+                text,
+                0x00B1,
+                WPARAM(usize::MAX),
+                LPARAM(usize::MAX as isize),
+            );
+            let _ = SendMessageW(text, 0x00B7, WPARAM(0), LPARAM(0));
+        }
     }
 
     fn render_settings(&mut self) {
