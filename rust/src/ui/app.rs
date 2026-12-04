@@ -11,9 +11,9 @@ use windows::Win32::Foundation::{
 };
 use windows::Win32::Graphics::Gdi::{
     BeginPaint, BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, CreateFontW, CreatePen,
-    CreateSolidBrush, DeleteDC, DeleteObject, Ellipse, EndPaint, FillRect, GetTextExtentPoint32W,
-    HBRUSH, HDC, HFONT, HGDIOBJ, InvalidateRect, RedrawWindow, SelectObject, SetBkColor,
-    SetBkMode, SetTextColor, TextOutW, UpdateWindow, OPAQUE, PAINTSTRUCT, PS_SOLID,
+    CreateSolidBrush, DeleteDC, DeleteObject, Ellipse, EndPaint, FillRect, GetDC, GetTextExtentPoint32W,
+    HBRUSH, HDC, HFONT, HGDIOBJ, InvalidateRect, RedrawWindow, ReleaseDC, SelectObject,
+    SetBkColor, SetBkMode, SetTextColor, TextOutW, UpdateWindow, OPAQUE, PAINTSTRUCT, PS_SOLID,
     REDRAW_WINDOW_FLAGS, RoundRect, SRCCOPY, TRANSPARENT,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -836,6 +836,13 @@ impl App {
         }
         self.field_rects.clear();
         self.focused_field = None;
+        unsafe {
+            let hdc = GetDC(self.hwnd);
+            let mut client = RECT::default();
+            let _ = GetClientRect(self.hwnd, &mut client);
+            let _ = FillRect(hdc, &client, self.bg_brush);
+            let _ = ReleaseDC(self.hwnd, hdc);
+        }
     }
 
     fn navigate(&mut self, page: Page) {
@@ -1873,8 +1880,8 @@ impl App {
             Page::Launch => &[(24, 140, 1132, 170), (24, 326, 1132, 270)],
             Page::Projects => &[(22, 188, 744, 394), (778, 188, 380, 394)],
             Page::Update => &[(24, 146, 1132, 420)],
-            Page::Diagnostics => &[(24, 222, 1132, 374)],
-            Page::Logs => &[(24, 222, 1132, 374)],
+            Page::Diagnostics => &[(24, 196, 1132, 440)],
+            Page::Logs => &[(24, 196, 1132, 440)],
             Page::Settings => &[(24, 158, 1132, 280)],
         }
     }
