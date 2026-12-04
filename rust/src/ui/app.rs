@@ -3170,7 +3170,7 @@ unsafe extern "system" fn wnd_proc(
         if let Some(theme) = theme {
             unsafe {
                 SetBkMode(hdc, OPAQUE);
-                SetBkColor(hdc, COLORREF(theme.field));
+                SetBkColor(hdc, COLORREF(theme.field as u32));
                 SetTextColor(hdc, COLORREF(theme.text));
             }
             return LRESULT(theme.field);
