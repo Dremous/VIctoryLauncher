@@ -1068,18 +1068,13 @@ impl App {
     }
 }
 
-fn resolve_project(catalog: &Catalog, state: &State, paths: &Paths) -> Project {
+fn resolve_project(catalog: &Catalog, state: &State, _paths: &Paths) -> Project {
     let choose = |id: &str| catalog.projects.iter().find(|project| project.id == id).cloned();
     if let Some(project) = choose(&state.project_id) {
         return project;
     }
-    let runtime = launch::find_runtime(&Project::default(), paths)
-        .map(|path| path.to_string_lossy().to_lowercase())
-        .unwrap_or_default();
-    if runtime.contains("victory") {
-        if let Some(project) = choose("victory-nvidia") {
-            return project;
-        }
+    if let Some(project) = choose("victory-nvidia") {
+        return project;
     }
     catalog
         .projects
@@ -1144,7 +1139,7 @@ impl App {
             );
             self.add(label);
             let value = widgets::label(
-                self.hwnd, self.instance, &truncate(&value, 82), 136, y, 1000, 20, self.fonts.ui,
+                self.hwnd, self.instance, &shorten_path(&value, 82), 136, y, 1000, 20, self.fonts.ui,
             );
             self.add(value);
         }
@@ -1708,7 +1703,7 @@ impl App {
             let path = widgets::label(
                 self.hwnd,
                 self.instance,
-                &truncate(&value, 72),
+                &shorten_path(&value, 72),
                 148,
                 y,
                 980,
@@ -2351,6 +2346,24 @@ fn scan_logs(app: &App) -> Vec<PathBuf> {
     files.dedup();
     files.reverse();
     files
+}
+
+fn shorten_path(text: &str, limit: usize) -> String {
+    if text.chars().count() <= limit {
+        return text.to_owned();
+    }
+    let head = limit / 2;
+    let tail = limit.saturating_sub(head + 1);
+    let prefix: String = text.chars().take(head).collect();
+    let suffix: String = text
+        .chars()
+        .rev()
+        .take(tail)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect();
+    format!("{prefix}…{suffix}")
 }
 
 fn truncate(text: &str, limit: usize) -> String {
