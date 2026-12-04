@@ -1,0 +1,1908 @@
+use std::cell::RefCell;
+use std::ffi::c_void;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::thread;
+
+use windows::core::PCWSTR;
+use windows::Win32::Foundation::{
+    COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, WPARAM,
+};
+use windows::Win32::Graphics::Gdi::{
+    BeginPaint, CreateFontW, CreateSolidBrush, DeleteObject, EndPaint, FillRect,
+    GetStockObject, GetTextExtentPoint32W, HBRUSH, HFONT, HGDIOBJ, PAINTSTRUCT,
+    SelectObject, SetBkMode, SetTextColor, TextOutW, TRANSPARENT, WHITE_BRUSH,
+};
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::UI::Controls::DRAWITEMSTRUCT;
+use windows::Win32::UI::Shell::ShellExecuteW;
+use windows::Win32::UI::WindowsAndMessaging::{
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetClientRect,
+    GetDlgItem, GetMessageW, MessageBoxW, PostMessageW, PostQuitMessage,
+    RegisterClassExW, ShowWindow, TranslateMessage, UpdateWindow,
+    HMENU, MB_ICONERROR, MB_ICONINFORMATION, MB_OK, MESSAGEBOX_STYLE, MSG, SW_SHOW,
+    SW_SHOWNORMAL, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSEXW, WNDCLASS_STYLES,
+    WS_OVERLAPPEDWINDOW,
+};
+
+use crate::core::adapters::command_preview;
+use crate::core::diagnostics;
+use crate::core::launch;
+use crate::core::log;
+use crate::core::model::{Catalog, Project};
+use crate::core::paths::Paths;
+use crate::core::portwatch;
+use crate::core::state::State;
+use crate::core::system;
+use crate::core::update::{self, UpdateInfo};
+use crate::core::APP_VERSION;
+use crate::ui::widgets::{self, *};
+
+const WM_APP_CATALOG: u32 = 0x8000 + 1;
+const WM_APP_UPDATE: u32 = 0x8000 + 2;
+const WM_CREATE_MSG: u32 = 0x0001;
+const WM_PAINT_MSG: u32 = 0x000F;
+const WM_ERASEBKGND_MSG: u32 = 0x0014;
+const WM_DRAWITEM_MSG: u32 = 0x002B;
+const WM_COMMAND_MSG: u32 = 0x0111;
+const WM_CTLCOLORSTATIC_MSG: u32 = 0x0138;
+const WM_CTLCOLOREDIT_MSG: u32 = 0x0133;
+const WM_CTLCOLORLISTBOX_MSG: u32 = 0x0134;
+const WM_CTLCOLORBTN_MSG: u32 = 0x0135;
+const WM_CLOSE_MSG: u32 = 0x0010;
+const WM_DESTROY_MSG: u32 = 0x0002;
+
+const COLOR_BG: u32 = 0x00F6F4EF;
+const COLOR_CARD: u32 = 0x00FFFFFF;
+const COLOR_HEADER: u32 = 0x00241E16;
+const COLOR_NAV_ACTIVE: u32 = 0x002F6B4F;
+const COLOR_TEXT: u32 = 0x00272018;
+const COLOR_MUTED: u32 = 0x00716A5E;
+const COLOR_LIGHT: u32 = 0x00F7F3E8;
+
+const ID_NAV_BASE: u16 = 100;
+const ID_RUNTIME_EDIT: u16 = 300;
+const ID_RUNTIME_BROWSE: u16 = 301;
+const ID_GAME_DIR_EDIT: u16 = 302;
+const ID_GAME_DIR_BROWSE: u16 = 303;
+const ID_GAME_EXE_EDIT: u16 = 304;
+const ID_GAME_EXE_BROWSE: u16 = 305;
+const ID_TEMPLATE_EDIT: u16 = 306;
+const ID_TEMPLATE_RESET: u16 = 307;
+const ID_EXTRA_ARGS_EDIT: u16 = 308;
+const ID_WORKDIR_COMBO: u16 = 309;
+const ID_WORKDIR_EDIT: u16 = 310;
+const ID_WORKDIR_BROWSE: u16 = 311;
+const ID_PREVIEW_EDIT: u16 = 312;
+const ID_LAUNCH_BUTTON: u16 = 313;
+const ID_SAVE_BUTTON: u16 = 314;
+const ID_CHECK_BUTTON: u16 = 315;
+const ID_RUNTIME_AUTO: u16 = 318;
+const ID_OPEN_DATA_BUTTON: u16 = 316;
+const ID_LAUNCH_STATUS: u16 = 317;
+
+const ID_PROJECT_SEARCH: u16 = 400;
+const ID_PROJECT_FILTER: u16 = 401;
+const ID_PROJECT_REFRESH: u16 = 402;
+const ID_PROJECT_STATS: u16 = 403;
+const ID_PROJECT_LIST: u16 = 404;
+const ID_PROJECT_SELECT: u16 = 405;
+const ID_PROJECT_REPO: u16 = 406;
+const ID_PROJECT_PROOF: u16 = 407;
+const ID_PROJECT_DETAIL: u16 = 408;
+const ID_PROJECT_STATUS: u16 = 409;
+
+const ID_UPDATE_CHECK: u16 = 500;
+const ID_UPDATE_INSTALL: u16 = 501;
+const ID_UPDATE_RELEASES: u16 = 502;
+const ID_UPDATE_NOTES: u16 = 503;
+const ID_UPDATE_STATUS: u16 = 504;
+
+const ID_DIAG_GENERATE: u16 = 600;
+const ID_DIAG_EXPORT: u16 = 601;
+const ID_DIAG_DATA: u16 = 602;
+const ID_DIAG_LOG: u16 = 603;
+const ID_DIAG_REPORT: u16 = 604;
+const ID_DIAG_STATUS: u16 = 605;
+
+const ID_LOGS_COMBO: u16 = 700;
+const ID_LOGS_REFRESH: u16 = 701;
+const ID_LOGS_OPEN: u16 = 702;
+const ID_LOGS_TEXT: u16 = 703;
+const ID_LOGS_STATUS: u16 = 704;
+
+const ID_SET_RUNTIME: u16 = 800;
+const ID_SET_RUNTIME_BROWSE: u16 = 801;
+const ID_SET_GAME_DIR: u16 = 802;
+const ID_SET_GAME_DIR_BROWSE: u16 = 803;
+const ID_SET_GAME_EXE: u16 = 804;
+const ID_SET_GAME_EXE_BROWSE: u16 = 805;
+const ID_SET_SAVE: u16 = 806;
+const ID_SET_DATA: u16 = 807;
+const ID_SET_ABOUT: u16 = 808;
+const ID_SET_PATHS: u16 = 809;
+const ID_SET_STATUS: u16 = 810;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Page {
+    Launch,
+    Projects,
+    Update,
+    Diagnostics,
+    Logs,
+    Settings,
+}
+
+impl Page {
+    fn from_index(index: u16) -> Self {
+        match index {
+            0 => Page::Launch,
+            1 => Page::Projects,
+            2 => Page::Update,
+            3 => Page::Diagnostics,
+            4 => Page::Logs,
+            _ => Page::Settings,
+        }
+    }
+
+    fn index(self) -> u16 {
+        match self {
+            Page::Launch => 0,
+            Page::Projects => 1,
+            Page::Update => 2,
+            Page::Diagnostics => 3,
+            Page::Logs => 4,
+            Page::Settings => 5,
+        }
+    }
+}
+
+const NAV_LABELS: [&str; 6] = ["启动", "项目", "更新", "诊断", "日志", "设置"];
+
+#[derive(Clone, Debug)]
+enum UpdateUi {
+    Idle,
+    Checking,
+    Latest,
+    Available(UpdateInfo),
+    Downloading,
+    Failed(String),
+}
+
+impl Default for UpdateUi {
+    fn default() -> Self {
+        UpdateUi::Idle
+    }
+}
+
+#[derive(Debug)]
+enum UpdateEvent {
+    Checked(Result<Option<UpdateInfo>, String>),
+    Installed(Result<(), String>),
+}
+
+struct Fonts {
+    ui: HFONT,
+    bold: HFONT,
+    title: HFONT,
+    mono: HFONT,
+}
+
+impl Fonts {
+    unsafe fn new() -> Self {
+        let face = wide("Microsoft YaHei UI");
+        let mono_face = wide("Consolas");
+        Self {
+            ui: CreateFontW(-16, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, PCWSTR(face.as_ptr())),
+            bold: CreateFontW(-17, 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 5, 0, PCWSTR(face.as_ptr())),
+            title: CreateFontW(-28, 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 5, 0, PCWSTR(face.as_ptr())),
+            mono: CreateFontW(-15, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, PCWSTR(mono_face.as_ptr())),
+        }
+    }
+}
+
+fn wide(text: &str) -> Vec<u16> {
+    let mut wide: Vec<u16> = text.encode_utf16().collect();
+    wide.push(0);
+    wide
+}
+
+fn null_hwnd() -> HWND {
+    HWND(std::ptr::null_mut())
+}
+
+pub struct App {
+    hwnd: HWND,
+    instance: HINSTANCE,
+    paths: Paths,
+    state: State,
+    catalog: Catalog,
+    project: Project,
+    page: Page,
+    controls: Vec<HWND>,
+    fonts: Fonts,
+    bg_brush: HBRUSH,
+    card_brush: HBRUSH,
+    header_brush: HBRUSH,
+    nav_active_brush: HBRUSH,
+    white_brush: HBRUSH,
+    catalog_tx: Sender<Catalog>,
+    catalog_rx: Receiver<Catalog>,
+    catalog_running: bool,
+    update_tx: Sender<UpdateEvent>,
+    update_rx: Receiver<UpdateEvent>,
+    update_ui: UpdateUi,
+    logs: Vec<PathBuf>,
+    search: String,
+    filter: usize,
+    status: String,
+    catalog_error: String,
+}
+
+impl App {
+    unsafe fn new(hwnd: HWND) -> Self {
+        let paths = Paths::new();
+        paths.ensure();
+        let mut state = State::load(&paths.state_file());
+        let catalog = portwatch::load_cache(&paths.cache_file())
+            .unwrap_or_else(portwatch::load_snapshot);
+        let project = resolve_project(&catalog, &state, &paths);
+        if state.project_id.trim().is_empty() {
+            state.project_id = project.id.clone();
+        }
+        if state.arguments_template.trim().is_empty() {
+            state.arguments_template = project.adapter.arguments_template.clone();
+        }
+        let (catalog_tx, catalog_rx) = mpsc::channel();
+        let (update_tx, update_rx) = mpsc::channel();
+        let instance = GetModuleHandleW(PCWSTR(std::ptr::null()))
+            .map(|module| HINSTANCE(module.0))
+            .unwrap_or(HINSTANCE(std::ptr::null_mut()));
+        let fonts = Fonts::new();
+        let bg_brush = CreateSolidBrush(COLORREF(COLOR_BG));
+        let card_brush = CreateSolidBrush(COLORREF(COLOR_CARD));
+        let header_brush = CreateSolidBrush(COLORREF(COLOR_HEADER));
+        let nav_active_brush = CreateSolidBrush(COLORREF(COLOR_NAV_ACTIVE));
+        let white_brush = HBRUSH(GetStockObject(WHITE_BRUSH).0);
+        let catalog_error = catalog.error.clone();
+
+        Self {
+            hwnd,
+            instance,
+            paths,
+            state,
+            catalog,
+            project,
+            page: Page::Launch,
+            controls: Vec::new(),
+            fonts,
+            bg_brush,
+            card_brush,
+            header_brush,
+            nav_active_brush,
+            white_brush,
+            catalog_tx,
+            catalog_rx,
+            catalog_running: false,
+            update_tx,
+            update_rx,
+            update_ui: UpdateUi::Idle,
+            logs: Vec::new(),
+            search: String::new(),
+            filter: 0,
+            status: String::from("就绪"),
+            catalog_error,
+        }
+    }
+
+    fn add(&mut self, hwnd: HWND) {
+        if !hwnd.0.is_null() {
+            self.controls.push(hwnd);
+        }
+    }
+
+    fn create_nav(&mut self) {
+        for (index, label) in NAV_LABELS.iter().enumerate() {
+            let hwnd = widgets::control(
+                self.hwnd,
+                self.instance,
+                "BUTTON",
+                label,
+                WS_CHILD_VISIBLE | WS_TABSTOP | 0x0000_000B,
+                300 + index as i32 * 118,
+                14,
+                106,
+                36,
+                ID_NAV_BASE + index as u16,
+                self.fonts.bold,
+            );
+            self.add(hwnd);
+        }
+    }
+
+    fn destroy_page(&mut self) {
+        for hwnd in self.controls.drain(..) {
+            unsafe {
+                let _ = DestroyWindow(hwnd);
+            }
+        }
+    }
+
+    fn navigate(&mut self, page: Page) {
+        self.page = page;
+        self.destroy_page();
+        match page {
+            Page::Launch => self.render_launch(),
+            Page::Projects => self.render_projects(),
+            Page::Update => self.render_update(),
+            Page::Diagnostics => self.render_diagnostics(),
+            Page::Logs => self.render_logs(),
+            Page::Settings => self.render_settings(),
+        }
+        self.invalidate_all();
+    }
+
+    fn invalidate_all(&self) {
+        unsafe {
+            let _ = windows::Win32::Graphics::Gdi::InvalidateRect(self.hwnd, None, true);
+            for index in 0..NAV_LABELS.len() {
+                if let Ok(hwnd) = GetDlgItem(self.hwnd, ID_NAV_BASE as i32 + index as i32) {
+                    let _ = windows::Win32::Graphics::Gdi::InvalidateRect(hwnd, None, true);
+                }
+            }
+        }
+    }
+
+    fn refresh_checks(&mut self) {
+        self.sync_launch();
+        let preview = launch::command_line(&self.state, &self.project, &self.paths)
+            .map(|(line, _)| line)
+            .unwrap_or_else(|error| format!("⚠ {error}"));
+        widgets::set_text(widgets::child(self.hwnd, ID_PREVIEW_EDIT), &preview);
+        self.catalog_error = self.catalog.error.clone();
+        let mut status = Vec::new();
+        if launch::find_runtime(&self.state, &self.project, &self.paths).is_none() {
+            status.push("运行库未找到");
+        }
+        if launch::find_game_exe(&self.state, &self.project).is_none() {
+            status.push("游戏本体未找到");
+        }
+        if !Path::new(&self.state.game_dir).is_dir() {
+            status.push("游戏目录不存在");
+        }
+        if status.is_empty() {
+            self.status = "检查通过，可以尝试启动。".into();
+        } else {
+            self.status = status.join("；");
+        }
+        widgets::set_text(widgets::child(self.hwnd, ID_LAUNCH_STATUS), &self.status);
+    }
+
+    fn sync_launch(&mut self) {
+        let runtime = widgets::get_text(widgets::child(self.hwnd, ID_RUNTIME_EDIT));
+        let game_dir = widgets::get_text(widgets::child(self.hwnd, ID_GAME_DIR_EDIT));
+        let game_exe = widgets::get_text(widgets::child(self.hwnd, ID_GAME_EXE_EDIT));
+        let template = widgets::get_text(widgets::child(self.hwnd, ID_TEMPLATE_EDIT));
+        let extra = widgets::get_text(widgets::child(self.hwnd, ID_EXTRA_ARGS_EDIT));
+        let workdir_edit = widgets::get_text(widgets::child(self.hwnd, ID_WORKDIR_EDIT));
+        let workdir_index = widgets::combo_index(widgets::child(self.hwnd, ID_WORKDIR_COMBO));
+        self.state.runtime_path = runtime;
+        self.state.game_dir = game_dir;
+        self.state.game_exe = game_exe;
+        self.state.arguments_template = template;
+        self.state.extra_args = extra;
+        self.state.working_directory = match workdir_index {
+            1 => "game".into(),
+            2 => {
+                if workdir_edit.trim().is_empty() {
+                    "runtime".into()
+                } else {
+                    workdir_edit
+                }
+            }
+            _ => "runtime".into(),
+        };
+    }
+
+    fn save_state(&mut self, message: &str) {
+        match self.state.save(&self.paths.state_file()) {
+            Ok(()) => {
+                log::info("状态已保存");
+                self.status = message.into();
+            }
+            Err(error) => {
+                self.status = error.clone();
+                log::error(&error);
+            }
+        }
+    }
+
+    fn start_catalog_refresh(&mut self) {
+        if self.catalog_running {
+            return;
+        }
+        self.catalog_running = true;
+        self.status = "正在刷新 PortWatch 数据…".into();
+        let tx = self.catalog_tx.clone();
+        let cache = self.paths.cache_file();
+        let hwnd_raw = self.hwnd.0 as isize;
+        thread::spawn(move || {
+            let catalog = portwatch::fetch_catalog(&cache);
+            let _ = tx.send(catalog);
+            unsafe {
+                let hwnd = HWND(hwnd_raw as *mut c_void);
+                let _ = PostMessageW(hwnd, WM_APP_CATALOG, WPARAM(0), LPARAM(0));
+            }
+        });
+    }
+
+    fn poll_catalog(&mut self) {
+        let mut latest = None;
+        while let Ok(catalog) = self.catalog_rx.try_recv() {
+            latest = Some(catalog);
+        }
+        self.catalog_running = false;
+        if let Some(catalog) = latest {
+            if !catalog.projects.is_empty() {
+                self.catalog_error = catalog.error.clone();
+                self.catalog = catalog;
+                let catalog = self.catalog.clone();
+                let state = self.state.clone();
+                self.project = resolve_project(&catalog, &state, &self.paths);
+                self.state.project_id = self.project.id.clone();
+                if !self.state.custom_arguments {
+                    self.state.arguments_template = self.project.adapter.arguments_template.clone();
+                }
+                self.status = format!(
+                    "PortWatch 数据已更新：{} 个项目（{}）。",
+                    self.catalog.projects.len(),
+                    self.catalog.source
+                );
+                self.save_state("状态已保存");
+                if self.page == Page::Projects {
+                    self.render_projects();
+                    self.invalidate_all();
+                } else {
+                    unsafe {
+                        let _ = windows::Win32::Graphics::Gdi::InvalidateRect(self.hwnd, None, true);
+                    }
+                }
+            } else {
+                self.catalog_error = catalog.error.clone();
+                self.status = if catalog.error.is_empty() {
+                    "PortWatch 数据为空。".into()
+                } else {
+                    catalog.error
+                };
+            }
+        }
+    }
+
+    fn check_update(&mut self) {
+        if matches!(self.update_ui, UpdateUi::Checking | UpdateUi::Downloading) {
+            return;
+        }
+        self.update_ui = UpdateUi::Checking;
+        self.render_update();
+        self.invalidate_all();
+        let tx = self.update_tx.clone();
+        let hwnd_raw = self.hwnd.0 as isize;
+        thread::spawn(move || {
+            let result = update::check_update();
+            let _ = tx.send(UpdateEvent::Checked(result));
+            unsafe {
+                let hwnd = HWND(hwnd_raw as *mut c_void);
+                let _ = PostMessageW(hwnd, WM_APP_UPDATE, WPARAM(0), LPARAM(0));
+            }
+        });
+    }
+
+    fn poll_update(&mut self) {
+        let mut events = Vec::new();
+        while let Ok(event) = self.update_rx.try_recv() {
+            events.push(event);
+        }
+        for event in events {
+            match event {
+                UpdateEvent::Checked(Ok(Some(info))) => {
+                    self.update_ui = UpdateUi::Available(info);
+                }
+                UpdateEvent::Checked(Ok(None)) => {
+                    self.update_ui = UpdateUi::Latest;
+                }
+                UpdateEvent::Checked(Err(error)) => {
+                    log::warn(&error);
+                    self.update_ui = UpdateUi::Failed(error);
+                }
+                UpdateEvent::Installed(Ok(())) => {
+                    self.status = "新版本已启动，正在退出旧版本…".into();
+                    unsafe {
+                        PostQuitMessage(0);
+                    }
+                }
+                UpdateEvent::Installed(Err(error)) => {
+                    log::error(&error);
+                    self.update_ui = UpdateUi::Failed(error);
+                }
+            }
+        }
+        if self.page == Page::Update {
+            self.render_update();
+            self.invalidate_all();
+        }
+    }
+
+    fn start_install(&mut self, info: UpdateInfo) {
+        self.update_ui = UpdateUi::Downloading;
+        self.render_update();
+        self.invalidate_all();
+        let tx = self.update_tx.clone();
+        let hwnd_raw = self.hwnd.0 as isize;
+        let dir = self.paths.update.clone();
+        thread::spawn(move || {
+            let result = update::download_and_verify(&info, &dir)
+                .and_then(|path| update::install_and_restart(&path));
+            let _ = tx.send(UpdateEvent::Installed(result));
+            unsafe {
+                let hwnd = HWND(hwnd_raw as *mut c_void);
+                let _ = PostMessageW(hwnd, WM_APP_UPDATE, WPARAM(0), LPARAM(0));
+            }
+        });
+    }
+}
+
+fn resolve_project(catalog: &Catalog, state: &State, paths: &Paths) -> Project {
+    let choose = |id: &str| catalog.projects.iter().find(|project| project.id == id).cloned();
+    if let Some(project) = choose(&state.project_id) {
+        return project;
+    }
+    let runtime = launch::find_runtime(state, &Project::default(), paths)
+        .map(|path| path.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    let inferred = if runtime.contains("kelvaroq") {
+        "kelvaroq"
+    } else if runtime.contains("xcl") {
+        "xcl"
+    } else if runtime.contains("percyscarlett") {
+        "percyscarlett"
+    } else if runtime.contains("victory") {
+        "victory-nvidia"
+    } else {
+        ""
+    };
+    if let Some(project) = choose(inferred) {
+        return project;
+    }
+    catalog
+        .projects
+        .iter()
+        .find(|project| project.score.playable && project.status == "公开")
+        .or_else(|| catalog.projects.first())
+        .cloned()
+        .unwrap_or_else(|| Project {
+            id: "custom".into(),
+            name: "自定义项目".into(),
+            adapter: crate::core::adapters::Adapter::custom(),
+            ..Project::default()
+        })
+}
+
+impl App {
+    fn render_launch(&mut self) {
+        let title = widgets::label(
+            self.hwnd, self.instance, "启动", 24, 82, 600, 34, self.fonts.title,
+        );
+        self.add(title);
+        let subtitle = format!(
+            "{} · {} · 评分 {:.1} · {}",
+            self.project.name,
+            self.project.adapter.label,
+            self.project.score.score,
+            self.project.score.reached_label
+        );
+        let subtitle = widgets::label(
+            self.hwnd, self.instance, &subtitle, 24, 112, 1100, 24, self.fonts.ui,
+        );
+        self.add(subtitle);
+
+        let group = widgets::group(
+            self.hwnd, self.instance, "运行库与游戏", 24, 140, 1132, 170, 0, self.fonts.bold,
+        );
+        self.add(group);
+
+        for (text, y) in [("运行库", 164), ("游戏目录", 198), ("游戏本体", 232)] {
+            let label = widgets::label(self.hwnd, self.instance, text, 40, y, 100, 20, self.fonts.ui);
+            self.add(label);
+        }
+
+        let runtime_text = launch::find_runtime(&self.state, &self.project, &self.paths)
+            .map(|path| path.display().to_string())
+            .unwrap_or_else(|| self.state.runtime_path.clone());
+        let runtime_edit = widgets::edit(
+            self.hwnd, self.instance, &runtime_text, 40, 182, 900, 27, ID_RUNTIME_EDIT,
+            self.fonts.ui, false, false,
+        );
+        self.add(runtime_edit);
+        let runtime_browse = widgets::button(
+            self.hwnd, self.instance, "浏览", 952, 182, 80, 27, ID_RUNTIME_BROWSE, self.fonts.ui,
+        );
+        self.add(runtime_browse);
+        let runtime_check = widgets::button(
+            self.hwnd, self.instance, "自动检测", 1040, 182, 96, 27, ID_RUNTIME_AUTO, self.fonts.ui,
+        );
+        self.add(runtime_check);
+
+        let game_dir_edit = widgets::edit(
+            self.hwnd, self.instance, &self.state.game_dir, 40, 216, 900, 27,
+            ID_GAME_DIR_EDIT, self.fonts.ui, false, false,
+        );
+        self.add(game_dir_edit);
+        let game_dir_browse = widgets::button(
+            self.hwnd, self.instance, "浏览", 952, 216, 80, 27, ID_GAME_DIR_BROWSE, self.fonts.ui,
+        );
+        self.add(game_dir_browse);
+
+        let game_exe_text = launch::find_game_exe(&self.state, &self.project)
+            .map(|path| path.display().to_string())
+            .unwrap_or_else(|| self.state.game_exe.clone());
+        let game_exe_edit = widgets::edit(
+            self.hwnd, self.instance, &game_exe_text, 40, 250, 900, 27, ID_GAME_EXE_EDIT,
+            self.fonts.ui, false, false,
+        );
+        self.add(game_exe_edit);
+        let game_exe_browse = widgets::button(
+            self.hwnd, self.instance, "浏览", 952, 250, 80, 27, ID_GAME_EXE_BROWSE, self.fonts.ui,
+        );
+        self.add(game_exe_browse);
+
+        let params_group = widgets::group(
+            self.hwnd, self.instance, "启动参数", 24, 326, 1132, 270, 0, self.fonts.bold,
+        );
+        self.add(params_group);
+
+        let template_label = widgets::label(
+            self.hwnd, self.instance, "参数模板（占位符：{gameDir} {gameExe} {gameName} {projectId} {projectName}）",
+            40, 350, 760, 20, self.fonts.ui,
+        );
+        self.add(template_label);
+        let template_edit = widgets::edit(
+            self.hwnd, self.instance, &self.state.arguments_template, 40, 370, 880, 27,
+            ID_TEMPLATE_EDIT, self.fonts.mono, false, false,
+        );
+        self.add(template_edit);
+        let template_reset = widgets::button(
+            self.hwnd, self.instance, "套用内置模板", 930, 370, 120, 27, ID_TEMPLATE_RESET,
+            self.fonts.ui,
+        );
+        self.add(template_reset);
+
+        let extra_label = widgets::label(
+            self.hwnd, self.instance, "附加参数（额外追加，按 Windows 命令行规则拆分）",
+            40, 406, 700, 20, self.fonts.ui,
+        );
+        self.add(extra_label);
+        let extra_edit = widgets::edit(
+            self.hwnd, self.instance, &self.state.extra_args, 40, 426, 1010, 27,
+            ID_EXTRA_ARGS_EDIT, self.fonts.mono, false, false,
+        );
+        self.add(extra_edit);
+
+        let workdir_label = widgets::label(
+            self.hwnd, self.instance, "工作目录", 40, 462, 100, 20, self.fonts.ui,
+        );
+        self.add(workdir_label);
+        let workdir_combo = widgets::combo(
+            self.hwnd, self.instance, 40, 482, 160, 200, ID_WORKDIR_COMBO, self.fonts.ui,
+        );
+        widgets::combo_add(workdir_combo, "运行库目录");
+        widgets::combo_add(workdir_combo, "游戏目录");
+        widgets::combo_add(workdir_combo, "自定义");
+        widgets::combo_select(
+            workdir_combo,
+            if self.state.working_directory.eq_ignore_ascii_case("game") {
+                1
+            } else if self.state.working_directory.eq_ignore_ascii_case("runtime") {
+                0
+            } else {
+                2
+            },
+        );
+        self.add(workdir_combo);
+        let workdir_text = if self.state.working_directory.eq_ignore_ascii_case("game")
+            || self.state.working_directory.eq_ignore_ascii_case("runtime")
+        {
+            String::new()
+        } else {
+            self.state.working_directory.clone()
+        };
+        let workdir_edit = widgets::edit(
+            self.hwnd, self.instance, &workdir_text, 210, 482, 780, 27,
+            ID_WORKDIR_EDIT, self.fonts.ui, false, false,
+        );
+        self.add(workdir_edit);
+        let workdir_browse = widgets::button(
+            self.hwnd, self.instance, "浏览", 1000, 482, 80, 27, ID_WORKDIR_BROWSE, self.fonts.ui,
+        );
+        self.add(workdir_browse);
+
+        let preview_label = widgets::label(
+            self.hwnd, self.instance, "命令预览", 40, 518, 200, 20, self.fonts.ui,
+        );
+        self.add(preview_label);
+        let preview = launch::command_line(&self.state, &self.project, &self.paths)
+            .map(|(line, _)| line)
+            .unwrap_or_else(|error| format!("⚠ {error}"));
+        let preview_edit = widgets::edit(
+            self.hwnd, self.instance, &preview, 40, 538, 1010, 48, ID_PREVIEW_EDIT,
+            self.fonts.mono, true, true,
+        );
+        self.add(preview_edit);
+
+        let launch_button = widgets::button(
+            self.hwnd, self.instance, "启动游戏", 40, 618, 160, 34, ID_LAUNCH_BUTTON,
+            self.fonts.bold,
+        );
+        self.add(launch_button);
+        let save_button = widgets::button(
+            self.hwnd, self.instance, "保存配置", 212, 618, 110, 34, ID_SAVE_BUTTON, self.fonts.ui,
+        );
+        self.add(save_button);
+        let check_button = widgets::button(
+            self.hwnd, self.instance, "刷新检查", 334, 618, 110, 34, ID_CHECK_BUTTON, self.fonts.ui,
+        );
+        self.add(check_button);
+        let data_button = widgets::button(
+            self.hwnd, self.instance, "打开数据目录", 456, 618, 130, 34, ID_OPEN_DATA_BUTTON,
+            self.fonts.ui,
+        );
+        self.add(data_button);
+
+        let status = widgets::label(
+            self.hwnd, self.instance, &self.status, 40, 668, 1100, 46, self.fonts.ui,
+        );
+        self.add(status);
+    }
+
+    fn render_projects(&mut self) {
+        let title = widgets::label(
+            self.hwnd, self.instance, "项目库", 24, 82, 600, 34, self.fonts.title,
+        );
+        self.add(title);
+        let subtitle = widgets::label(
+            self.hwnd, self.instance, "PortWatch 的 45 个项目；评分与可游玩度只用于筛选，不代表可以在当前机器上运行。",
+            24, 112, 1100, 24, self.fonts.ui,
+        );
+        self.add(subtitle);
+
+        let search = widgets::edit(
+            self.hwnd, self.instance, &self.search, 24, 148, 330, 28, ID_PROJECT_SEARCH,
+            self.fonts.ui, false, false,
+        );
+        self.add(search);
+        let filter = widgets::combo(
+            self.hwnd, self.instance, 366, 148, 180, 180, ID_PROJECT_FILTER, self.fonts.ui,
+        );
+        for item in ["全部项目", "可游玩", "公开", "已下架"] {
+            widgets::combo_add(filter, item);
+        }
+        widgets::combo_select(filter, self.filter as i32);
+        self.add(filter);
+        let refresh = widgets::button(
+            self.hwnd, self.instance, "刷新数据", 558, 148, 100, 28, ID_PROJECT_REFRESH,
+            self.fonts.ui,
+        );
+        self.add(refresh);
+        let stats = widgets::label(
+            self.hwnd, self.instance, &self.project_stats(), 674, 152, 480, 24, self.fonts.ui,
+        );
+        self.add(stats);
+
+        let list = widgets::listbox(
+            self.hwnd, self.instance, 24, 190, 740, 390, ID_PROJECT_LIST, self.fonts.mono,
+        );
+        self.add(list);
+        self.fill_project_list();
+
+        let select = widgets::button(
+            self.hwnd, self.instance, "选为当前项目", 24, 590, 150, 30, ID_PROJECT_SELECT,
+            self.fonts.ui,
+        );
+        self.add(select);
+        let repo = widgets::button(
+            self.hwnd, self.instance, "打开仓库", 186, 590, 120, 30, ID_PROJECT_REPO, self.fonts.ui,
+        );
+        self.add(repo);
+        let proof = widgets::button(
+            self.hwnd, self.instance, "打开证据", 318, 590, 120, 30, ID_PROJECT_PROOF, self.fonts.ui,
+        );
+        self.add(proof);
+
+        let detail = widgets::edit(
+            self.hwnd, self.instance, &self.project_detail(), 780, 190, 376, 390,
+            ID_PROJECT_DETAIL, self.fonts.ui, true, true,
+        );
+        self.add(detail);
+
+        let status = widgets::label(
+            self.hwnd, self.instance, &self.status, 24, 664, 1100, 40, self.fonts.ui,
+        );
+        self.add(status);
+    }
+
+    fn project_stats(&self) -> String {
+        let playable = self.catalog.projects.iter().filter(|project| project.score.playable).count();
+        let nuked = self.catalog.projects.iter().filter(|project| project.status == "已下架").count();
+        format!(
+            "{} 个项目 · {} 可游玩 · {} 已下架 · {}",
+            self.catalog.projects.len(),
+            playable,
+            nuked,
+            self.catalog.source
+        )
+    }
+
+    fn filtered_indices(&self) -> Vec<usize> {
+        let needle = self.search.trim().to_lowercase();
+        self.catalog
+            .projects
+            .iter()
+            .enumerate()
+            .filter(|(_, project)| {
+                let matches_text = needle.is_empty()
+                    || project.name.to_lowercase().contains(&needle)
+                    || project.id.to_lowercase().contains(&needle)
+                    || project.summary.to_lowercase().contains(&needle);
+                let matches_filter = match self.filter {
+                    1 => project.score.playable,
+                    2 => project.status == "公开",
+                    3 => project.status == "已下架",
+                    _ => true,
+                };
+                matches_text && matches_filter
+            })
+            .map(|(index, _)| index)
+            .collect()
+    }
+
+    fn fill_project_list(&mut self) {
+        let list = widgets::child(self.hwnd, ID_PROJECT_LIST);
+        if list.0.is_null() {
+            return;
+        }
+        widgets::list_clear(list);
+        let indices = self.filtered_indices();
+        for index in &indices {
+            let project = &self.catalog.projects[*index];
+            let row = format!(
+                "{:>4.1}  {:<24} {:<6} {:<8} {}",
+                project.score.score,
+                truncate(&project.name, 24),
+                truncate(&project.score.reached_label, 6),
+                project.status,
+                truncate(&project.adapter.label, 20)
+            );
+            widgets::list_add(list, &row);
+        }
+        if let Some(position) = self
+            .catalog
+            .projects
+            .iter()
+            .position(|project| project.id == self.project.id)
+            .and_then(|index| indices.iter().position(|candidate| *candidate == index))
+        {
+            widgets::list_select(list, position as i32);
+        }
+        unsafe {
+            if let Ok(stats) = GetDlgItem(self.hwnd, ID_PROJECT_STATS as i32) {
+                widgets::set_text(stats, &self.project_stats());
+            }
+        }
+    }
+
+    fn project_detail(&self) -> String {
+        let mut detail = String::new();
+        detail.push_str(&format!("{}\r\n{}\r\n", self.project.name, self.project.id));
+        detail.push_str(&format!("状态：{}\r\n", self.project.status));
+        detail.push_str(&format!("评分：{:.1} / {}\r\n", self.project.score.score, self.project.score.reached_label));
+        detail.push_str(&format!("可游玩：{}\r\n", if self.project.score.playable { "是" } else { "否" }));
+        detail.push_str(&format!("适配器：{}\r\n", self.project.adapter.label));
+        detail.push_str(&format!("仓库：{}\r\n", if self.project.repo.is_empty() { "无" } else { self.project.repo.as_str() }));
+        detail.push_str(&format!("GPU：{}\r\n", self.project.gpu.join(", ")));
+        detail.push_str(&format!("分支依据：{}\r\n", self.project.based_on.join(", ")));
+        detail.push_str("\r\n");
+        detail.push_str(&self.project.summary);
+        detail.push_str("\r\n\r\n");
+        if !self.project.highlights.is_empty() {
+            detail.push_str("亮点：\r\n");
+            for item in &self.project.highlights {
+                detail.push_str(&format!("· {item}\r\n"));
+            }
+        }
+        if !self.project.blockers.is_empty() {
+            detail.push_str("阻塞：\r\n");
+            for item in &self.project.blockers {
+                detail.push_str(&format!("· {item}\r\n"));
+            }
+        }
+        if !self.project.status_detail.is_empty() {
+            detail.push_str(&format!("\r\n状态说明：{}\r\n", self.project.status_detail));
+        }
+        detail
+    }
+
+    fn select_current_project(&mut self) {
+        let list = widgets::child(self.hwnd, ID_PROJECT_LIST);
+        let index = widgets::list_index(list);
+        if index < 0 {
+            return;
+        }
+        let indices = self.filtered_indices();
+        if let Some(project_index) = indices.get(index as usize) {
+            let project = self.catalog.projects[*project_index].clone();
+            self.project = project;
+            self.state.project_id = self.project.id.clone();
+            if !self.state.custom_arguments {
+                self.state.arguments_template = self.project.adapter.arguments_template.clone();
+            }
+            self.save_state("已切换当前项目。");
+            unsafe {
+                if let Ok(detail) = GetDlgItem(self.hwnd, ID_PROJECT_DETAIL as i32) {
+                    widgets::set_text(detail, &self.project_detail());
+                }
+                if let Ok(status) = GetDlgItem(self.hwnd, ID_PROJECT_STATUS as i32) {
+                    widgets::set_text(status, &self.status);
+                }
+            }
+            self.invalidate_all();
+        }
+    }
+
+    fn open_project_repo(&self) {
+        if let Some(url) = self.project.repo_url() {
+            open_url(&url);
+        } else {
+            info_box(self.hwnd, "仓库", "这个项目没有公开仓库。");
+        }
+    }
+
+    fn open_project_proof(&self) {
+        if !self.project.proof_url.is_empty() {
+            open_url(&self.project.proof_url);
+        } else {
+            info_box(self.hwnd, "证据", "这个项目没有登记可打开的证据链接。");
+        }
+    }
+
+    fn render_update(&mut self) {
+        let title = widgets::label(
+            self.hwnd, self.instance, "更新", 24, 82, 600, 34, self.fonts.title,
+        );
+        self.add(title);
+        let subtitle = widgets::label(
+            self.hwnd, self.instance, &format!("当前版本 {APP_VERSION}；只接受 rust-v* 发布，避免误装 C++ 版资产。"),
+            24, 112, 1100, 24, self.fonts.ui,
+        );
+        self.add(subtitle);
+
+        let current = widgets::label(
+            self.hwnd,
+            self.instance,
+            &format!("VI Port Launcher {APP_VERSION}"),
+            40,
+            160,
+            400,
+            30,
+            self.fonts.bold,
+        );
+        self.add(current);
+
+        let check = widgets::button(
+            self.hwnd, self.instance, "检查更新", 40, 204, 120, 32, ID_UPDATE_CHECK,
+            self.fonts.ui,
+        );
+        self.add(check);
+        let install = widgets::button(
+            self.hwnd, self.instance, "下载并安装", 174, 204, 140, 32, ID_UPDATE_INSTALL,
+            self.fonts.ui,
+        );
+        self.add(install);
+        let releases = widgets::button(
+            self.hwnd, self.instance, "打开 Releases", 328, 204, 140, 32, ID_UPDATE_RELEASES,
+            self.fonts.ui,
+        );
+        self.add(releases);
+
+        let notes = widgets::edit(
+            self.hwnd, self.instance, &self.update_text(), 40, 254, 1100, 300,
+            ID_UPDATE_NOTES, self.fonts.ui, true, true,
+        );
+        self.add(notes);
+
+        let status = widgets::label(
+            self.hwnd, self.instance, &self.status, 40, 570, 1100, 80, self.fonts.ui,
+        );
+        self.add(status);
+
+    }
+
+    fn update_text(&self) -> String {
+        match &self.update_ui {
+            UpdateUi::Idle => "尚未检查更新。".into(),
+            UpdateUi::Checking => "正在检查 GitHub Releases…".into(),
+            UpdateUi::Latest => "已是最新版本。".into(),
+            UpdateUi::Available(info) => format!(
+                "发现新版本：{}（{}）\r\n资产：{}\r\n大小：{:.1} MB\r\nSHA-256：{}\r\n\r\n{}",
+                info.tag,
+                info.version,
+                info.asset_name,
+                info.size as f64 / 1024.0 / 1024.0,
+                if info.digest.is_empty() { "发布页未提供 digest，安装会被拒绝。" } else { info.digest.as_str() },
+                info.notes
+            ),
+            UpdateUi::Downloading => "正在下载更新并校验 SHA-256…\r\n完成后会替换当前 exe 并重启。".into(),
+            UpdateUi::Failed(error) => format!("更新失败：\r\n{error}"),
+        }
+    }
+
+    fn render_diagnostics(&mut self) {
+        let title = widgets::label(
+            self.hwnd, self.instance, "诊断", 24, 82, 600, 34, self.fonts.title,
+        );
+        self.add(title);
+        let subtitle = widgets::label(
+            self.hwnd, self.instance, "收集便携目录、运行库、游戏本体、适配器和 PortWatch 状态；支持包不含游戏文件。",
+            24, 112, 1100, 24, self.fonts.ui,
+        );
+        self.add(subtitle);
+
+        let generate = widgets::button(
+            self.hwnd, self.instance, "生成报告", 40, 154, 120, 32, ID_DIAG_GENERATE,
+            self.fonts.ui,
+        );
+        self.add(generate);
+        let export = widgets::button(
+            self.hwnd, self.instance, "导出支持包", 174, 154, 130, 32, ID_DIAG_EXPORT,
+            self.fonts.ui,
+        );
+        self.add(export);
+        let data = widgets::button(
+            self.hwnd, self.instance, "打开数据目录", 318, 154, 130, 32, ID_DIAG_DATA,
+            self.fonts.ui,
+        );
+        self.add(data);
+        let log = widgets::button(
+            self.hwnd, self.instance, "打开日志目录", 462, 154, 130, 32, ID_DIAG_LOG,
+            self.fonts.ui,
+        );
+        self.add(log);
+
+        let report = widgets::edit(
+            self.hwnd, self.instance, "", 40, 204, 1100, 390, ID_DIAG_REPORT,
+            self.fonts.mono, true, true,
+        );
+        self.add(report);
+        let status = widgets::label(
+            self.hwnd, self.instance, &self.status, 40, 610, 1100, 60, self.fonts.ui,
+        );
+        self.add(status);
+    }
+
+    fn render_logs(&mut self) {
+        let title = widgets::label(
+            self.hwnd, self.instance, "日志", 24, 82, 600, 34, self.fonts.title,
+        );
+        self.add(title);
+        let subtitle = widgets::label(
+            self.hwnd, self.instance, "扫描游戏目录 logs 与启动器 log；只显示选中文件的末尾 512 KB。",
+            24, 112, 1100, 24, self.fonts.ui,
+        );
+        self.add(subtitle);
+
+        let combo = widgets::combo(
+            self.hwnd, self.instance, 40, 156, 720, 200, ID_LOGS_COMBO, self.fonts.ui,
+        );
+        let logs = scan_logs(self);
+        self.logs = logs;
+        for path in &self.logs {
+            widgets::combo_add(combo, &path.display().to_string());
+        }
+        if !self.logs.is_empty() {
+            widgets::combo_select(combo, 0);
+        }
+        self.add(combo);
+        let refresh = widgets::button(
+            self.hwnd, self.instance, "刷新", 776, 156, 90, 28, ID_LOGS_REFRESH, self.fonts.ui,
+        );
+        self.add(refresh);
+        let open = widgets::button(
+            self.hwnd, self.instance, "打开日志目录", 878, 156, 120, 28, ID_LOGS_OPEN, self.fonts.ui,
+        );
+        self.add(open);
+
+        let initial = self
+            .logs
+            .first()
+            .map(|path| log::read_tail(path, 512 * 1024))
+            .unwrap_or_else(|| "没有找到日志文件。".into());
+        let text = widgets::edit(
+            self.hwnd, self.instance, &initial, 40, 204, 1100, 390, ID_LOGS_TEXT,
+            self.fonts.mono, true, true,
+        );
+        self.add(text);
+        let status = widgets::label(
+            self.hwnd, self.instance, &self.status, 40, 610, 1100, 40, self.fonts.ui,
+        );
+        self.add(status);
+    }
+
+    fn render_settings(&mut self) {
+        let title = widgets::label(
+            self.hwnd, self.instance, "设置", 24, 82, 600, 34, self.fonts.title,
+        );
+        self.add(title);
+        let subtitle = widgets::label(
+            self.hwnd, self.instance, "所有数据都在程序目录的 VictoryLauncher.runtime 下，不写 AppData、不写注册表。",
+            24, 112, 1100, 24, self.fonts.ui,
+        );
+        self.add(subtitle);
+
+        let labels = [("运行库", 160, ID_SET_RUNTIME), ("游戏目录", 208, ID_SET_GAME_DIR), ("游戏本体", 256, ID_SET_GAME_EXE)];
+        for (text, y, _id) in labels {
+            let label = widgets::label(self.hwnd, self.instance, text, 40, y, 100, 20, self.fonts.ui);
+            self.add(label);
+        }
+
+        let runtime = widgets::edit(
+            self.hwnd, self.instance, &self.state.runtime_path, 40, 180, 920, 28,
+            ID_SET_RUNTIME, self.fonts.ui, false, false,
+        );
+        self.add(runtime);
+        let runtime_browse = widgets::button(
+            self.hwnd, self.instance, "浏览", 972, 180, 80, 28, ID_SET_RUNTIME_BROWSE,
+            self.fonts.ui,
+        );
+        self.add(runtime_browse);
+
+        let game_dir = widgets::edit(
+            self.hwnd, self.instance, &self.state.game_dir, 40, 228, 920, 28,
+            ID_SET_GAME_DIR, self.fonts.ui, false, false,
+        );
+        self.add(game_dir);
+        let game_dir_browse = widgets::button(
+            self.hwnd, self.instance, "浏览", 972, 228, 80, 28, ID_SET_GAME_DIR_BROWSE,
+            self.fonts.ui,
+        );
+        self.add(game_dir_browse);
+
+        let game_exe = widgets::edit(
+            self.hwnd, self.instance, &self.state.game_exe, 40, 276, 920, 28,
+            ID_SET_GAME_EXE, self.fonts.ui, false, false,
+        );
+        self.add(game_exe);
+        let game_exe_browse = widgets::button(
+            self.hwnd, self.instance, "浏览", 972, 276, 80, 28, ID_SET_GAME_EXE_BROWSE,
+            self.fonts.ui,
+        );
+        self.add(game_exe_browse);
+
+        let paths = format!(
+            "数据：{}\r\n日志：{}\r\n程序：{}",
+            self.paths.data.display(),
+            self.paths.log.display(),
+            self.paths.base.display()
+        );
+        let path_label = widgets::label(
+            self.hwnd, self.instance, &paths, 40, 330, 1000, 90, self.fonts.mono,
+        );
+        self.add(path_label);
+
+        let save = widgets::button(
+            self.hwnd, self.instance, "保存设置", 40, 440, 120, 32, ID_SET_SAVE, self.fonts.bold,
+        );
+        self.add(save);
+        let data = widgets::button(
+            self.hwnd, self.instance, "打开数据目录", 174, 440, 130, 32, ID_SET_DATA,
+            self.fonts.ui,
+        );
+        self.add(data);
+        let about = widgets::button(
+            self.hwnd, self.instance, "关于", 318, 440, 100, 32, ID_SET_ABOUT,
+            self.fonts.ui,
+        );
+        self.add(about);
+
+        let status = widgets::label(
+            self.hwnd, self.instance, &self.status, 40, 500, 1100, 60, self.fonts.ui,
+        );
+        self.add(status);
+    }
+}
+
+impl App {
+    fn handle(&mut self, hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+        match message {
+            WM_PAINT_MSG => {
+                self.paint();
+                LRESULT(0)
+            }
+            WM_ERASEBKGND_MSG => LRESULT(1),
+            WM_CTLCOLORSTATIC_MSG | WM_CTLCOLORBTN_MSG => {
+                let hdc = windows::Win32::Graphics::Gdi::HDC(wparam.0 as *mut c_void);
+                unsafe {
+                    SetBkMode(hdc, TRANSPARENT);
+                    SetTextColor(hdc, COLORREF(COLOR_TEXT));
+                }
+                LRESULT(self.bg_brush.0 as isize)
+            }
+            WM_CTLCOLOREDIT_MSG | WM_CTLCOLORLISTBOX_MSG => {
+                let hdc = windows::Win32::Graphics::Gdi::HDC(wparam.0 as *mut c_void);
+                unsafe {
+                    SetBkMode(hdc, TRANSPARENT);
+                    SetTextColor(hdc, COLORREF(COLOR_TEXT));
+                }
+                LRESULT(self.white_brush.0 as isize)
+            }
+            WM_DRAWITEM_MSG => {
+                self.draw_nav(lparam);
+                LRESULT(0)
+            }
+            WM_COMMAND_MSG => {
+                let id = (wparam.0 & 0xFFFF) as u16;
+                let code = ((wparam.0 >> 16) & 0xFFFF) as u16;
+                self.command(id, code);
+                LRESULT(0)
+            }
+            WM_APP_CATALOG => {
+                self.poll_catalog();
+                LRESULT(0)
+            }
+            WM_APP_UPDATE => {
+                self.poll_update();
+                LRESULT(0)
+            }
+            WM_CLOSE_MSG => {
+                unsafe {
+                    let _ = DestroyWindow(hwnd);
+                }
+                LRESULT(0)
+            }
+            _ => unsafe { DefWindowProcW(hwnd, message, wparam, lparam) },
+        }
+    }
+
+    fn paint(&self) {
+        unsafe {
+            let mut paint = PAINTSTRUCT::default();
+            let hdc = BeginPaint(self.hwnd, &mut paint);
+            let mut client = windows::Win32::Foundation::RECT::default();
+            let _ = GetClientRect(self.hwnd, &mut client);
+            FillRect(hdc, &client, self.bg_brush);
+            let header = windows::Win32::Foundation::RECT {
+                left: 0,
+                top: 0,
+                right: client.right,
+                bottom: 64,
+            };
+            FillRect(hdc, &header, self.header_brush);
+            SetBkMode(hdc, TRANSPARENT);
+            SelectObject(hdc, HGDIOBJ(self.fonts.title.0));
+            SetTextColor(hdc, COLORREF(COLOR_LIGHT));
+            draw_text(hdc, 24, 10, "VI PORT LAUNCHER");
+            SelectObject(hdc, HGDIOBJ(self.fonts.ui.0));
+            SetTextColor(hdc, COLORREF(0x00BEB4A2));
+            draw_text(hdc, 26, 42, "PORTWATCH EDITION · RUST");
+
+            for index in 0..NAV_LABELS.len() {
+                let rect = windows::Win32::Foundation::RECT {
+                    left: 300 + index as i32 * 118,
+                    top: 14,
+                    right: 300 + index as i32 * 118 + 106,
+                    bottom: 50,
+                };
+                let active = self.page.index() as usize == index;
+                FillRect(
+                    hdc,
+                    &rect,
+                    if active { self.nav_active_brush } else { self.header_brush },
+                );
+                SelectObject(hdc, HGDIOBJ(self.fonts.bold.0));
+                SetTextColor(
+                    hdc,
+                    if active {
+                        COLORREF(COLOR_LIGHT)
+                    } else {
+                        COLORREF(0x00AFA594)
+                    },
+                );
+                draw_text_center(hdc, &rect, NAV_LABELS[index], self.fonts.bold);
+            }
+
+            let status_rect = windows::Win32::Foundation::RECT {
+                left: 0,
+                top: client.bottom - 30,
+                right: client.right,
+                bottom: client.bottom,
+            };
+            FillRect(hdc, &status_rect, self.card_brush);
+            SelectObject(hdc, HGDIOBJ(self.fonts.ui.0));
+            SetTextColor(hdc, COLORREF(COLOR_MUTED));
+            draw_text(hdc, 12, client.bottom - 24, &truncate(&self.status, 160));
+
+            let _ = EndPaint(self.hwnd, &paint);
+        }
+    }
+
+    fn draw_nav(&self, lparam: LPARAM) {
+        let ptr = lparam.0 as *const DRAWITEMSTRUCT;
+        if ptr.is_null() {
+            return;
+        }
+        let item = unsafe { &*ptr };
+        let id = item.CtlID as u16;
+        if !(ID_NAV_BASE..ID_NAV_BASE + NAV_LABELS.len() as u16).contains(&id) {
+            return;
+        }
+        let index = (id - ID_NAV_BASE) as usize;
+        let active = self.page.index() as usize == index;
+        unsafe {
+            let brush = if active {
+                self.nav_active_brush
+            } else {
+                self.header_brush
+            };
+            FillRect(item.hDC, &item.rcItem, brush);
+            SetBkMode(item.hDC, TRANSPARENT);
+            SelectObject(item.hDC, HGDIOBJ(self.fonts.bold.0));
+            SetTextColor(
+                item.hDC,
+                if active {
+                    COLORREF(COLOR_LIGHT)
+                } else {
+                    COLORREF(0x00AFA594)
+                },
+            );
+            draw_text_center(item.hDC, &item.rcItem, NAV_LABELS[index], self.fonts.bold);
+        }
+    }
+
+    fn command(&mut self, id: u16, code: u16) {
+        if (ID_NAV_BASE..ID_NAV_BASE + NAV_LABELS.len() as u16).contains(&id)
+            && code == 0
+        {
+            self.navigate(Page::from_index(id - ID_NAV_BASE));
+            return;
+        }
+
+        match self.page {
+            Page::Launch => self.command_launch(id, code),
+            Page::Projects => self.command_projects(id, code),
+            Page::Update => self.command_update(id),
+            Page::Diagnostics => self.command_diagnostics(id),
+            Page::Logs => self.command_logs(id, code),
+            Page::Settings => self.command_settings(id),
+        }
+    }
+
+    fn command_launch(&mut self, id: u16, _code: u16) {
+        match id {
+            ID_RUNTIME_BROWSE => {
+                if let Some(path) = pick_file() {
+                    widgets::set_text(
+                        widgets::child(self.hwnd, ID_RUNTIME_EDIT),
+                        &path.display().to_string(),
+                    );
+                }
+            }
+            ID_GAME_DIR_BROWSE => {
+                if let Some(path) = pick_folder() {
+                    widgets::set_text(
+                        widgets::child(self.hwnd, ID_GAME_DIR_EDIT),
+                        &path.display().to_string(),
+                    );
+                }
+            }
+            ID_GAME_EXE_BROWSE => {
+                if let Some(path) = pick_file() {
+                    widgets::set_text(
+                        widgets::child(self.hwnd, ID_GAME_EXE_EDIT),
+                        &path.display().to_string(),
+                    );
+                }
+            }
+            ID_TEMPLATE_RESET => {
+                widgets::set_text(
+                    widgets::child(self.hwnd, ID_TEMPLATE_EDIT),
+                    &self.project.adapter.arguments_template,
+                );
+                self.state.custom_arguments = false;
+                self.status = "已套用当前项目的内置模板。".into();
+            }
+            ID_WORKDIR_BROWSE => {
+                if let Some(path) = pick_folder() {
+                    widgets::set_text(
+                        widgets::child(self.hwnd, ID_WORKDIR_COMBO),
+                        "",
+                    );
+                    widgets::combo_select(widgets::child(self.hwnd, ID_WORKDIR_COMBO), 2);
+                    widgets::set_text(
+                        widgets::child(self.hwnd, ID_WORKDIR_EDIT),
+                        &path.display().to_string(),
+                    );
+                }
+            }
+            ID_LAUNCH_BUTTON => self.launch_now(),
+            ID_SAVE_BUTTON => {
+                self.sync_launch();
+                self.save_state("配置已保存。");
+                self.refresh_checks();
+            }
+            ID_CHECK_BUTTON | ID_RUNTIME_AUTO => self.auto_detect(),
+            ID_OPEN_DATA_BUTTON => open_path(self.hwnd, &self.paths.data),
+            _ => {}
+        }
+    }
+
+    fn command_projects(&mut self, id: u16, code: u16) {
+        match id {
+            ID_PROJECT_SEARCH if code == 0x0300 => {
+                self.search = widgets::get_text(widgets::child(self.hwnd, ID_PROJECT_SEARCH));
+                self.fill_project_list();
+            }
+            ID_PROJECT_FILTER if code == 1 => {
+                let index = widgets::combo_index(widgets::child(self.hwnd, ID_PROJECT_FILTER));
+                self.filter = index.max(0) as usize;
+                self.fill_project_list();
+            }
+            ID_PROJECT_REFRESH => {
+                self.start_catalog_refresh();
+                self.status = "正在后台刷新 PortWatch 数据…".into();
+            }
+            ID_PROJECT_LIST if code == 1 || code == 2 => self.select_current_project(),
+            ID_PROJECT_SELECT => self.select_current_project(),
+            ID_PROJECT_REPO => self.open_project_repo(),
+            ID_PROJECT_PROOF => self.open_project_proof(),
+            _ => {}
+        }
+    }
+
+    fn command_update(&mut self, id: u16) {
+        match id {
+            ID_UPDATE_CHECK => self.check_update(),
+            ID_UPDATE_INSTALL => {
+                if let UpdateUi::Available(info) = self.update_ui.clone() {
+                    self.start_install(info);
+                } else {
+                    info_box(self.hwnd, "更新", "请先检查更新，并确认有可用版本。");
+                }
+            }
+            ID_UPDATE_RELEASES => {
+                open_url("https://github.com/Dremous/VIctoryLauncher/releases");
+            }
+            _ => {}
+        }
+    }
+
+    fn command_diagnostics(&mut self, id: u16) {
+        match id {
+            ID_DIAG_GENERATE => self.generate_report(),
+            ID_DIAG_EXPORT => self.export_support(),
+            ID_DIAG_DATA => open_path(self.hwnd, &self.paths.data),
+            ID_DIAG_LOG => open_path(self.hwnd, &self.paths.log),
+            _ => {}
+        }
+    }
+
+    fn command_logs(&mut self, id: u16, code: u16) {
+        match id {
+            ID_LOGS_COMBO if code == 1 => self.show_selected_log(),
+            ID_LOGS_REFRESH => {
+                self.render_logs();
+                self.invalidate_all();
+            }
+            ID_LOGS_OPEN => {
+                let dir = if !self.state.game_dir.is_empty()
+                    && Path::new(&self.state.game_dir).join("logs").is_dir()
+                {
+                    Path::new(&self.state.game_dir).join("logs")
+                } else {
+                    self.paths.log.clone()
+                };
+                open_path(self.hwnd, &dir);
+            }
+            _ => {}
+        }
+    }
+
+    fn command_settings(&mut self, id: u16) {
+        match id {
+            ID_SET_RUNTIME_BROWSE => {
+                if let Some(path) = pick_file() {
+                    widgets::set_text(widgets::child(self.hwnd, ID_SET_RUNTIME), &path.display().to_string());
+                }
+            }
+            ID_SET_GAME_DIR_BROWSE => {
+                if let Some(path) = pick_folder() {
+                    widgets::set_text(widgets::child(self.hwnd, ID_SET_GAME_DIR), &path.display().to_string());
+                }
+            }
+            ID_SET_GAME_EXE_BROWSE => {
+                if let Some(path) = pick_file() {
+                    widgets::set_text(widgets::child(self.hwnd, ID_SET_GAME_EXE), &path.display().to_string());
+                }
+            }
+            ID_SET_SAVE => {
+                self.sync_settings();
+                self.save_state("设置已保存。");
+                self.status = "设置已保存。".into();
+                widgets::set_text(widgets::child(self.hwnd, ID_SET_STATUS), &self.status);
+            }
+            ID_SET_DATA => open_path(self.hwnd, &self.paths.data),
+            ID_SET_ABOUT => about_box(self.hwnd),
+            _ => {}
+        }
+    }
+
+    fn sync_settings(&mut self) {
+        self.state.runtime_path = widgets::get_text(widgets::child(self.hwnd, ID_SET_RUNTIME));
+        self.state.game_dir = widgets::get_text(widgets::child(self.hwnd, ID_SET_GAME_DIR));
+        self.state.game_exe = widgets::get_text(widgets::child(self.hwnd, ID_SET_GAME_EXE));
+    }
+
+    fn auto_detect(&mut self) {
+        self.sync_launch();
+        if self.state.runtime_path.trim().is_empty()
+            || !Path::new(&self.state.runtime_path).is_file()
+        {
+            if let Some(path) = launch::find_runtime(&self.state, &self.project, &self.paths) {
+                widgets::set_text(
+                    widgets::child(self.hwnd, ID_RUNTIME_EDIT),
+                    &path.display().to_string(),
+                );
+            }
+        }
+        if self.state.game_exe.trim().is_empty()
+            || !Path::new(&self.state.game_exe).is_file()
+        {
+            if let Some(path) = launch::find_game_exe(&self.state, &self.project) {
+                widgets::set_text(
+                    widgets::child(self.hwnd, ID_GAME_EXE_EDIT),
+                    &path.display().to_string(),
+                );
+            }
+        }
+        self.refresh_checks();
+    }
+
+    fn launch_now(&mut self) {
+        self.sync_launch();
+        if let Err(error) = self.state.save(&self.paths.state_file()) {
+            self.status = error.clone();
+            error_box(self.hwnd, "启动", &error);
+            return;
+        }
+        match launch::start(&self.state, &self.project, &self.paths) {
+            Ok(child) => {
+                self.status = format!("已启动：PID {}", child.id());
+                widgets::set_text(widgets::child(self.hwnd, ID_LAUNCH_STATUS), &self.status);
+            }
+            Err(error) => {
+                self.status = error.clone();
+                widgets::set_text(widgets::child(self.hwnd, ID_LAUNCH_STATUS), &error);
+                error_box(self.hwnd, "启动失败", &error);
+            }
+        }
+    }
+
+    fn generate_report(&mut self) {
+        self.status = "正在生成诊断报告…".into();
+        let report = diagnostics::build_report(
+            &self.state,
+            &self.project,
+            &self.catalog,
+            &self.paths,
+            &self.catalog_error,
+        );
+        widgets::set_text(widgets::child(self.hwnd, ID_DIAG_REPORT), &report);
+        self.status = "诊断报告已生成。".into();
+        log::info("诊断报告已生成");
+        widgets::set_text(widgets::child(self.hwnd, ID_DIAG_STATUS), &self.status);
+    }
+
+    fn export_support(&mut self) {
+        let report = diagnostics::build_report(
+            &self.state,
+            &self.project,
+            &self.catalog,
+            &self.paths,
+            &self.catalog_error,
+        );
+        match diagnostics::export_support(
+            &self.state,
+            &self.project,
+            &self.catalog,
+            &self.paths,
+            &report,
+            &self.catalog_error,
+        ) {
+            Ok(path) => {
+                self.status = format!("支持包已导出：{}", path.display());
+                log::info(&self.status);
+                widgets::set_text(widgets::child(self.hwnd, ID_DIAG_STATUS), &self.status);
+                open_path(self.hwnd, path.parent().unwrap_or(&self.paths.data));
+            }
+            Err(error) => {
+                self.status = error.clone();
+                widgets::set_text(widgets::child(self.hwnd, ID_DIAG_STATUS), &error);
+                error_box(self.hwnd, "导出失败", &error);
+            }
+        }
+    }
+
+    fn show_selected_log(&mut self) {
+        let combo = widgets::child(self.hwnd, ID_LOGS_COMBO);
+        let index = widgets::combo_index(combo);
+        if index < 0 {
+            return;
+        }
+        if let Some(path) = self.logs.get(index as usize) {
+            let text = log::read_tail(path, 512 * 1024);
+            widgets::set_text(widgets::child(self.hwnd, ID_LOGS_TEXT), &text);
+            self.status = format!("已加载：{}", path.display());
+            widgets::set_text(widgets::child(self.hwnd, ID_LOGS_STATUS), &self.status);
+        }
+    }
+}
+
+fn scan_logs(app: &App) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    let mut roots = vec![app.paths.log.clone()];
+    if !app.state.game_dir.is_empty() {
+        roots.push(Path::new(&app.state.game_dir).join("logs"));
+    }
+    for root in roots {
+        if let Ok(entries) = std::fs::read_dir(&root) {
+            let mut found: Vec<PathBuf> = entries
+                .flatten()
+                .map(|entry| entry.path())
+                .filter(|path| path.is_file())
+                .filter(|path| {
+                    path.extension()
+                        .and_then(|ext| ext.to_str())
+                        .is_some_and(|ext| matches!(ext.to_lowercase().as_str(), "log" | "txt"))
+                })
+                .collect();
+            found.sort();
+            files.extend(found);
+        }
+    }
+    if app.paths.launcher_log().is_file() && !files.contains(&app.paths.launcher_log()) {
+        files.insert(0, app.paths.launcher_log());
+    }
+    files.sort();
+    files.dedup();
+    files.reverse();
+    files
+}
+
+fn truncate(text: &str, limit: usize) -> String {
+    if text.chars().count() <= limit {
+        return text.to_owned();
+    }
+    let mut value: String = text.chars().take(limit.saturating_sub(1)).collect();
+    value.push('…');
+    value
+}
+
+fn units(text: &str) -> Vec<u16> {
+    text.encode_utf16().collect()
+}
+
+unsafe fn draw_text(hdc: windows::Win32::Graphics::Gdi::HDC, x: i32, y: i32, text: &str) {
+    let buffer = units(text);
+    if !buffer.is_empty() {
+        let _ = TextOutW(hdc, x, y, &buffer);
+    }
+}
+
+unsafe fn text_width(hdc: windows::Win32::Graphics::Gdi::HDC, text: &str) -> i32 {
+    let buffer = units(text);
+    let mut size = windows::Win32::Foundation::SIZE::default();
+    let _ = GetTextExtentPoint32W(hdc, &buffer, &mut size);
+    size.cx
+}
+
+unsafe fn draw_text_center(
+    hdc: windows::Win32::Graphics::Gdi::HDC,
+    rect: &windows::Win32::Foundation::RECT,
+    text: &str,
+    font: HFONT,
+) {
+    SelectObject(hdc, HGDIOBJ(font.0));
+    let width = text_width(hdc, text);
+    let x = rect.left + ((rect.right - rect.left - width) / 2).max(4);
+    let y = rect.top + ((rect.bottom - rect.top - 18) / 2).max(2);
+    draw_text(hdc, x, y, text);
+}
+
+fn pick_file() -> Option<PathBuf> {
+    rfd::FileDialog::new()
+        .add_filter("可执行文件", &["exe"])
+        .set_title("选择运行库或游戏本体")
+        .pick_file()
+}
+
+fn pick_folder() -> Option<PathBuf> {
+    rfd::FileDialog::new()
+        .set_title("选择目录")
+        .pick_folder()
+}
+
+fn open_path(hwnd: HWND, path: &Path) {
+    let target = path.to_string_lossy().to_string();
+    open_shell(hwnd, &target);
+}
+
+fn open_url(url: &str) {
+    open_shell(null_hwnd(), url);
+}
+
+fn open_shell(hwnd: HWND, target: &str) {
+    let verb = wide("open");
+    let file = wide(target);
+    unsafe {
+        let result = ShellExecuteW(
+            hwnd,
+            PCWSTR(verb.as_ptr()),
+            PCWSTR(file.as_ptr()),
+            PCWSTR(std::ptr::null()),
+            PCWSTR(std::ptr::null()),
+            SW_SHOWNORMAL,
+        );
+        if result.0 as isize <= 32 {
+            log::warn(&format!("ShellExecute 打开失败：{target}"));
+        }
+    }
+}
+
+fn info_box(hwnd: HWND, title: &str, text: &str) {
+    let title = wide(title);
+    let text = wide(text);
+    unsafe {
+        MessageBoxW(
+            hwnd,
+            PCWSTR(text.as_ptr()),
+            PCWSTR(title.as_ptr()),
+            MESSAGEBOX_STYLE(MB_OK.0 | MB_ICONINFORMATION.0),
+        );
+    }
+}
+
+fn error_box(hwnd: HWND, title: &str, text: &str) {
+    let title = wide(title);
+    let text = wide(text);
+    unsafe {
+        MessageBoxW(
+            hwnd,
+            PCWSTR(text.as_ptr()),
+            PCWSTR(title.as_ptr()),
+            MESSAGEBOX_STYLE(MB_OK.0 | MB_ICONERROR.0),
+        );
+    }
+}
+
+fn about_box(hwnd: HWND) {
+    let text = format!(
+        "VI Port Launcher {APP_VERSION}\r\nPortWatch 原生 Win32 重构版\r\n\r\n仓库：https://github.com/Dremous/VIctoryLauncher\r\nPortWatch：https://portwatch-vi.xyz\r\n\r\n数据便携存放，不写 AppData、不写注册表。"
+    );
+    info_box(hwnd, "关于", &text);
+}
+
+pub fn run() {
+    unsafe {
+        let instance = GetModuleHandleW(PCWSTR(std::ptr::null()))
+            .map(|module| HINSTANCE(module.0))
+            .unwrap_or(HINSTANCE(std::ptr::null_mut()));
+        let class_name = wide("VIPortLauncherRust");
+        let window_title = wide("VI Port Launcher");
+        let window_class = WNDCLASSEXW {
+            cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
+            style: WNDCLASS_STYLES(0x0001 | 0x0002),
+            lpfnWndProc: Some(wnd_proc),
+            hInstance: instance,
+            hbrBackground: HBRUSH(std::ptr::null_mut()),
+            lpszClassName: PCWSTR(class_name.as_ptr()),
+            ..WNDCLASSEXW::default()
+        };
+        if RegisterClassExW(&window_class) == 0 {
+            error_box(null_hwnd(), "启动失败", "无法注册 Win32 窗口类。");
+            return;
+        }
+        let hwnd = CreateWindowExW(
+            WINDOW_EX_STYLE(0),
+            PCWSTR(class_name.as_ptr()),
+            PCWSTR(window_title.as_ptr()),
+            WINDOW_STYLE(WS_OVERLAPPEDWINDOW.0 | 0x0200_0000),
+            0x8000_0000u32 as i32,
+            0x8000_0000u32 as i32,
+            1180,
+            820,
+            null_hwnd(),
+            HMENU(std::ptr::null_mut()),
+            instance,
+            None,
+        );
+        let hwnd = match hwnd {
+            Ok(hwnd) => hwnd,
+            Err(error) => {
+                error_box(null_hwnd(), "启动失败", &format!("无法创建窗口：{error}"));
+                return;
+            }
+        };
+        let _ = ShowWindow(hwnd, SW_SHOW);
+        let _ = UpdateWindow(hwnd);
+
+        let mut message = MSG::default();
+        while GetMessageW(&mut message, null_hwnd(), 0, 0).as_bool() {
+            let _ = TranslateMessage(&message);
+            let _ = DispatchMessageW(&message);
+        }
+    }
+}
+
+thread_local! {
+    static APP: RefCell<Option<App>> = RefCell::new(None);
+}
+
+unsafe extern "system" fn wnd_proc(
+    hwnd: HWND,
+    message: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    if message == WM_CREATE_MSG {
+        let app = App::new(hwnd);
+        APP.with(|slot| {
+            *slot.borrow_mut() = Some(app);
+        });
+        with_app(|app| {
+            app.create_nav();
+            app.navigate(Page::Launch);
+            app.start_catalog_refresh();
+        });
+        return LRESULT(0);
+    }
+    if message == WM_DESTROY_MSG {
+        let app = APP.with(|slot| slot.borrow_mut().take());
+        if let Some(app) = app {
+            let fonts = [app.fonts.ui, app.fonts.bold, app.fonts.title, app.fonts.mono];
+            for font in fonts {
+                if !font.0.is_null() {
+                    unsafe {
+                        let _ = DeleteObject(HGDIOBJ(font.0));
+                    }
+                }
+            }
+        }
+        unsafe {
+            PostQuitMessage(0);
+        }
+        return LRESULT(0);
+    }
+
+    let result = APP.with(|slot| {
+        let mut slot = slot.borrow_mut();
+        slot.as_mut()
+            .map(|app| app.handle(hwnd, message, wparam, lparam))
+    });
+    match result {
+        Some(result) => result,
+        None => unsafe { DefWindowProcW(hwnd, message, wparam, lparam) },
+    }
+}
+
+fn with_app<R>(f: impl FnOnce(&mut App) -> R) -> Option<R> {
+    APP.with(|slot| {
+        let mut slot = slot.borrow_mut();
+        slot.as_mut().map(f)
+    })
+}

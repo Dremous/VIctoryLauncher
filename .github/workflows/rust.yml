@@ -1,0 +1,32 @@
+name: Rust Launcher
+
+on:
+  push:
+    branches: [rust]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Format
+        run: cargo fmt --all
+      - name: Test core
+        run: cargo test --lib
+      - name: Build release
+        run: cargo build --release
+      - name: Stage updater asset
+        shell: pwsh
+        run: Copy-Item target/release/VictoryLauncher.exe VictoryLauncher-rs.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VictoryLauncher-rs
+          path: rust/VictoryLauncher-rs.exe
