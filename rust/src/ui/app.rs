@@ -10,24 +10,25 @@ use windows::Win32::Foundation::{
     COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM,
 };
 use windows::Win32::Graphics::Gdi::{
-    BeginPaint, CreateFontW, CreatePen, CreateSolidBrush, DeleteObject, Ellipse, EndPaint,
-    FillRect, GetTextExtentPoint32W, HBRUSH, HDC, HFONT, HGDIOBJ, InvalidateRect,
-    RedrawWindow, REDRAW_WINDOW_FLAGS,
-    OPAQUE, PAINTSTRUCT, PS_SOLID, RoundRect, SelectObject, SetBkMode, SetTextColor, TextOutW,
-    UpdateWindow, TRANSPARENT,
+    BeginPaint, BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, CreateFontW, CreatePen,
+    CreateSolidBrush, DeleteDC, DeleteObject, Ellipse, EndPaint, FillRect, GetTextExtentPoint32W,
+    HBRUSH, HDC, HFONT, HGDIOBJ, InvalidateRect, RedrawWindow, SelectObject, SetBkMode,
+    SetTextColor, TextOutW, UpdateWindow, OPAQUE, PAINTSTRUCT, PS_SOLID, REDRAW_WINDOW_FLAGS,
+    RoundRect, SRCCOPY, TRANSPARENT,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Controls::DRAWITEMSTRUCT;
 use windows::Win32::UI::HiDpi::GetDpiForSystem;
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    AnimateWindow, CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW,
     GetClassNameW, GetClientRect, GetCursorPos, GetDlgCtrlID, GetDlgItem, GetMessageW,
-    GetSystemMetrics, GetWindow, GetWindowRect, IsChild, KillTimer, MessageBoxW, PostMessageW,
-    PostQuitMessage, RegisterClassExW, SendMessageW, SetTimer, ShowWindow, TranslateMessage,
-    WindowFromPoint, AW_BLEND, GET_WINDOW_CMD, HMENU, MB_ICONERROR, MB_ICONINFORMATION,
-    MB_OK, MESSAGEBOX_STYLE, MSG, SW_SHOW, SM_CXSCREEN, SM_CYSCREEN, SW_SHOWNORMAL,
-    WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSEXW, WNDCLASS_STYLES, WS_OVERLAPPEDWINDOW,
+    GetSystemMetrics, GetWindowRect, IsChild, KillTimer, MessageBoxW, PostMessageW,
+    PostQuitMessage, RegisterClassExW, SendMessageW, SetForegroundWindow, SetTimer, ShowWindow,
+    TranslateMessage, WindowFromPoint, HMENU, MB_ICONERROR,
+    MB_ICONINFORMATION, MB_OK, MESSAGEBOX_STYLE, MSG, SW_SHOW, SW_SHOWNORMAL, SM_CXSCREEN,
+    SM_CYSCREEN, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSEXW, WNDCLASS_STYLES,
+    WS_OVERLAPPEDWINDOW,
 };
 
 use crate::core::diagnostics;
@@ -43,8 +44,6 @@ use crate::ui::widgets::{self, *};
 
 const WM_APP_CATALOG: u32 = 0x8000 + 1;
 const WM_APP_REPAINT: u32 = 0x8000 + 3;
-const GW_CHILD_WINDOW: u32 = 5;
-const GW_HWNDNEXT_WINDOW: u32 = 2;
 const WM_APP_UPDATE: u32 = 0x8000 + 2;
 const WM_CREATE_MSG: u32 = 0x0001;
 const WM_PAINT_MSG: u32 = 0x000F;
@@ -58,8 +57,8 @@ const WM_CTLCOLORBTN_MSG: u32 = 0x0135;
 const WM_CLOSE_MSG: u32 = 0x0010;
 const WM_DESTROY_MSG: u32 = 0x0002;
 
-const COLOR_BG: u32 = 0x00F3F8F1;
-const COLOR_CARD: u32 = 0x00FFFFFF;
+const COLOR_BG: u32 = 0x00E8F1E2;
+const COLOR_CARD: u32 = 0x00F4F9EC;
 const COLOR_HEADER: u32 = 0x00384B39;
 const COLOR_ACCENT: u32 = 0x006B8F66;
 const COLOR_ACCENT_DARK: u32 = 0x004D6B4B;
@@ -69,17 +68,17 @@ const COLOR_TEXT: u32 = 0x002E3A30;
 const COLOR_MUTED: u32 = 0x006A766B;
 const COLOR_BORDER: u32 = 0x00D2DFCF;
 const COLOR_FIELD_BORDER: u32 = 0x00C8D7C4;
-const COLOR_FIELD: u32 = 0x00F8FBF5;
-const COLOR_SHADOW: u32 = 0x00E6EEE2;
-const COLOR_SHADOW_DEEP: u32 = 0x00DCE7D9;
-const COLOR_ROW_ALT: u32 = 0x00F5FAF2;
+const COLOR_FIELD: u32 = 0x00EDF5E5;
+const COLOR_SHADOW: u32 = 0x00DAE6D5;
+const COLOR_SHADOW_DEEP: u32 = 0x00D2E0CC;
+const COLOR_ROW_ALT: u32 = 0x00F1F7E9;
 const COLOR_LIGHT: u32 = 0x00F7FAF2;
 const COLOR_NAV_IDLE: u32 = 0x00C6D6C5;
 const COLOR_NAV_HOVER: u32 = 0x00405A47;
 const COLOR_NAV_ACTIVE: u32 = 0x00D9E8D3;
 const COLOR_CHIP: u32 = 0x00465E4C;
 const COLOR_CHIP_BORDER: u32 = 0x005B735F;
-const COLOR_BUTTON_HOVER: u32 = 0x00F0F6EB;
+const COLOR_BUTTON_HOVER: u32 = 0x00EAF2E0;
 const COLOR_PRIMARY_SOFT: u32 = 0x00D9E9D3;
 const COLOR_PRIMARY_HOVER: u32 = 0x00CDE2C7;
 const COLOR_PRIMARY_PRESS: u32 = 0x00BED8B8;
@@ -814,15 +813,7 @@ impl App {
         self.focused_field = None;
         unsafe {
             let _ = InvalidateRect(self.hwnd, None, true);
-        }
-        self.paint();
-        unsafe {
-            for index in 0..NAV_LABELS.len() {
-                if let Ok(nav) = GetDlgItem(self.hwnd, ID_NAV_BASE as i32 + index as i32) {
-                    let _ = InvalidateRect(nav, None, true);
-                    let _ = UpdateWindow(nav);
-                }
-            }
+            self.invalidate_nav();
             let _ = PostMessageW(self.hwnd, WM_APP_REPAINT, WPARAM(0), LPARAM(0));
         }
     }
@@ -857,7 +848,7 @@ impl App {
                 self.hwnd,
                 None,
                 None,
-                REDRAW_WINDOW_FLAGS(0x0001 | 0x0004 | 0x0080 | 0x0100 | 0x0400),
+                REDRAW_WINDOW_FLAGS(0x0001 | 0x0004 | 0x0080 | 0x0400),
             );
         }
     }
@@ -1370,20 +1361,6 @@ impl App {
         );
         self.add(detail);
 
-        let status = widgets::control(
-            self.hwnd,
-            self.instance,
-            "STATIC",
-            &self.status,
-            widgets::WS_CHILD_VISIBLE,
-            40,
-            664,
-            1100,
-            40,
-            ID_PROJECT_STATUS,
-            self.fonts.ui,
-        );
-        self.add(status);
     }
 
     fn project_stats(&self) -> String {
@@ -1578,20 +1555,6 @@ impl App {
         );
         self.add(notes);
 
-        let status = widgets::control(
-            self.hwnd,
-            self.instance,
-            "STATIC",
-            &self.status,
-            widgets::WS_CHILD_VISIBLE,
-            40,
-            570,
-            1100,
-            80,
-            ID_UPDATE_STATUS,
-            self.fonts.ui,
-        );
-        self.add(status);
 
     }
 
@@ -1651,20 +1614,6 @@ impl App {
             &empty, 40, 232, 1100, 362, ID_DIAG_REPORT, true, true,
         );
         self.add(report);
-        let status = widgets::control(
-            self.hwnd,
-            self.instance,
-            "STATIC",
-            &self.status,
-            widgets::WS_CHILD_VISIBLE,
-            40,
-            610,
-            1100,
-            60,
-            ID_DIAG_STATUS,
-            self.fonts.ui,
-        );
-        self.add(status);
     }
 
     fn render_logs(&mut self) {
@@ -1699,7 +1648,11 @@ impl App {
 
         self.logs = scan_logs(self);
         for path in &self.logs {
-            widgets::combo_add(combo, &path.display().to_string());
+            let name = path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or("日志文件");
+            widgets::combo_add(combo, name);
         }
         if !self.logs.is_empty() {
             widgets::combo_select(combo, 0);
@@ -1710,20 +1663,6 @@ impl App {
             .map(|path| log::read_tail(path, 512 * 1024))
             .unwrap_or_else(|| "没有找到日志文件。".into());
         widgets::set_text(text, &initial);
-        let status = widgets::control(
-            self.hwnd,
-            self.instance,
-            "STATIC",
-            &self.status,
-            widgets::WS_CHILD_VISIBLE,
-            40,
-            610,
-            1100,
-            40,
-            ID_LOGS_STATUS,
-            self.fonts.ui,
-        );
-        self.add(status);
     }
 
     fn render_settings(&mut self) {
@@ -1776,14 +1715,9 @@ impl App {
         );
         self.add(game_exe_browse);
 
-        let paths = format!(
-            "数据：{}\r\n日志：{}\r\n程序：{}",
-            self.paths.data.display(),
-            self.paths.log.display(),
-            self.paths.base.display()
-        );
+        let paths = "数据：VictoryLauncher.runtime\\data\r\n日志：VictoryLauncher.runtime\\log\r\n程序：当前程序所在目录（便携）".to_string();
         let path_label = widgets::label(
-            self.hwnd, self.instance, &paths, 40, 336, 1000, 90, self.fonts.ui,
+            self.hwnd, self.instance, &paths, 40, 336, 1040, 72, self.fonts.ui,
         );
         self.add(path_label);
 
@@ -1802,20 +1736,6 @@ impl App {
         );
         self.add(about);
 
-        let status = widgets::control(
-            self.hwnd,
-            self.instance,
-            "STATIC",
-            &self.status,
-            widgets::WS_CHILD_VISIBLE,
-            40,
-            512,
-            1100,
-            60,
-            ID_SET_STATUS,
-            self.fonts.ui,
-        );
-        self.add(status);
     }
 }
 
@@ -1864,6 +1784,16 @@ impl App {
                 }
                 LRESULT(0)
             }
+            0x0112 => {
+                if (wparam.0 & 0xFFF0) == 0xF060 {
+                    unsafe {
+                        let _ = DestroyWindow(hwnd);
+                    }
+                    LRESULT(0)
+                } else {
+                    unsafe { DefWindowProcW(hwnd, message, wparam, lparam) }
+                }
+            }
             _ => unsafe { DefWindowProcW(hwnd, message, wparam, lparam) },
         }
     }
@@ -1874,13 +1804,30 @@ impl App {
             let hdc = BeginPaint(self.hwnd, &mut paint);
             let mut client = windows::Win32::Foundation::RECT::default();
             let _ = GetClientRect(self.hwnd, &mut client);
-            FillRect(hdc, &client, self.bg_brush);
-            self.paint_cards(hdc);
-            self.paint_fields(hdc);
-            self.paint_scrollbars(hdc);
-            self.paint_header(hdc, &client);
-            self.paint_page_heading(hdc, &client);
-            self.paint_footer(hdc, &client);
+            let mem = CreateCompatibleDC(hdc);
+            let bitmap = CreateCompatibleBitmap(hdc, client.right.max(1), client.bottom.max(1));
+            let old = SelectObject(mem, HGDIOBJ(bitmap.0));
+            FillRect(mem, &client, self.bg_brush);
+            self.paint_cards(mem);
+            self.paint_fields(mem);
+            self.paint_scrollbars(mem);
+            self.paint_header(mem, &client);
+            self.paint_page_heading(mem, &client);
+            self.paint_footer(mem, &client);
+            let _ = BitBlt(
+                hdc,
+                0,
+                0,
+                client.right,
+                client.bottom,
+                mem,
+                0,
+                0,
+                SRCCOPY,
+            );
+            let _ = SelectObject(mem, old);
+            let _ = DeleteObject(HGDIOBJ(bitmap.0));
+            let _ = DeleteDC(mem);
             let _ = EndPaint(self.hwnd, &paint);
         }
     }
@@ -2708,7 +2655,7 @@ pub fn run() {
             0x8000_0000u32 as i32
         };
         let hwnd = CreateWindowExW(
-            WINDOW_EX_STYLE(0),
+            WINDOW_EX_STYLE(0x0200_0000),
             PCWSTR(class_name.as_ptr()),
             PCWSTR(window_title.as_ptr()),
             WINDOW_STYLE(WS_OVERLAPPEDWINDOW.0 | 0x0200_0000),
@@ -2728,9 +2675,8 @@ pub fn run() {
                 return;
             }
         };
-        if AnimateWindow(hwnd, 220, AW_BLEND).is_err() {
-            let _ = ShowWindow(hwnd, SW_SHOW);
-        }
+        let _ = ShowWindow(hwnd, SW_SHOW);
+        let _ = SetForegroundWindow(hwnd);
         let _ = UpdateWindow(hwnd);
 
         let mut message = MSG::default();
@@ -3187,15 +3133,6 @@ unsafe extern "system" fn wnd_proc(
         return LRESULT(0);
     }
     if message == WM_ERASEBKGND_MSG {
-        let hdc = windows::Win32::Graphics::Gdi::HDC(wparam.0 as *mut c_void);
-        let mut rect = windows::Win32::Foundation::RECT::default();
-        let _ = GetClientRect(hwnd, &mut rect);
-        let theme = THEME_PAINT.with(|slot| slot.get());
-        if let Some(theme) = theme {
-            unsafe {
-                let _ = FillRect(hdc, &rect, HBRUSH(theme.bg as *mut c_void));
-            }
-        }
         return LRESULT(1);
     }
     if message == WM_CTLCOLORSTATIC_MSG || message == WM_CTLCOLORBTN_MSG {
@@ -3233,16 +3170,13 @@ unsafe extern "system" fn wnd_proc(
     }
     if message == WM_APP_REPAINT {
         unsafe {
-            let _ = windows::Win32::Graphics::Gdi::InvalidateRect(hwnd, None, true);
+            let _ = windows::Win32::Graphics::Gdi::RedrawWindow(
+                hwnd,
+                None,
+                None,
+                REDRAW_WINDOW_FLAGS(0x0001 | 0x0004 | 0x0080 | 0x0400),
+            );
             let _ = UpdateWindow(hwnd);
-            let mut child = GetWindow(hwnd, GET_WINDOW_CMD(GW_CHILD_WINDOW))
-                .unwrap_or(HWND(std::ptr::null_mut()));
-            while !child.0.is_null() {
-                let _ = windows::Win32::Graphics::Gdi::InvalidateRect(child, None, true);
-                let _ = UpdateWindow(child);
-                child = GetWindow(child, GET_WINDOW_CMD(GW_HWNDNEXT_WINDOW))
-                    .unwrap_or(HWND(std::ptr::null_mut()));
-            }
         }
         return LRESULT(0);
     }

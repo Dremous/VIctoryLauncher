@@ -159,7 +159,7 @@ pub fn label(
         x,
         y,
         width,
-        if height == 20 { 18 } else { height },
+        height,
         0,
         font,
     )
