@@ -2442,6 +2442,7 @@ fn draw_owner_list(lparam: LPARAM) {
         COLOR_FIELD
     };
     unsafe {
+        SetBkMode(item.hDC, TRANSPARENT);
         fill_rect_color(item.hDC, &item.rcItem, fill);
         if selected {
             let marker = windows::Win32::Foundation::RECT {
@@ -2466,12 +2467,7 @@ fn draw_owner_list(lparam: LPARAM) {
             right: left + widgets::px(56),
             bottom: bottom - widgets::px(5),
         };
-        let badge = if selected { COLOR_ACCENT } else { COLOR_ACCENT_SOFT };
-        fill_round_rect(item.hDC, &score, badge, badge, widgets::px(8));
-        SetTextColor(
-            item.hDC,
-            COLORREF(if selected { COLOR_LIGHT } else { COLOR_ACCENT_DARK }),
-        );
+        SetTextColor(item.hDC, COLORREF(COLOR_ACCENT_DARK));
         draw_text_center(item.hDC, &score, fields[0], font);
 
         let name = windows::Win32::Foundation::RECT {
