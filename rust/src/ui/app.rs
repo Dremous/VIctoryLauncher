@@ -4,13 +4,13 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 
-use windows::core::{PCWSTR, PWSTR};
+use windows::core::PCWSTR;
 use windows::Win32::Foundation::{
     COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, WPARAM,
 };
 use windows::Win32::Graphics::Gdi::{
     BeginPaint, CreateFontW, CreatePen, CreateSolidBrush, DeleteObject, Ellipse, EndPaint,
-    FillRect, GetTextExtentPoint32W, HBRUSH, HDC, HFONT, HGDIOBJ,
+    FillRect, GetTextExtentPoint32W, HBRUSH, HDC, HFONT, HGDIOBJ, InvalidateRect,
     PAINTSTRUCT, PS_SOLID, RoundRect, SelectObject, SetBkMode, SetTextColor, TextOutW,
     UpdateWindow, TRANSPARENT,
 };
@@ -2500,7 +2500,7 @@ fn draw_owner_list(lparam: LPARAM) {
 
 fn static_background_brush(parent: HWND, child: HWND) -> HBRUSH {
     let mut class_buffer = [0u16; 64];
-    let class_len = unsafe { GetClassNameW(child, PWSTR(class_buffer.as_mut_ptr()), 64) };
+    let class_len = unsafe { GetClassNameW(child, &mut class_buffer) };
     let class = String::from_utf16_lossy(&class_buffer[..class_len.max(0) as usize]);
     let theme = THEME_PAINT.with(|slot| slot.get());
     let Some(theme) = theme else {
