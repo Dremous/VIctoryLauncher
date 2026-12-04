@@ -12,9 +12,9 @@ use windows::Win32::Foundation::{
 use windows::Win32::Graphics::Gdi::{
     BeginPaint, BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, CreateFontW, CreatePen,
     CreateSolidBrush, DeleteDC, DeleteObject, Ellipse, EndPaint, FillRect, GetTextExtentPoint32W,
-    HBRUSH, HDC, HFONT, HGDIOBJ, InvalidateRect, RedrawWindow, SelectObject, SetBkMode,
-    SetTextColor, TextOutW, UpdateWindow, OPAQUE, PAINTSTRUCT, PS_SOLID, REDRAW_WINDOW_FLAGS,
-    RoundRect, SRCCOPY, TRANSPARENT,
+    HBRUSH, HDC, HFONT, HGDIOBJ, InvalidateRect, RedrawWindow, SelectObject, SetBkColor,
+    SetBkMode, SetTextColor, TextOutW, UpdateWindow, OPAQUE, PAINTSTRUCT, PS_SOLID,
+    REDRAW_WINDOW_FLAGS, RoundRect, SRCCOPY, TRANSPARENT,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Controls::DRAWITEMSTRUCT;
@@ -3135,22 +3135,30 @@ unsafe extern "system" fn wnd_proc(
     if message == WM_ERASEBKGND_MSG {
         return LRESULT(1);
     }
-    if message == WM_CTLCOLORSTATIC_MSG || message == WM_CTLCOLORBTN_MSG {
+    if message == WM_CTLCOLORSTATIC_MSG {
         let hdc = windows::Win32::Graphics::Gdi::HDC(wparam.0 as *mut c_void);
         let theme = THEME_PAINT.with(|slot| slot.get());
         if let Some(theme) = theme {
             unsafe {
-                SetBkMode(hdc, OPAQUE);
+                SetBkMode(hdc, TRANSPARENT);
                 SetTextColor(hdc, COLORREF(theme.text));
             }
-            if message == WM_CTLCOLORSTATIC_MSG {
-                let brush = static_background_brush(
-                    hwnd,
-                    HWND(lparam.0 as *mut c_void),
-                );
-                if !brush.0.is_null() {
-                    return LRESULT(brush.0 as isize);
-                }
+            let brush = static_background_brush(hwnd, HWND(lparam.0 as *mut c_void));
+            if !brush.0.is_null() {
+                return LRESULT(brush.0 as isize);
+            }
+            return LRESULT(theme.bg);
+        }
+        return LRESULT(0);
+    }
+    if message == WM_CTLCOLORBTN_MSG {
+        let hdc = windows::Win32::Graphics::Gdi::HDC(wparam.0 as *mut c_void);
+        let theme = THEME_PAINT.with(|slot| slot.get());
+        if let Some(theme) = theme {
+            unsafe {
+                SetBkMode(hdc, TRANSPARENT);
+                SetTextColor(hdc, COLORREF(theme.text));
+                SetBkColor(hdc, COLORREF(theme.bg as u32));
             }
             return LRESULT(theme.bg);
         }
@@ -3162,6 +3170,7 @@ unsafe extern "system" fn wnd_proc(
         if let Some(theme) = theme {
             unsafe {
                 SetBkMode(hdc, OPAQUE);
+                SetBkColor(hdc, COLORREF(theme.field));
                 SetTextColor(hdc, COLORREF(theme.text));
             }
             return LRESULT(theme.field);
