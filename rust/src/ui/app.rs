@@ -1344,9 +1344,11 @@ impl App {
     }
 
     fn command(&mut self, id: u16, code: u16) {
+        log::info(&format!("WM_COMMAND id={id} code={code}"));
         if (ID_NAV_BASE..ID_NAV_BASE + NAV_LABELS.len() as u16).contains(&id)
             && code == 0
         {
+            log::info(&format!("navigate to {}", id - ID_NAV_BASE));
             self.navigate(Page::from_index(id - ID_NAV_BASE));
             return;
         }
@@ -1782,12 +1784,13 @@ pub fn run() {
             .unwrap_or(HINSTANCE(std::ptr::null_mut()));
         let class_name = wide("VIPortLauncherRust");
         let window_title = wide("VI Port Launcher");
+        let class_brush = CreateSolidBrush(COLORREF(COLOR_BG));
         let window_class = WNDCLASSEXW {
             cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
             style: WNDCLASS_STYLES(0x0001 | 0x0002),
             lpfnWndProc: Some(wnd_proc),
             hInstance: instance,
-            hbrBackground: HBRUSH(std::ptr::null_mut()),
+            hbrBackground: class_brush,
             lpszClassName: PCWSTR(class_name.as_ptr()),
             ..WNDCLASSEXW::default()
         };
@@ -1889,6 +1892,15 @@ unsafe extern "system" fn wnd_proc(
         return LRESULT(0);
     }
     if message == WM_ERASEBKGND_MSG {
+        let hdc = windows::Win32::Graphics::Gdi::HDC(wparam.0 as *mut c_void);
+        let mut rect = windows::Win32::Foundation::RECT::default();
+        let _ = GetClientRect(hwnd, &mut rect);
+        let theme = THEME_PAINT.with(|slot| slot.get());
+        if let Some(theme) = theme {
+            unsafe {
+                let _ = FillRect(hdc, &rect, HBRUSH(theme.bg as *mut c_void));
+            }
+        }
         return LRESULT(1);
     }
     if message == WM_CTLCOLORSTATIC_MSG || message == WM_CTLCOLORBTN_MSG {
