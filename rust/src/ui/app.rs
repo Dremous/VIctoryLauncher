@@ -776,7 +776,7 @@ impl App {
             .unwrap_or_else(|error| format!("⚠ {error}"));
         let preview_edit = widgets::edit(
             self.hwnd, self.instance, &preview, 40, 542, 1010, 46, ID_PREVIEW_EDIT,
-            self.fonts.mono, true, true,
+            self.fonts.ui, true, true,
         );
         self.add(preview_edit);
 
