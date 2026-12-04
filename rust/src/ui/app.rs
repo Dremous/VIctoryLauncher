@@ -1615,7 +1615,7 @@ impl App {
         );
         self.add(title);
         let subtitle = widgets::label(
-            self.hwnd, self.instance, "扫描游戏目录 logs 与启动器 log；只显示选中文件的末尾 512 KB。",
+            self.hwnd, self.instance, "扫描游戏目录 logs 与启动器 log；只显示选中文件的末尾内容。",
             36, 112, 1100, 24, self.fonts.ui,
         );
         self.add(subtitle);
@@ -2720,24 +2720,6 @@ fn draw_owner_nav(lparam: LPARAM) {
     };
     unsafe {
         FillRect(item.hDC, &item.rcItem, HBRUSH(nav.header as *mut c_void));
-        if let Some(index) = hover_index {
-            if hover > 0.01 {
-                let underline = windows::Win32::Foundation::RECT {
-                    left: item.rcItem.left + index as i32 * width + widgets::px(18),
-                    top: item.rcItem.bottom - widgets::px(5),
-                    right: item.rcItem.left + (index as i32 + 1) * width - widgets::px(18),
-                    bottom: item.rcItem.bottom - widgets::px(3),
-                };
-                fill_round_rect(
-                    item.hDC,
-                    &underline,
-                    blend_color(COLOR_HEADER, COLOR_NAV_ACTIVE, hover * 0.6),
-                    blend_color(COLOR_HEADER, COLOR_NAV_ACTIVE, hover * 0.6),
-                    widgets::px(1),
-                );
-            }
-        }
-
         let pill_left = motion.nav_left - origin + item.rcItem.left;
         let pill = windows::Win32::Foundation::RECT {
             left: pill_left,
