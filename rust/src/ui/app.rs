@@ -87,6 +87,7 @@ const COLOR_PRIMARY_BORDER: u32 = 0x00B7D1AF;
 const COLOR_ROW_HOVER: u32 = 0x00EDF5E9;
 const COLOR_WARN: u32 = 0x004E91D9;
 const TIMER_MOTION: usize = 1;
+const NAV_START: i32 = 310;
 const NAV_BUTTON_WIDTH: i32 = 118;
 const NAV_PILL_INSET: i32 = 7;
 const NAV_PILL_WIDTH: i32 = 104;
@@ -285,7 +286,7 @@ impl Fonts {
         Self {
             ui: CreateFontW(h(16), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, PCWSTR(face.as_ptr())),
             bold: CreateFontW(h(17), 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 5, 0, PCWSTR(face.as_ptr())),
-            title: CreateFontW(h(24), 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 5, 0, PCWSTR(face.as_ptr())),
+            title: CreateFontW(h(23), 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 5, 0, PCWSTR(face.as_ptr())),
             mono: CreateFontW(h(15), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, PCWSTR(mono_face.as_ptr())),
         }
     }
@@ -790,7 +791,7 @@ impl App {
                 "BUTTON",
                 label,
                 WS_CHILD_VISIBLE | WS_TABSTOP | 0x0000_000B,
-                300 + index as i32 * NAV_BUTTON_WIDTH,
+                NAV_START + index as i32 * NAV_BUTTON_WIDTH,
                 14,
                 NAV_BUTTON_WIDTH,
                 36,
@@ -2784,11 +2785,11 @@ unsafe fn paint_slim_scrollbar(
 }
 
 fn nav_pill_left(index: usize) -> i32 {
-    widgets::px(300 + index as i32 * NAV_BUTTON_WIDTH + NAV_PILL_INSET)
+    widgets::px(NAV_START + index as i32 * NAV_BUTTON_WIDTH + NAV_PILL_INSET)
 }
 
 fn nav_button_left(index: usize) -> i32 {
-    widgets::px(300 + index as i32 * NAV_BUTTON_WIDTH)
+    widgets::px(NAV_START + index as i32 * NAV_BUTTON_WIDTH)
 }
 
 fn blend_color(from: u32, to: u32, t: f32) -> u32 {
