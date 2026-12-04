@@ -66,6 +66,7 @@ const WM_CREATE_MSG: u32 = 0x0001;
 #[link(name = "user32")]
 extern "system" {
     fn ShowScrollBar(hwnd: HWND, wbar: i32, bshow: i32) -> i32;
+    fn EnableWindow(hwnd: HWND, enable: i32) -> i32;
 }
 
 #[link(name = "comctl32")]
@@ -1278,7 +1279,7 @@ impl App {
         if self.project.source_only {
             widgets::set_text(launch_button, "仅源码，不可启动");
             unsafe {
-                let _ = EnableWindow(launch_button, false);
+                EnableWindow(launch_button, 0);
             }
         }
         self.add(launch_button);
