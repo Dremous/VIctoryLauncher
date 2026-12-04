@@ -201,6 +201,7 @@ fn parse_project(value: &Value) -> Option<Project> {
         stability: stability(&gta),
         score: score(input),
         adapter: adapter_for(&id, &based_on),
+        source_only: false,
     })
 }
 
