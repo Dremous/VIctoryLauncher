@@ -3277,7 +3277,7 @@ unsafe extern "system" fn wnd_proc(
         let child = unsafe { WindowFromPoint(POINT { x, y }) };
         if !child.0.is_null() {
             let id = unsafe { GetDlgCtrlID(child) };
-            if matches!(id, ID_PROJECT_DETAIL | ID_UPDATE_NOTES | ID_DIAG_REPORT | ID_LOGS_TEXT) {
+            if matches!(id as u16, ID_PROJECT_DETAIL | ID_UPDATE_NOTES | ID_DIAG_REPORT | ID_LOGS_TEXT) {
                 let delta = ((wparam.0 as u32 >> 16) & 0xffff) as i16;
                 let lines = if delta < 0 { 3 } else { -3 };
                 unsafe {
