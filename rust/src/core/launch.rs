@@ -114,6 +114,9 @@ pub fn command_line(
     project: &Project,
     paths: &Paths,
 ) -> Result<(String, Vec<String>), String> {
+    if project.source_only {
+        return Err("仅源码分支，不能直接启动；请打开仓库按 README 构建。".into());
+    }
     let runtime = find_runtime(project, paths)
         .ok_or_else(|| format!("找不到运行库。请把 {} 放到程序目录或 games/{}。", project.adapter.exe_names.join(" / "), project.id))?;
     let game_exe = find_game_exe(project, paths).unwrap_or_default();
@@ -145,6 +148,9 @@ pub fn working_directory(
 }
 
 pub fn start(state: &State, project: &Project, paths: &Paths) -> Result<Child, String> {
+    if project.source_only {
+        return Err("仅源码分支，不能直接启动；请打开仓库按 README 构建。".into());
+    }
     let runtime = find_runtime(project, paths).ok_or_else(|| {
         format!(
             "找不到运行库。请把 {} 放到程序目录或 games/{}。",

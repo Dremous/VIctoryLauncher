@@ -25,7 +25,7 @@ use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW,
     GetClassNameW, GetClientRect, GetCursorPos, GetDlgCtrlID, GetDlgItem, GetMessageW,
-    GetParent, GetSystemMetrics, GetWindowRect, IsChild, KillTimer, MessageBoxW, PostMessageW,
+    EnableWindow, GetParent, GetSystemMetrics, GetWindowRect, IsChild, KillTimer, MessageBoxW, PostMessageW,
     PostQuitMessage, RegisterClassExW, SendMessageW, SetForegroundWindow, SetTimer, ShowWindow, TranslateMessage, WindowFromPoint, HMENU, MB_ICONERROR,
     MB_ICONINFORMATION, MB_OK, MESSAGEBOX_STYLE, MSG, SW_SHOW, SW_SHOWNORMAL, SM_CXSCREEN,
     SM_CYSCREEN, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSEXW, WNDCLASS_STYLES,
@@ -1135,10 +1135,7 @@ impl App {
         );
         self.add(title);
         let subtitle = if self.project.source_only {
-            format!(
-                "{} · {} · 仅源码分支",
-                self.project.name, self.project.adapter.label
-            )
+            format!("{} · 仅源码分支 · 不提供 Windows 启动", self.project.name)
         } else {
             format!(
                 "{} · {} · 评分 {:.1} · {}",
@@ -1278,6 +1275,12 @@ impl App {
             self.hwnd, self.instance, "启动游戏", 40, 618, 160, 34, ID_LAUNCH_BUTTON,
             self.fonts.bold,
         );
+        if self.project.source_only {
+            widgets::set_text(launch_button, "仅源码，不可启动");
+            unsafe {
+                let _ = EnableWindow(launch_button, false);
+            }
+        }
         self.add(launch_button);
         let save_button = widgets::button(
             self.hwnd, self.instance, "保存配置", 212, 618, 110, 34, ID_SAVE_BUTTON, self.fonts.ui,
