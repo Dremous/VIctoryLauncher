@@ -11,6 +11,7 @@ use windows::Win32::Foundation::{
 use windows::Win32::Graphics::Gdi::{
     BeginPaint, CreateFontW, CreatePen, CreateSolidBrush, DeleteObject, Ellipse, EndPaint,
     FillRect, GetTextExtentPoint32W, HBRUSH, HDC, HFONT, HGDIOBJ, InvalidateRect,
+    RedrawWindow, REDRAW_WINDOW_FLAGS,
     PAINTSTRUCT, PS_SOLID, RoundRect, SelectObject, SetBkMode, SetTextColor, TextOutW,
     UpdateWindow, TRANSPARENT,
 };
@@ -443,6 +444,9 @@ impl App {
             readonly,
         );
         self.add(edit);
+        unsafe {
+            SendMessageW(edit, 0x0443, WPARAM(0), LPARAM(COLOR_FIELD as isize));
+        }
         edit
     }
 
@@ -511,6 +515,14 @@ impl App {
             Page::Settings => self.render_settings(),
         }
         self.invalidate_all();
+        unsafe {
+            let _ = RedrawWindow(
+                self.hwnd,
+                None,
+                None,
+                REDRAW_WINDOW_FLAGS(0x0001 | 0x0004 | 0x0080 | 0x0100 | 0x0400),
+            );
+        }
     }
 
     fn invalidate_all(&self) {
