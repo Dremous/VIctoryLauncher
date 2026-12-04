@@ -9,9 +9,10 @@ use windows::Win32::Foundation::{
     COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, WPARAM,
 };
 use windows::Win32::Graphics::Gdi::{
-    BeginPaint, CreateFontW, CreateSolidBrush, DeleteObject, EndPaint, FillRect,
-    GetStockObject, GetTextExtentPoint32W, HBRUSH, HFONT, HGDIOBJ, PAINTSTRUCT,
-    SelectObject, SetBkMode, SetTextColor, TextOutW, UpdateWindow, TRANSPARENT, WHITE_BRUSH,
+    BeginPaint, CreateFontW, CreatePen, CreateSolidBrush, DeleteObject, Ellipse, EndPaint,
+    FillRect, GetStockObject, GetTextExtentPoint32W, HBRUSH, HDC, HFONT, HGDIOBJ,
+    PAINTSTRUCT, PS_SOLID, RoundRect, SelectObject, SetBkMode, SetTextColor, TextOutW,
+    UpdateWindow, HOLLOW_BRUSH, TRANSPARENT, WHITE_BRUSH,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Controls::DRAWITEMSTRUCT;
@@ -20,9 +21,9 @@ use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetClientRect,
     GetDlgItem, GetMessageW, GetSystemMetrics, GetWindow, GET_WINDOW_CMD, MessageBoxW,
-    PostMessageW, PostQuitMessage, RegisterClassExW, ShowWindow, TranslateMessage,
-    HMENU, MB_ICONERROR, MB_ICONINFORMATION, MB_OK, MESSAGEBOX_STYLE, MSG, SW_SHOW,
-    SM_CXSCREEN, SM_CYSCREEN, SW_SHOWNORMAL, WINDOW_EX_STYLE, WINDOW_STYLE,
+    PostMessageW, PostQuitMessage, RegisterClassExW, SendMessageW, ShowWindow,
+    TranslateMessage, HMENU, MB_ICONERROR, MB_ICONINFORMATION, MB_OK, MESSAGEBOX_STYLE,
+    MSG, SW_SHOW, SM_CXSCREEN, SM_CYSCREEN, SW_SHOWNORMAL, WINDOW_EX_STYLE, WINDOW_STYLE,
     WNDCLASSEXW, WNDCLASS_STYLES, WS_OVERLAPPEDWINDOW,
 };
 
@@ -54,13 +55,24 @@ const WM_CTLCOLORBTN_MSG: u32 = 0x0135;
 const WM_CLOSE_MSG: u32 = 0x0010;
 const WM_DESTROY_MSG: u32 = 0x0002;
 
-const COLOR_BG: u32 = 0x00F6F4EF;
+const COLOR_BG: u32 = 0x00F2F6F3;
 const COLOR_CARD: u32 = 0x00FFFFFF;
-const COLOR_HEADER: u32 = 0x00241E16;
-const COLOR_NAV_ACTIVE: u32 = 0x002F6B4F;
-const COLOR_TEXT: u32 = 0x00272018;
-const COLOR_MUTED: u32 = 0x00716A5E;
-const COLOR_LIGHT: u32 = 0x00F7F3E8;
+const COLOR_HEADER: u32 = 0x001D2515;
+const COLOR_ACCENT: u32 = 0x005B7D2F;
+const COLOR_ACCENT_DARK: u32 = 0x00466024;
+const COLOR_ACCENT_SOFT: u32 = 0x00EBF2E8;
+const COLOR_ACCENT_LIGHT: u32 = 0x00A6D67F;
+const COLOR_TEXT: u32 = 0x0020251A;
+const COLOR_MUTED: u32 = 0x006E7569;
+const COLOR_BORDER: u32 = 0x00E0E5DE;
+const COLOR_FIELD: u32 = 0x00F8FAF8;
+const COLOR_SHADOW: u32 = 0x00E7EDE8;
+const COLOR_ROW_ALT: u32 = 0x00F4F8F5;
+const COLOR_LIGHT: u32 = 0x00F4F7F2;
+const COLOR_NAV_IDLE: u32 = 0x00B2BAAE;
+const COLOR_CHIP: u32 = 0x00233A2C;
+const COLOR_CHIP_BORDER: u32 = 0x003B5545;
+const COLOR_WARN: u32 = 0x002C8BD9;
 
 const ID_NAV_BASE: u16 = 100;
 const ID_RUNTIME_EDIT: u16 = 300;
@@ -186,10 +198,8 @@ enum UpdateEvent {
 #[derive(Clone, Copy)]
 struct NavPaint {
     page: usize,
-    title: isize,
     bold: isize,
     header: isize,
-    active: isize,
     light: u32,
     muted: u32,
 }
@@ -197,7 +207,8 @@ struct NavPaint {
 #[derive(Clone, Copy)]
 struct ThemePaint {
     bg: isize,
-    white: isize,
+    field: isize,
+    border: u32,
     text: u32,
 }
 
@@ -261,8 +272,13 @@ pub struct App {
     bg_brush: HBRUSH,
     card_brush: HBRUSH,
     header_brush: HBRUSH,
-    nav_active_brush: HBRUSH,
-    white_brush: HBRUSH,
+    accent_brush: HBRUSH,
+    field_brush: HBRUSH,
+    border_brush: HBRUSH,
+    shadow_brush: HBRUSH,
+    accent_soft_brush: HBRUSH,
+    row_alt_brush: HBRUSH,
+    warn_brush: HBRUSH,
     catalog_tx: Sender<Catalog>,
     catalog_rx: Receiver<Catalog>,
     catalog_running: bool,
@@ -299,23 +315,27 @@ impl App {
         let bg_brush = CreateSolidBrush(COLORREF(COLOR_BG));
         let card_brush = CreateSolidBrush(COLORREF(COLOR_CARD));
         let header_brush = CreateSolidBrush(COLORREF(COLOR_HEADER));
-        let nav_active_brush = CreateSolidBrush(COLORREF(COLOR_NAV_ACTIVE));
-        let white_brush = HBRUSH(GetStockObject(WHITE_BRUSH).0);
+        let accent_brush = CreateSolidBrush(COLORREF(COLOR_ACCENT));
+        let field_brush = CreateSolidBrush(COLORREF(COLOR_FIELD));
+        let border_brush = CreateSolidBrush(COLORREF(COLOR_BORDER));
+        let shadow_brush = CreateSolidBrush(COLORREF(COLOR_SHADOW));
+        let accent_soft_brush = CreateSolidBrush(COLORREF(COLOR_ACCENT_SOFT));
+        let row_alt_brush = CreateSolidBrush(COLORREF(COLOR_ROW_ALT));
+        let warn_brush = CreateSolidBrush(COLORREF(COLOR_WARN));
         let catalog_error = catalog.error.clone();
         let page = Page::Launch;
         THEME_PAINT.with(|slot| slot.set(Some(ThemePaint {
             bg: bg_brush.0 as isize,
-            white: white_brush.0 as isize,
+            field: field_brush.0 as isize,
+            border: COLOR_BORDER,
             text: COLOR_TEXT,
         })));
         NAV_PAINT.with(|slot| slot.set(Some(NavPaint {
             page: page.index() as usize,
-            title: fonts.title.0 as isize,
             bold: fonts.bold.0 as isize,
             header: header_brush.0 as isize,
-            active: nav_active_brush.0 as isize,
             light: COLOR_LIGHT,
-            muted: 0x00AFA594,
+            muted: COLOR_NAV_IDLE,
         })));
 
         Self {
@@ -331,8 +351,13 @@ impl App {
             bg_brush,
             card_brush,
             header_brush,
-            nav_active_brush,
-            white_brush,
+            accent_brush,
+            field_brush,
+            border_brush,
+            shadow_brush,
+            accent_soft_brush,
+            row_alt_brush,
+            warn_brush,
             catalog_tx,
             catalog_rx,
             catalog_running: false,
@@ -351,6 +376,89 @@ impl App {
         if !hwnd.0.is_null() {
             self.controls.push(hwnd);
         }
+    }
+
+    fn field(
+        &mut self,
+        text: &str,
+        x: i32,
+        y: i32,
+        width: i32,
+        height: i32,
+        id: u16,
+        multiline: bool,
+        readonly: bool,
+    ) -> HWND {
+        let font = self.fonts.ui;
+        self.field_with_font(text, x, y, width, height, id, font, multiline, readonly)
+    }
+
+    fn field_mono(
+        &mut self,
+        text: &str,
+        x: i32,
+        y: i32,
+        width: i32,
+        height: i32,
+        id: u16,
+        multiline: bool,
+        readonly: bool,
+    ) -> HWND {
+        let font = self.fonts.mono;
+        self.field_with_font(text, x, y, width, height, id, font, multiline, readonly)
+    }
+
+    fn field_with_font(
+        &mut self,
+        text: &str,
+        x: i32,
+        y: i32,
+        width: i32,
+        height: i32,
+        id: u16,
+        font: HFONT,
+        multiline: bool,
+        readonly: bool,
+    ) -> HWND {
+        let frame = widgets::field_frame(
+            self.hwnd, self.instance, x, y, width, height, self.fonts.ui,
+        );
+        self.add(frame);
+        let edit = widgets::edit_flat(
+            self.hwnd,
+            self.instance,
+            text,
+            x + 4,
+            y + 3,
+            width - 8,
+            height - 6,
+            id,
+            font,
+            multiline,
+            readonly,
+        );
+        self.add(edit);
+        edit
+    }
+
+    fn list_panel(&mut self, x: i32, y: i32, width: i32, height: i32, id: u16) -> HWND {
+        let frame = widgets::field_frame(
+            self.hwnd, self.instance, x, y, width, height, self.fonts.ui,
+        );
+        self.add(frame);
+        let list = widgets::listbox_flat(
+            self.hwnd,
+            self.instance,
+            x + 4,
+            y + 4,
+            width - 8,
+            height - 8,
+            id,
+            self.fonts.ui,
+        );
+        self.add(list);
+        widgets::list_set_item_height(list, widgets::px(34));
+        list
     }
 
     fn create_nav(&mut self) {
@@ -650,7 +758,7 @@ fn resolve_project(catalog: &Catalog, state: &State, paths: &Paths) -> Project {
 impl App {
     fn render_launch(&mut self) {
         let title = widgets::label(
-            self.hwnd, self.instance, "启动", 24, 82, 600, 34, self.fonts.title,
+            self.hwnd, self.instance, "启动", 36, 82, 600, 34, self.fonts.title,
         );
         self.add(title);
         let subtitle = format!(
@@ -661,12 +769,12 @@ impl App {
             self.project.score.reached_label
         );
         let subtitle = widgets::label(
-            self.hwnd, self.instance, &subtitle, 24, 112, 1100, 24, self.fonts.ui,
+            self.hwnd, self.instance, &subtitle, 36, 112, 1100, 24, self.fonts.ui,
         );
         self.add(subtitle);
 
         let group = widgets::group(
-            self.hwnd, self.instance, "运行库与游戏", 24, 140, 1132, 170, 0, self.fonts.bold,
+            self.hwnd, self.instance, "运行库与游戏", 24, 147, 1132, 170, 0, self.fonts.bold,
         );
         self.add(group);
 
@@ -678,9 +786,8 @@ impl App {
         let runtime_text = launch::find_runtime(&self.state, &self.project, &self.paths)
             .map(|path| path.display().to_string())
             .unwrap_or_else(|| self.state.runtime_path.clone());
-        let runtime_edit = widgets::edit(
-            self.hwnd, self.instance, &runtime_text, 136, 186, 800, 27, ID_RUNTIME_EDIT,
-            self.fonts.ui, false, false,
+        let runtime_edit = self.field(
+            &runtime_text, 136, 186, 800, 27, ID_RUNTIME_EDIT, false, false,
         );
         self.add(runtime_edit);
         let runtime_browse = widgets::button(
@@ -692,9 +799,8 @@ impl App {
         );
         self.add(runtime_check);
 
-        let game_dir_edit = widgets::edit(
-            self.hwnd, self.instance, &self.state.game_dir, 136, 220, 800, 27,
-            ID_GAME_DIR_EDIT, self.fonts.ui, false, false,
+        let game_dir_edit = self.field(
+            &self.state.game_dir, 136, 220, 800, 27, ID_GAME_DIR_EDIT, false, false,
         );
         self.add(game_dir_edit);
         let game_dir_browse = widgets::button(
@@ -705,9 +811,8 @@ impl App {
         let game_exe_text = launch::find_game_exe(&self.state, &self.project)
             .map(|path| path.display().to_string())
             .unwrap_or_else(|| self.state.game_exe.clone());
-        let game_exe_edit = widgets::edit(
-            self.hwnd, self.instance, &game_exe_text, 136, 254, 800, 27, ID_GAME_EXE_EDIT,
-            self.fonts.ui, false, false,
+        let game_exe_edit = self.field(
+            &game_exe_text, 136, 254, 800, 27, ID_GAME_EXE_EDIT, false, false,
         );
         self.add(game_exe_edit);
         let game_exe_browse = widgets::button(
@@ -725,9 +830,8 @@ impl App {
             40, 350, 760, 20, self.fonts.ui,
         );
         self.add(template_label);
-        let template_edit = widgets::edit(
-            self.hwnd, self.instance, &self.state.arguments_template, 40, 370, 880, 27,
-            ID_TEMPLATE_EDIT, self.fonts.mono, false, false,
+        let template_edit = self.field_mono(
+            &self.state.arguments_template, 40, 370, 880, 27, ID_TEMPLATE_EDIT, false, false,
         );
         self.add(template_edit);
         let template_reset = widgets::button(
@@ -741,9 +845,8 @@ impl App {
             40, 406, 700, 20, self.fonts.ui,
         );
         self.add(extra_label);
-        let extra_edit = widgets::edit(
-            self.hwnd, self.instance, &self.state.extra_args, 40, 426, 1010, 27,
-            ID_EXTRA_ARGS_EDIT, self.fonts.mono, false, false,
+        let extra_edit = self.field_mono(
+            &self.state.extra_args, 40, 426, 1010, 27, ID_EXTRA_ARGS_EDIT, false, false,
         );
         self.add(extra_edit);
 
@@ -775,9 +878,8 @@ impl App {
         } else {
             self.state.working_directory.clone()
         };
-        let workdir_edit = widgets::edit(
-            self.hwnd, self.instance, &workdir_text, 210, 482, 780, 27,
-            ID_WORKDIR_EDIT, self.fonts.ui, false, false,
+        let workdir_edit = self.field(
+            &workdir_text, 210, 482, 780, 27, ID_WORKDIR_EDIT, false, false,
         );
         self.add(workdir_edit);
         let workdir_browse = widgets::button(
@@ -792,9 +894,8 @@ impl App {
         let preview = launch::command_line(&self.state, &self.project, &self.paths)
             .map(|(line, _)| line)
             .unwrap_or_else(|error| format!("⚠ {error}"));
-        let preview_edit = widgets::edit(
-            self.hwnd, self.instance, &preview, 40, 542, 1010, 46, ID_PREVIEW_EDIT,
-            self.fonts.ui, true, true,
+        let preview_edit = self.field(
+            &preview, 40, 542, 1010, 46, ID_PREVIEW_EDIT, true, true,
         );
         self.add(preview_edit);
 
@@ -835,18 +936,17 @@ impl App {
 
     fn render_projects(&mut self) {
         let title = widgets::label(
-            self.hwnd, self.instance, "项目库", 24, 82, 600, 34, self.fonts.title,
+            self.hwnd, self.instance, "项目库", 36, 82, 600, 34, self.fonts.title,
         );
         self.add(title);
         let subtitle = widgets::label(
             self.hwnd, self.instance, "PortWatch 的 45 个项目；评分与可游玩度只用于筛选，不代表可以在当前机器上运行。",
-            24, 112, 1100, 24, self.fonts.ui,
+            36, 112, 1100, 24, self.fonts.ui,
         );
         self.add(subtitle);
 
-        let search = widgets::edit(
-            self.hwnd, self.instance, &self.search, 24, 148, 330, 28, ID_PROJECT_SEARCH,
-            self.fonts.ui, false, false,
+        let search = self.field(
+            &self.search, 24, 148, 330, 28, ID_PROJECT_SEARCH, false, false,
         );
         self.add(search);
         let filter = widgets::combo(
@@ -867,9 +967,7 @@ impl App {
         );
         self.add(stats);
 
-        let list = widgets::listbox(
-            self.hwnd, self.instance, 24, 190, 740, 390, ID_PROJECT_LIST, self.fonts.ui,
-        );
+        let list = self.list_panel(24, 190, 740, 390, ID_PROJECT_LIST);
         self.add(list);
         self.fill_project_list();
 
@@ -887,9 +985,9 @@ impl App {
         );
         self.add(proof);
 
-        let detail = widgets::edit(
-            self.hwnd, self.instance, &self.project_detail(), 780, 190, 376, 390,
-            ID_PROJECT_DETAIL, self.fonts.ui, true, true,
+        let detail_text = self.project_detail();
+        let detail = self.field(
+            &detail_text, 780, 190, 376, 390, ID_PROJECT_DETAIL, true, true,
         );
         self.add(detail);
 
@@ -954,12 +1052,12 @@ impl App {
         for index in &indices {
             let project = &self.catalog.projects[*index];
             let row = format!(
-                "{:>4.1}  {:<24} {:<6} {:<8} {}",
+                "{:.1}	{}	{}	{}	{}",
                 project.score.score,
-                truncate(&project.name, 24),
-                truncate(&project.score.reached_label, 6),
+                truncate(&project.name, 22),
                 project.status,
-                truncate(&project.adapter.label, 20)
+                if project.score.playable { "可玩" } else { "不可玩" },
+                truncate(&project.adapter.label, 18)
             );
             widgets::list_add(list, &row);
         }
@@ -1055,12 +1153,12 @@ impl App {
 
     fn render_update(&mut self) {
         let title = widgets::label(
-            self.hwnd, self.instance, "更新", 24, 82, 600, 34, self.fonts.title,
+            self.hwnd, self.instance, "更新", 36, 82, 600, 34, self.fonts.title,
         );
         self.add(title);
         let subtitle = widgets::label(
             self.hwnd, self.instance, &format!("当前版本 {APP_VERSION}；只接受 rust-v* 发布，避免误装 C++ 版资产。"),
-            24, 112, 1100, 24, self.fonts.ui,
+            36, 112, 1100, 24, self.fonts.ui,
         );
         self.add(subtitle);
 
@@ -1092,9 +1190,9 @@ impl App {
         );
         self.add(releases);
 
-        let notes = widgets::edit(
-            self.hwnd, self.instance, &self.update_text(), 40, 254, 1100, 300,
-            ID_UPDATE_NOTES, self.fonts.ui, true, true,
+        let notes_text = self.update_text();
+        let notes = self.field(
+            &notes_text, 40, 254, 1100, 300, ID_UPDATE_NOTES, true, true,
         );
         self.add(notes);
 
@@ -1136,12 +1234,12 @@ impl App {
 
     fn render_diagnostics(&mut self) {
         let title = widgets::label(
-            self.hwnd, self.instance, "诊断", 24, 82, 600, 34, self.fonts.title,
+            self.hwnd, self.instance, "诊断", 36, 82, 600, 34, self.fonts.title,
         );
         self.add(title);
         let subtitle = widgets::label(
             self.hwnd, self.instance, "收集便携目录、运行库、游戏本体、适配器和 PortWatch 状态；支持包不含游戏文件。",
-            24, 112, 1100, 24, self.fonts.ui,
+            36, 112, 1100, 24, self.fonts.ui,
         );
         self.add(subtitle);
 
@@ -1166,9 +1264,8 @@ impl App {
         );
         self.add(log);
 
-        let report = widgets::edit(
-            self.hwnd, self.instance, "", 40, 232, 1100, 362, ID_DIAG_REPORT,
-            self.fonts.ui, true, true,
+        let report = self.field(
+            "", 40, 232, 1100, 362, ID_DIAG_REPORT, true, true,
         );
         self.add(report);
         let status = widgets::control(
@@ -1189,12 +1286,12 @@ impl App {
 
     fn render_logs(&mut self) {
         let title = widgets::label(
-            self.hwnd, self.instance, "日志", 24, 82, 600, 34, self.fonts.title,
+            self.hwnd, self.instance, "日志", 36, 82, 600, 34, self.fonts.title,
         );
         self.add(title);
         let subtitle = widgets::label(
             self.hwnd, self.instance, "扫描游戏目录 logs 与启动器 log；只显示选中文件的末尾 512 KB。",
-            24, 112, 1100, 24, self.fonts.ui,
+            36, 112, 1100, 24, self.fonts.ui,
         );
         self.add(subtitle);
 
@@ -1224,9 +1321,8 @@ impl App {
             .first()
             .map(|path| log::read_tail(path, 512 * 1024))
             .unwrap_or_else(|| "没有找到日志文件。".into());
-        let text = widgets::edit(
-            self.hwnd, self.instance, &initial, 40, 232, 1100, 362, ID_LOGS_TEXT,
-            self.fonts.ui, true, true,
+        let text = self.field(
+            &initial, 40, 232, 1100, 362, ID_LOGS_TEXT, true, true,
         );
         self.add(text);
         let status = widgets::control(
@@ -1247,12 +1343,12 @@ impl App {
 
     fn render_settings(&mut self) {
         let title = widgets::label(
-            self.hwnd, self.instance, "设置", 24, 82, 600, 34, self.fonts.title,
+            self.hwnd, self.instance, "设置", 36, 82, 600, 34, self.fonts.title,
         );
         self.add(title);
         let subtitle = widgets::label(
             self.hwnd, self.instance, "所有数据都在程序目录的 VictoryLauncher.runtime 下，不写 AppData、不写注册表。",
-            24, 112, 1100, 24, self.fonts.ui,
+            36, 112, 1100, 24, self.fonts.ui,
         );
         self.add(subtitle);
 
@@ -1262,9 +1358,8 @@ impl App {
             self.add(label);
         }
 
-        let runtime = widgets::edit(
-            self.hwnd, self.instance, &self.state.runtime_path, 40, 180, 920, 28,
-            ID_SET_RUNTIME, self.fonts.ui, false, false,
+        let runtime = self.field(
+            &self.state.runtime_path, 40, 180, 920, 28, ID_SET_RUNTIME, false, false,
         );
         self.add(runtime);
         let runtime_browse = widgets::button(
@@ -1273,9 +1368,8 @@ impl App {
         );
         self.add(runtime_browse);
 
-        let game_dir = widgets::edit(
-            self.hwnd, self.instance, &self.state.game_dir, 40, 228, 920, 28,
-            ID_SET_GAME_DIR, self.fonts.ui, false, false,
+        let game_dir = self.field(
+            &self.state.game_dir, 40, 228, 920, 28, ID_SET_GAME_DIR, false, false,
         );
         self.add(game_dir);
         let game_dir_browse = widgets::button(
@@ -1284,9 +1378,8 @@ impl App {
         );
         self.add(game_dir_browse);
 
-        let game_exe = widgets::edit(
-            self.hwnd, self.instance, &self.state.game_exe, 40, 276, 920, 28,
-            ID_SET_GAME_EXE, self.fonts.ui, false, false,
+        let game_exe = self.field(
+            &self.state.game_exe, 40, 276, 920, 28, ID_SET_GAME_EXE, false, false,
         );
         self.add(game_exe);
         let game_exe_browse = widgets::button(
@@ -1376,6 +1469,55 @@ impl App {
             let mut client = windows::Win32::Foundation::RECT::default();
             let _ = GetClientRect(self.hwnd, &mut client);
             FillRect(hdc, &client, self.bg_brush);
+            self.paint_cards(hdc);
+            self.paint_header(hdc, &client);
+            self.paint_page_heading(hdc, &client);
+            self.paint_footer(hdc, &client);
+            let _ = EndPaint(self.hwnd, &paint);
+        }
+    }
+
+    fn paint_cards(&self, hdc: HDC) {
+        let cards: &[(i32, i32, i32, i32)] = match self.page {
+            Page::Launch => &[(24, 140, 1132, 170), (24, 326, 1132, 270)],
+            Page::Projects => &[(22, 188, 744, 394), (778, 188, 380, 394)],
+            Page::Update => &[(24, 146, 1132, 420)],
+            Page::Diagnostics => &[(24, 222, 1132, 374)],
+            Page::Logs => &[(24, 222, 1132, 374)],
+            Page::Settings => &[(24, 158, 1132, 270)],
+        };
+        for (x, y, width, height) in cards {
+            let shadow = windows::Win32::Foundation::RECT {
+                left: widgets::px(*x + 2),
+                top: widgets::px(*y + 3),
+                right: widgets::px(*x + *width + 2),
+                bottom: widgets::px(*y + *height + 4),
+            };
+            fill_round_rect(
+                hdc,
+                &shadow,
+                COLOR_SHADOW,
+                COLOR_SHADOW,
+                widgets::px(14),
+            );
+            let card = windows::Win32::Foundation::RECT {
+                left: widgets::px(*x),
+                top: widgets::px(*y),
+                right: widgets::px(*x + *width),
+                bottom: widgets::px(*y + *height),
+            };
+            fill_round_rect(
+                hdc,
+                &card,
+                COLOR_CARD,
+                COLOR_BORDER,
+                widgets::px(14),
+            );
+        }
+    }
+
+    fn paint_header(&self, hdc: HDC, client: &windows::Win32::Foundation::RECT) {
+        unsafe {
             let header = windows::Win32::Foundation::RECT {
                 left: 0,
                 top: 0,
@@ -1386,48 +1528,118 @@ impl App {
             SetBkMode(hdc, TRANSPARENT);
             SelectObject(hdc, HGDIOBJ(self.fonts.title.0));
             SetTextColor(hdc, COLORREF(COLOR_LIGHT));
-            draw_text(hdc, widgets::px(24), widgets::px(10), "VI PORT LAUNCHER");
+            draw_text(hdc, widgets::px(24), widgets::px(10), "VI PORT");
+            let brand_width = text_width(hdc, "VI PORT ");
+            SetTextColor(hdc, COLORREF(COLOR_ACCENT_LIGHT));
+            draw_text(hdc, widgets::px(24) + brand_width, widgets::px(10), "LAUNCHER");
+
             SelectObject(hdc, HGDIOBJ(self.fonts.ui.0));
-            SetTextColor(hdc, COLORREF(0x00BEB4A2));
+            SetTextColor(hdc, COLORREF(COLOR_NAV_IDLE));
             draw_text(hdc, widgets::px(26), widgets::px(42), "PORTWATCH EDITION · RUST");
 
-            for index in 0..NAV_LABELS.len() {
-                let rect = windows::Win32::Foundation::RECT {
-                    left: widgets::px(300 + index as i32 * 118),
-                    top: widgets::px(14),
-                    right: widgets::px(300 + index as i32 * 118 + 106),
-                    bottom: widgets::px(50),
-                };
-                let active = self.page.index() as usize == index;
-                FillRect(
-                    hdc,
-                    &rect,
-                    if active { self.nav_active_brush } else { self.header_brush },
-                );
-                SelectObject(hdc, HGDIOBJ(self.fonts.bold.0));
-                SetTextColor(
-                    hdc,
-                    if active {
-                        COLORREF(COLOR_LIGHT)
-                    } else {
-                        COLORREF(0x00AFA594)
-                    },
-                );
-                draw_text_center(hdc, &rect, NAV_LABELS[index], self.fonts.bold);
-            }
+            let chip = windows::Win32::Foundation::RECT {
+                left: widgets::px(1070),
+                top: widgets::px(18),
+                right: widgets::px(1156),
+                bottom: widgets::px(46),
+            };
+            fill_round_rect(
+                hdc,
+                &chip,
+                COLOR_CHIP,
+                COLOR_CHIP_BORDER,
+                widgets::px(14),
+            );
+            SelectObject(hdc, HGDIOBJ(self.fonts.mono.0));
+            SetTextColor(hdc, COLORREF(COLOR_NAV_IDLE));
+            draw_text_center(
+                hdc,
+                &chip,
+                &format!("v{APP_VERSION}"),
+                self.fonts.mono,
+            );
 
-            let status_rect = windows::Win32::Foundation::RECT {
+            let accent = windows::Win32::Foundation::RECT {
                 left: 0,
-                top: client.bottom - widgets::px(30),
+                top: widgets::px(63),
+                right: client.right,
+                bottom: widgets::px(64),
+            };
+            FillRect(hdc, &accent, self.accent_brush);
+        }
+    }
+
+    fn paint_page_heading(&self, hdc: HDC, client: &windows::Win32::Foundation::RECT) {
+        unsafe {
+            let bar = windows::Win32::Foundation::RECT {
+                left: widgets::px(24),
+                top: widgets::px(84),
+                right: widgets::px(28),
+                bottom: widgets::px(112),
+            };
+            FillRect(hdc, &bar, self.accent_brush);
+            let line = windows::Win32::Foundation::RECT {
+                left: widgets::px(36),
+                top: widgets::px(134),
+                right: client.right - widgets::px(24),
+                bottom: widgets::px(135),
+            };
+            FillRect(hdc, &line, self.border_brush);
+        }
+    }
+
+    fn paint_footer(&self, hdc: HDC, client: &windows::Win32::Foundation::RECT) {
+        unsafe {
+            let top = client.bottom - widgets::px(32);
+            let bar = windows::Win32::Foundation::RECT {
+                left: 0,
+                top,
                 right: client.right,
                 bottom: client.bottom,
             };
-            FillRect(hdc, &status_rect, self.card_brush);
+            FillRect(hdc, &bar, self.card_brush);
+            let line = windows::Win32::Foundation::RECT {
+                left: 0,
+                top,
+                right: client.right,
+                bottom: top + widgets::px(1),
+            };
+            FillRect(hdc, &line, self.border_brush);
+
+            let warn = self.status.contains("失败")
+                || self.status.contains("错误")
+                || self.status.contains("未找到")
+                || self.status.contains("不存在")
+                || self.status.contains("无法");
+            let dot = windows::Win32::Foundation::RECT {
+                left: widgets::px(18),
+                top: top + widgets::px(13),
+                right: widgets::px(26),
+                bottom: top + widgets::px(21),
+            };
+            fill_ellipse(hdc, &dot, if warn { COLOR_WARN } else { COLOR_ACCENT });
+
             SelectObject(hdc, HGDIOBJ(self.fonts.ui.0));
             SetTextColor(hdc, COLORREF(COLOR_MUTED));
-            draw_text(hdc, widgets::px(12), client.bottom - widgets::px(24), &truncate(&self.status, 160));
+            let text_rect = windows::Win32::Foundation::RECT {
+                left: widgets::px(32),
+                top: top + widgets::px(3),
+                right: client.right - widgets::px(100),
+                bottom: client.bottom - widgets::px(3),
+            };
+            draw_text_left_center(
+                hdc,
+                &text_rect,
+                &truncate(&self.status, 150),
+                self.fonts.ui,
+            );
 
-            let _ = EndPaint(self.hwnd, &paint);
+            SelectObject(hdc, HGDIOBJ(self.fonts.mono.0));
+            SetTextColor(hdc, COLORREF(COLOR_MUTED));
+            let version = format!("v{APP_VERSION}");
+            let width = text_width(hdc, &version);
+            let y = top + ((widgets::px(32) - text_size(hdc, &version).cy) / 2).max(1);
+            draw_text(hdc, client.right - widgets::px(18) - width, y, &version);
         }
     }
 
@@ -1771,11 +1983,15 @@ unsafe fn draw_text(hdc: windows::Win32::Graphics::Gdi::HDC, x: i32, y: i32, tex
     }
 }
 
-unsafe fn text_width(hdc: windows::Win32::Graphics::Gdi::HDC, text: &str) -> i32 {
+unsafe fn text_size(hdc: windows::Win32::Graphics::Gdi::HDC, text: &str) -> windows::Win32::Foundation::SIZE {
     let buffer = units(text);
     let mut size = windows::Win32::Foundation::SIZE::default();
     let _ = GetTextExtentPoint32W(hdc, &buffer, &mut size);
-    size.cx
+    size
+}
+
+unsafe fn text_width(hdc: windows::Win32::Graphics::Gdi::HDC, text: &str) -> i32 {
+    text_size(hdc, text).cx
 }
 
 unsafe fn draw_text_center(
@@ -1785,10 +2001,74 @@ unsafe fn draw_text_center(
     font: HFONT,
 ) {
     SelectObject(hdc, HGDIOBJ(font.0));
-    let width = text_width(hdc, text);
-    let x = rect.left + ((rect.right - rect.left - width) / 2).max(4);
-    let y = rect.top + ((rect.bottom - rect.top - 18) / 2).max(2);
+    let size = text_size(hdc, text);
+    let x = rect.left + ((rect.right - rect.left - size.cx) / 2).max(4);
+    let y = rect.top + ((rect.bottom - rect.top - size.cy) / 2).max(2);
     draw_text(hdc, x, y, text);
+}
+
+unsafe fn draw_text_left_center(
+    hdc: windows::Win32::Graphics::Gdi::HDC,
+    rect: &windows::Win32::Foundation::RECT,
+    text: &str,
+    font: HFONT,
+) {
+    SelectObject(hdc, HGDIOBJ(font.0));
+    let size = text_size(hdc, text);
+    let y = rect.top + ((rect.bottom - rect.top - size.cy) / 2).max(1);
+    draw_text(hdc, rect.left, y, text);
+}
+
+unsafe fn fill_rect_color(
+    hdc: windows::Win32::Graphics::Gdi::HDC,
+    rect: &windows::Win32::Foundation::RECT,
+    color: u32,
+) {
+    let brush = CreateSolidBrush(COLORREF(color));
+    let _ = FillRect(hdc, rect, brush);
+    let _ = DeleteObject(HGDIOBJ(brush.0));
+}
+
+unsafe fn fill_ellipse(
+    hdc: windows::Win32::Graphics::Gdi::HDC,
+    rect: &windows::Win32::Foundation::RECT,
+    color: u32,
+) {
+    let brush = CreateSolidBrush(COLORREF(color));
+    let pen = CreatePen(PS_SOLID, 1, COLORREF(color));
+    let old_brush = SelectObject(hdc, HGDIOBJ(brush.0));
+    let old_pen = SelectObject(hdc, HGDIOBJ(pen.0));
+    let _ = Ellipse(hdc, rect.left, rect.top, rect.right, rect.bottom);
+    SelectObject(hdc, old_brush);
+    SelectObject(hdc, old_pen);
+    let _ = DeleteObject(HGDIOBJ(brush.0));
+    let _ = DeleteObject(HGDIOBJ(pen.0));
+}
+
+unsafe fn fill_round_rect(
+    hdc: windows::Win32::Graphics::Gdi::HDC,
+    rect: &windows::Win32::Foundation::RECT,
+    fill: u32,
+    border: u32,
+    radius: i32,
+) {
+    let brush = CreateSolidBrush(COLORREF(fill));
+    let pen = CreatePen(PS_SOLID, 1, COLORREF(border));
+    let old_brush = SelectObject(hdc, HGDIOBJ(brush.0));
+    let old_pen = SelectObject(hdc, HGDIOBJ(pen.0));
+    let _ = RoundRect(
+        hdc,
+        rect.left,
+        rect.top,
+        rect.right,
+        rect.bottom,
+        radius,
+        radius,
+    );
+    SelectObject(hdc, old_brush);
+    SelectObject(hdc, old_pen);
+    let _ = DeleteObject(HGDIOBJ(brush.0));
+    let _ = DeleteObject(HGDIOBJ(pen.0));
 }
 
 fn pick_file() -> Option<PathBuf> {
@@ -1940,6 +2220,9 @@ fn draw_owner_nav(lparam: LPARAM) {
         return;
     }
     let item = unsafe { &*ptr };
+    if item.CtlType != 4 {
+        return;
+    }
     let id = item.CtlID as u16;
     if !(ID_NAV_BASE..ID_NAV_BASE + NAV_LABELS.len() as u16).contains(&id) {
         return;
@@ -1949,12 +2232,222 @@ fn draw_owner_nav(lparam: LPARAM) {
     let Some(nav) = nav else { return };
     let active = nav.page == index;
     unsafe {
-        let brush = HBRUSH((if active { nav.active } else { nav.header }) as *mut c_void);
-        FillRect(item.hDC, &item.rcItem, brush);
+        FillRect(
+            item.hDC,
+            &item.rcItem,
+            HBRUSH(nav.header as *mut c_void),
+        );
+        if active {
+            let pill = windows::Win32::Foundation::RECT {
+                left: item.rcItem.left + widgets::px(2),
+                top: item.rcItem.top + widgets::px(3),
+                right: item.rcItem.right - widgets::px(2),
+                bottom: item.rcItem.bottom - widgets::px(3),
+            };
+            fill_round_rect(item.hDC, &pill, COLOR_ACCENT, COLOR_ACCENT, widgets::px(15));
+        }
         SetBkMode(item.hDC, TRANSPARENT);
         SelectObject(item.hDC, HGDIOBJ(nav.bold as *mut c_void));
         SetTextColor(item.hDC, COLORREF(if active { nav.light } else { nav.muted }));
-        draw_text_center(item.hDC, &item.rcItem, NAV_LABELS[index], HFONT(nav.bold as *mut c_void));
+        draw_text_center(
+            item.hDC,
+            &item.rcItem,
+            NAV_LABELS[index],
+            HFONT(nav.bold as *mut c_void),
+        );
+    }
+}
+
+fn draw_owner_button(lparam: LPARAM) {
+    let ptr = lparam.0 as *const DRAWITEMSTRUCT;
+    if ptr.is_null() {
+        return;
+    }
+    let item = unsafe { &*ptr };
+    if item.CtlType != 4 {
+        return;
+    }
+    let id = item.CtlID as u16;
+    if (ID_NAV_BASE..ID_NAV_BASE + NAV_LABELS.len() as u16).contains(&id) {
+        return;
+    }
+    let primary = matches!(
+        id,
+        ID_LAUNCH_BUTTON | ID_SET_SAVE | ID_UPDATE_INSTALL | ID_PROJECT_SELECT | ID_DIAG_EXPORT
+    );
+    let disabled = item.itemState & 0x0004 != 0;
+    let selected = item.itemState & 0x0001 != 0;
+    let focus = item.itemState & 0x0010 != 0;
+    let (fill, border, text) = if disabled {
+        (COLOR_ROW_ALT, COLOR_BORDER, COLOR_MUTED)
+    } else if primary {
+        let fill = if selected { COLOR_ACCENT_DARK } else { COLOR_ACCENT };
+        (fill, if focus { COLOR_ACCENT_LIGHT } else { COLOR_ACCENT }, COLOR_LIGHT)
+    } else {
+        let fill = if selected { COLOR_ACCENT_SOFT } else { COLOR_CARD };
+        let border = if focus { COLOR_ACCENT } else { COLOR_BORDER };
+        let text = if selected { COLOR_ACCENT_DARK } else { COLOR_TEXT };
+        (fill, border, text)
+    };
+    unsafe {
+        fill_round_rect(item.hDC, &item.rcItem, fill, border, widgets::px(9));
+        SetBkMode(item.hDC, TRANSPARENT);
+        SetTextColor(item.hDC, COLORREF(text));
+        let font_raw = SendMessageW(item.hwndItem, 0x0031, WPARAM(0), LPARAM(0));
+        let font = HFONT(font_raw.0 as *mut c_void);
+        if !font.0.is_null() {
+            SelectObject(item.hDC, HGDIOBJ(font.0));
+        }
+        let label = widgets::get_text(item.hwndItem);
+        draw_text_center(item.hDC, &item.rcItem, &label, font);
+    }
+}
+
+fn draw_field_frame(lparam: LPARAM) {
+    let ptr = lparam.0 as *const DRAWITEMSTRUCT;
+    if ptr.is_null() {
+        return;
+    }
+    let item = unsafe { &*ptr };
+    if item.CtlType != 5 || item.CtlID != 0 {
+        return;
+    }
+    let Some(theme) = THEME_PAINT.with(|slot| slot.get()) else { return };
+    unsafe {
+        fill_round_rect(
+            item.hDC,
+            &item.rcItem,
+            theme.field as u32,
+            theme.border,
+            widgets::px(7),
+        );
+    }
+}
+
+fn draw_owner_list(lparam: LPARAM) {
+    let ptr = lparam.0 as *const DRAWITEMSTRUCT;
+    if ptr.is_null() {
+        return;
+    }
+    let item = unsafe { &*ptr };
+    if item.CtlType != 3 || item.CtlID != ID_PROJECT_LIST as u32 {
+        return;
+    }
+    let length = unsafe {
+        SendMessageW(
+            item.hwndItem,
+            0x018A,
+            WPARAM(item.itemID as usize),
+            LPARAM(0),
+        )
+        .0 as usize
+    };
+    if length == 0 {
+        return;
+    }
+    let mut buffer = vec![0u16; length + 1];
+    unsafe {
+        SendMessageW(
+            item.hwndItem,
+            0x0189,
+            WPARAM(item.itemID as usize),
+            LPARAM(buffer.as_mut_ptr() as isize),
+        );
+    }
+    let row = String::from_utf16_lossy(&buffer[..length]);
+    let fields: Vec<&str> = row.split('\t').collect();
+    if fields.len() < 5 {
+        return;
+    }
+    let selected = item.itemState & 0x0001 != 0;
+    let theme = THEME_PAINT.with(|slot| slot.get());
+    let Some(theme) = theme else { return };
+    let fill = if selected {
+        COLOR_ACCENT_SOFT
+    } else if item.itemID % 2 == 0 {
+        COLOR_ROW_ALT
+    } else {
+        COLOR_FIELD
+    };
+    unsafe {
+        fill_rect_color(item.hDC, &item.rcItem, fill);
+        if selected {
+            let marker = windows::Win32::Foundation::RECT {
+                left: item.rcItem.left,
+                top: item.rcItem.top,
+                right: item.rcItem.left + widgets::px(3),
+                bottom: item.rcItem.bottom,
+            };
+            fill_rect_color(item.hDC, &marker, COLOR_ACCENT);
+        }
+        let font_raw = SendMessageW(item.hwndItem, 0x0031, WPARAM(0), LPARAM(0));
+        let font = HFONT(font_raw.0 as *mut c_void);
+        if !font.0.is_null() {
+            SelectObject(item.hDC, HGDIOBJ(font.0));
+        }
+        let top = item.rcItem.top;
+        let bottom = item.rcItem.bottom;
+        let left = item.rcItem.left;
+        let score = windows::Win32::Foundation::RECT {
+            left: left + widgets::px(10),
+            top: top + widgets::px(5),
+            right: left + widgets::px(56),
+            bottom: bottom - widgets::px(5),
+        };
+        let badge = if selected { COLOR_ACCENT } else { COLOR_ACCENT_SOFT };
+        fill_round_rect(item.hDC, &score, badge, badge, widgets::px(8));
+        SetTextColor(
+            item.hDC,
+            COLORREF(if selected { COLOR_LIGHT } else { COLOR_ACCENT_DARK }),
+        );
+        draw_text_center(item.hDC, &score, fields[0], font);
+
+        let name = windows::Win32::Foundation::RECT {
+            left: left + widgets::px(66),
+            top,
+            right: left + widgets::px(290),
+            bottom,
+        };
+        SetTextColor(item.hDC, COLORREF(COLOR_TEXT));
+        draw_text_left_center(item.hDC, &name, fields[1], font);
+
+        let status = windows::Win32::Foundation::RECT {
+            left: left + widgets::px(300),
+            top,
+            right: left + widgets::px(366),
+            bottom,
+        };
+        SetTextColor(item.hDC, COLORREF(COLOR_MUTED));
+        draw_text_left_center(item.hDC, &status, fields[2], font);
+
+        let playable = windows::Win32::Foundation::RECT {
+            left: left + widgets::px(376),
+            top,
+            right: left + widgets::px(444),
+            bottom,
+        };
+        SetTextColor(
+            item.hDC,
+            COLORREF(if fields[3] == "可玩" { COLOR_ACCENT } else { COLOR_MUTED }),
+        );
+        draw_text_left_center(item.hDC, &playable, fields[3], font);
+
+        let adapter = windows::Win32::Foundation::RECT {
+            left: left + widgets::px(454),
+            top,
+            right: item.rcItem.right - widgets::px(8),
+            bottom,
+        };
+        SetTextColor(item.hDC, COLORREF(COLOR_MUTED));
+        draw_text_left_center(item.hDC, &adapter, fields[4], font);
+
+        let line = windows::Win32::Foundation::RECT {
+            left: item.rcItem.left,
+            top: item.rcItem.bottom - widgets::px(1),
+            right: item.rcItem.right,
+            bottom: item.rcItem.bottom,
+        };
+        fill_rect_color(item.hDC, &line, theme.border);
     }
 }
 
@@ -1980,7 +2473,10 @@ unsafe extern "system" fn wnd_proc(
         return LRESULT(0);
     }
     if message == WM_DRAWITEM_MSG {
+        draw_field_frame(lparam);
         draw_owner_nav(lparam);
+        draw_owner_button(lparam);
+        draw_owner_list(lparam);
         return LRESULT(0);
     }
     if message == WM_ERASEBKGND_MSG {
@@ -2002,8 +2498,9 @@ unsafe extern "system" fn wnd_proc(
             unsafe {
                 SetBkMode(hdc, TRANSPARENT);
                 SetTextColor(hdc, COLORREF(theme.text));
+                let hollow = HBRUSH(GetStockObject(HOLLOW_BRUSH).0);
+                return LRESULT(hollow.0 as isize);
             }
-            return LRESULT(theme.bg);
         }
         return LRESULT(0);
     }
@@ -2015,7 +2512,7 @@ unsafe extern "system" fn wnd_proc(
                 SetBkMode(hdc, TRANSPARENT);
                 SetTextColor(hdc, COLORREF(theme.text));
             }
-            return LRESULT(theme.white);
+            return LRESULT(theme.field);
         }
         return LRESULT(0);
     }
@@ -2042,6 +2539,25 @@ unsafe extern "system" fn wnd_proc(
                 if !font.0.is_null() {
                     unsafe {
                         let _ = DeleteObject(HGDIOBJ(font.0));
+                    }
+                }
+            }
+            let brushes = [
+                app.bg_brush,
+                app.card_brush,
+                app.header_brush,
+                app.accent_brush,
+                app.field_brush,
+                app.border_brush,
+                app.shadow_brush,
+                app.accent_soft_brush,
+                app.row_alt_brush,
+                app.warn_brush,
+            ];
+            for brush in brushes {
+                if !brush.0.is_null() {
+                    unsafe {
+                        let _ = DeleteObject(HGDIOBJ(brush.0));
                     }
                 }
             }

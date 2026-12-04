@@ -19,8 +19,12 @@ pub const ES_READONLY: u32 = 0x0000_0800;
 pub const ES_AUTOVSCROLL: u32 = 0x0000_0040;
 pub const BS_PUSHBUTTON: u32 = 0x0000_0000;
 pub const BS_GROUPBOX: u32 = 0x0000_0007;
+pub const BS_OWNERDRAW: u32 = 0x0000_000B;
+pub const SS_OWNERDRAW: u32 = 0x0000_000B;
 pub const CBS_DROPDOWNLIST: u32 = 0x0000_0003;
 pub const LBS_NOTIFY: u32 = 0x0000_0001;
+pub const LBS_OWNERDRAWFIXED: u32 = 0x0000_0010;
+pub const LBS_HASSTRINGS: u32 = 0x0000_0040;
 
 thread_local! {
     static UI_SCALE: Cell<f32> = Cell::new(1.0);
@@ -146,7 +150,7 @@ pub fn label(
     )
 }
 
-pub fn edit(
+fn edit_impl(
     parent: HWND,
     instance: windows::Win32::Foundation::HINSTANCE,
     text: &str,
@@ -158,8 +162,12 @@ pub fn edit(
     font: HFONT,
     multiline: bool,
     readonly: bool,
+    border: bool,
 ) -> HWND {
-    let mut style = WS_CHILD_VISIBLE | WS_BORDER | WS_TABSTOP;
+    let mut style = WS_CHILD_VISIBLE | WS_TABSTOP;
+    if border {
+        style |= WS_BORDER;
+    }
     if multiline {
         style |= WS_VSCROLL | ES_MULTILINE | ES_AUTOVSCROLL;
     } else {
@@ -183,6 +191,62 @@ pub fn edit(
     )
 }
 
+pub fn edit(
+    parent: HWND,
+    instance: windows::Win32::Foundation::HINSTANCE,
+    text: &str,
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+    id: u16,
+    font: HFONT,
+    multiline: bool,
+    readonly: bool,
+) -> HWND {
+    edit_impl(parent, instance, text, x, y, width, height, id, font, multiline, readonly, true)
+}
+
+pub fn edit_flat(
+    parent: HWND,
+    instance: windows::Win32::Foundation::HINSTANCE,
+    text: &str,
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+    id: u16,
+    font: HFONT,
+    multiline: bool,
+    readonly: bool,
+) -> HWND {
+    edit_impl(parent, instance, text, x, y, width, height, id, font, multiline, readonly, false)
+}
+
+pub fn field_frame(
+    parent: HWND,
+    instance: windows::Win32::Foundation::HINSTANCE,
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+    font: HFONT,
+) -> HWND {
+    control(
+        parent,
+        instance,
+        "STATIC",
+        "",
+        WS_CHILD_VISIBLE | SS_OWNERDRAW,
+        x,
+        y,
+        width,
+        height,
+        0,
+        font,
+    )
+}
+
 pub fn button(
     parent: HWND,
     instance: windows::Win32::Foundation::HINSTANCE,
@@ -199,7 +263,7 @@ pub fn button(
         instance,
         "BUTTON",
         text,
-        WS_CHILD_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+        WS_CHILD_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
         x,
         y,
         width,
@@ -287,6 +351,37 @@ pub fn listbox(
         id,
         font,
     )
+}
+
+pub fn listbox_flat(
+    parent: HWND,
+    instance: windows::Win32::Foundation::HINSTANCE,
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+    id: u16,
+    font: HFONT,
+) -> HWND {
+    control(
+        parent,
+        instance,
+        "LISTBOX",
+        "",
+        WS_CHILD_VISIBLE | WS_TABSTOP | WS_VSCROLL | LBS_NOTIFY | LBS_OWNERDRAWFIXED | LBS_HASSTRINGS,
+        x,
+        y,
+        width,
+        height,
+        id,
+        font,
+    )
+}
+
+pub fn list_set_item_height(hwnd: HWND, height: i32) {
+    unsafe {
+        SendMessageW(hwnd, 0x01A0, WPARAM(0), LPARAM(height as isize));
+    }
 }
 
 pub fn combo_add(hwnd: HWND, text: &str) {
