@@ -53,7 +53,10 @@ pub fn class(name: &str) -> Vec<u16> {
 }
 
 pub fn set_text(hwnd: HWND, text: &str) {
-    let wide = to_wide(text);
+    let normalized = text.replace("\r\n", "\n");
+    let normalized = normalized.replace('\r', "");
+    let normalized = normalized.replace('\n', "\r\n");
+    let wide = to_wide(&normalized);
     unsafe {
         let _ = SetWindowTextW(hwnd, PCWSTR(wide.as_ptr()));
     }
