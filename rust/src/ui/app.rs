@@ -70,11 +70,11 @@ const COLOR_ACCENT_LIGHT: u32 = 0x00B8D9A7;
 const COLOR_TEXT: u32 = 0x002E3A30;
 const COLOR_MUTED: u32 = 0x006A766B;
 const COLOR_BORDER: u32 = 0x00D2DFCF;
-const COLOR_FIELD_BORDER: u32 = 0x00C8D7C4;
-const COLOR_FIELD: u32 = 0x00EDF5E5;
+const COLOR_FIELD_BORDER: u32 = 0x00C2D3BC;
+const COLOR_FIELD: u32 = 0x00E3F0D8;
 const COLOR_SHADOW: u32 = 0x00DAE6D5;
 const COLOR_SHADOW_DEEP: u32 = 0x00D2E0CC;
-const COLOR_ROW_ALT: u32 = 0x00F1F7E9;
+const COLOR_ROW_ALT: u32 = 0x00EDF5E1;
 const COLOR_LIGHT: u32 = 0x00F7FAF2;
 const COLOR_NAV_IDLE: u32 = 0x00C6D6C5;
 const COLOR_NAV_ACTIVE: u32 = 0x00D9E8D3;
@@ -1376,9 +1376,13 @@ impl App {
         );
         self.add(proof);
 
+        let detail_label = widgets::label(
+            self.hwnd, self.instance, "项目详情", 780, 182, 200, 20, self.fonts.bold,
+        );
+        self.add(detail_label);
         let detail_text = self.project_detail();
         let detail = self.field(
-            &detail_text, 780, 190, 356, 390, ID_PROJECT_DETAIL, true, true,
+            &detail_text, 780, 206, 356, 374, ID_PROJECT_DETAIL, true, true,
         );
         self.add(detail);
 
@@ -1569,9 +1573,13 @@ impl App {
         );
         self.add(releases);
 
+        let notes_label = widgets::label(
+            self.hwnd, self.instance, "更新信息", 40, 252, 200, 20, self.fonts.bold,
+        );
+        self.add(notes_label);
         let notes_text = self.update_text();
         let notes = self.field(
-            &notes_text, 40, 254, 1100, 420, ID_UPDATE_NOTES, true, true,
+            &notes_text, 40, 274, 1100, 280, ID_UPDATE_NOTES, true, true,
         );
         self.add(notes);
 
@@ -1629,9 +1637,13 @@ impl App {
         );
         self.add(log);
 
+        let report_label = widgets::label(
+            self.hwnd, self.instance, "诊断报告", 40, 204, 200, 20, self.fonts.bold,
+        );
+        self.add(report_label);
         let empty = "点击「生成报告」开始收集诊断信息。".to_string();
         let report = self.field(
-            &empty, 40, 232, 1100, 420, ID_DIAG_REPORT, true, true,
+            &empty, 40, 226, 1100, 400, ID_DIAG_REPORT, true, true,
         );
         self.add(report);
     }
@@ -1660,9 +1672,13 @@ impl App {
         );
         self.add(open);
 
+        let content_label = widgets::label(
+            self.hwnd, self.instance, "日志内容", 40, 204, 200, 20, self.fonts.bold,
+        );
+        self.add(content_label);
         let loading = "正在读取日志…".to_string();
         let text = self.field(
-            &loading, 40, 232, 1100, 420, ID_LOGS_TEXT, true, true,
+            &loading, 40, 226, 1100, 400, ID_LOGS_TEXT, true, true,
         );
         self.add(text);
 
