@@ -13,7 +13,7 @@ use crate::core::APP_VERSION;
 
 pub fn build_report(
     state: &State,
-    project: &Project,
+    _project: &Project,
     catalog: &Catalog,
     paths: &Paths,
     catalog_error: &str,

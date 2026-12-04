@@ -11,7 +11,7 @@ use windows::Win32::Foundation::{
 use windows::Win32::Graphics::Gdi::{
     BeginPaint, CreateFontW, CreateSolidBrush, DeleteObject, EndPaint, FillRect,
     GetStockObject, GetTextExtentPoint32W, HBRUSH, HFONT, HGDIOBJ, PAINTSTRUCT,
-    SelectObject, SetBkMode, SetTextColor, TextOutW, TRANSPARENT, WHITE_BRUSH,
+    SelectObject, SetBkMode, SetTextColor, TextOutW, UpdateWindow, TRANSPARENT, WHITE_BRUSH,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Controls::DRAWITEMSTRUCT;
@@ -19,13 +19,12 @@ use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetClientRect,
     GetDlgItem, GetMessageW, MessageBoxW, PostMessageW, PostQuitMessage,
-    RegisterClassExW, ShowWindow, TranslateMessage, UpdateWindow,
+    RegisterClassExW, ShowWindow, TranslateMessage,
     HMENU, MB_ICONERROR, MB_ICONINFORMATION, MB_OK, MESSAGEBOX_STYLE, MSG, SW_SHOW,
     SW_SHOWNORMAL, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSEXW, WNDCLASS_STYLES,
     WS_OVERLAPPEDWINDOW,
 };
 
-use crate::core::adapters::command_preview;
 use crate::core::diagnostics;
 use crate::core::launch;
 use crate::core::log;
@@ -33,7 +32,6 @@ use crate::core::model::{Catalog, Project};
 use crate::core::paths::Paths;
 use crate::core::portwatch;
 use crate::core::state::State;
-use crate::core::system;
 use crate::core::update::{self, UpdateInfo};
 use crate::core::APP_VERSION;
 use crate::ui::widgets::{self, *};
