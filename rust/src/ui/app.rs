@@ -347,7 +347,9 @@ impl App {
                 ID_NAV_BASE + index as u16,
                 self.fonts.bold,
             );
-            self.add(hwnd);
+            // Navigation buttons live for the whole window lifetime and must
+            // not be added to the page-control list, otherwise the first
+            // navigate() destroys them and the header becomes dead pixels.
         }
     }
 
@@ -789,8 +791,18 @@ impl App {
         );
         self.add(data_button);
 
-        let status = widgets::label(
-            self.hwnd, self.instance, &self.status, 40, 668, 1100, 46, self.fonts.ui,
+        let status = widgets::control(
+            self.hwnd,
+            self.instance,
+            "STATIC",
+            &self.status,
+            widgets::WS_CHILD_VISIBLE,
+            40,
+            668,
+            1100,
+            46,
+            ID_LAUNCH_STATUS,
+            self.fonts.ui,
         );
         self.add(status);
     }
