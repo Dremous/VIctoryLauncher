@@ -23,7 +23,7 @@ fn file_name(path: &Path) -> String {
 }
 
 pub fn find_game_exe(project: &Project, paths: &Paths) -> Option<PathBuf> {
-    let dir = paths.project_dir(&project.id);
+    let dir = paths.game_dir(&project.id);
     if !dir.is_dir() {
         return None;
     }
@@ -58,7 +58,7 @@ pub fn find_game_exe(project: &Project, paths: &Paths) -> Option<PathBuf> {
 }
 
 pub fn find_runtime(project: &Project, paths: &Paths) -> Option<PathBuf> {
-    let root = paths.project_dir(&project.id);
+    let root = paths.runtime_dir(&project.id);
     for name in &project.adapter.exe_names {
         let path = root.join(name);
         if path.is_file() {
@@ -124,7 +124,7 @@ pub fn command_line(
     }
     let runtime = find_runtime(project, paths).ok_or_else(|| missing_runtime(project))?;
     let game_exe = find_game_exe(project, paths).unwrap_or_default();
-    let game_dir = paths.project_dir(&project.id);
+    let game_dir = paths.game_dir(&project.id);
     let args = build_arguments(state, project, &game_dir, &game_exe);
     Ok((
         command_preview(&runtime.to_string_lossy(), &args),
@@ -133,12 +133,15 @@ pub fn command_line(
 }
 
 pub fn working_directory(
-    _state: &State,
+    state: &State,
     project: &Project,
     _runtime: &Path,
     paths: &Paths,
 ) -> PathBuf {
-    paths.project_dir(&project.id)
+    if state.working_directory.eq_ignore_ascii_case("game") {
+        return paths.game_dir(&project.id);
+    }
+    paths.runtime_dir(&project.id)
 }
 
 pub fn start(state: &State, project: &Project, paths: &Paths) -> Result<Child, String> {
@@ -150,7 +153,7 @@ pub fn start(state: &State, project: &Project, paths: &Paths) -> Result<Child, S
     if game_exe.as_os_str().is_empty() {
         crate::core::log::warn("没有检测到游戏本体，仍按当前参数尝试启动。");
     }
-    let game_dir = paths.project_dir(&project.id);
+    let game_dir = paths.game_dir(&project.id);
     let args = build_arguments(state, project, &game_dir, &game_exe);
     let cwd = working_directory(state, project, &runtime, paths);
     let mut command = Command::new(&runtime);
@@ -209,7 +212,7 @@ mod tests {
     }
 
     #[test]
-    fn selects_runtime_from_the_project_directory() {
+    fn selects_runtime_and_game_from_their_project_directories() {
         let base = std::env::temp_dir().join(format!("vl-launch-{}", std::process::id()));
         let paths = Paths::from_base(base.clone());
         let project = Project {
@@ -218,12 +221,18 @@ mod tests {
             adapter: adapter_for("marvis", &[]),
             ..Project::default()
         };
-        let dir = paths.project_dir(&project.id);
-        fs::create_dir_all(&dir).unwrap();
-        let runtime = dir.join("victory.exe");
+        let runtime_dir = paths.runtime_dir(&project.id);
+        fs::create_dir_all(&runtime_dir).unwrap();
+        let runtime = runtime_dir.join("victory.exe");
         fs::write(&runtime, b"stub").unwrap();
 
+        let game_dir = paths.game_dir(&project.id);
+        fs::create_dir_all(&game_dir).unwrap();
+        let game = game_dir.join("GTA6.exe");
+        fs::write(&game, b"stub").unwrap();
+
         assert_eq!(find_runtime(&project, &paths), Some(runtime));
+        assert_eq!(find_game_exe(&project, &paths), Some(game));
         let other = Project {
             id: "victory-nvidia".into(),
             adapter: adapter_for("victory-nvidia", &[]),

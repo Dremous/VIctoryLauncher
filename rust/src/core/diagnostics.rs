@@ -28,16 +28,21 @@ pub fn build_report(
     report.push_str(&format!("数据目录：{}\r\n", paths.data.display()));
     report.push_str(&format!("日志目录：{}\r\n", paths.log.display()));
     report.push_str(&format!(
-        "项目目录：{}\r\n",
-        paths.project_dir(&project.id).display()
+        "运行库目录：{}\r\n",
+        paths.runtime_dir(&project.id).display()
     ));
     report.push_str(&format!(
-        "运行库目录：{}\r\n",
-        paths.runtime.display()
+        "游戏目录：{}\r\n",
+        paths.game_dir(&project.id).display()
     ));
     report.push_str("\r\n[状态]\r\n");
     report.push_str(&format!("项目：{}\r\n", state.project_id));
-    report.push_str("工作目录：项目目录（固定）\r\n");
+    let workdir = if state.working_directory.eq_ignore_ascii_case("game") {
+        paths.game_dir(&project.id)
+    } else {
+        paths.runtime_dir(&project.id)
+    };
+    report.push_str(&format!("工作目录：{}\r\n", workdir.display()));
     report.push_str(&format!("参数模板：{}\r\n", state.arguments_template));
     report.push_str(&format!("附加参数：{}\r\n", state.extra_args));
     report.push_str(&format!("附加环境变量：{}\r\n", state.extra_env));

@@ -186,6 +186,7 @@ const ID_LOGS_STATUS: u16 = 704;
 const ID_SET_DATA: u16 = 807;
 const ID_SET_ABOUT: u16 = 808;
 const ID_SET_RUNTIME: u16 = 811;
+const ID_SET_GAME: u16 = 812;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
@@ -933,8 +934,8 @@ impl App {
         if launch::find_game_exe(&self.project, &self.paths).is_none() {
             status.push("游戏本体未找到");
         }
-        if !self.paths.project_dir(&self.project.id).is_dir() {
-            status.push("项目目录不存在");
+        if !self.paths.game_dir(&self.project.id).is_dir() {
+            status.push("游戏目录不存在");
         }
         if status.is_empty() {
             self.status = "检查通过，可以尝试启动。".into();
@@ -1145,11 +1146,11 @@ impl App {
         self.add(subtitle);
 
         let group = widgets::group(
-            self.hwnd, self.instance, "项目目录", 24, 147, 1132, 170, 0, self.fonts.bold,
+            self.hwnd, self.instance, "运行库与游戏", 24, 147, 1132, 170, 0, self.fonts.bold,
         );
         self.add(group);
 
-        let project_dir = self.paths.project_dir(&self.project.id);
+        let runtime_dir = self.paths.runtime_dir(&self.project.id);
         let runtime_text = launch::find_runtime(&self.project, &self.paths)
             .map(|path| path.display().to_string())
             .unwrap_or_else(|| {
@@ -1160,15 +1161,16 @@ impl App {
                     .first()
                     .cloned()
                     .unwrap_or_else(|| "victory.exe".into());
-                format!("{}\u{FF08}未找到\u{FF09}", project_dir.join(name).display())
+                format!("{}\u{FF08}未找到\u{FF09}", runtime_dir.join(name).display())
             });
-        let project_dir_text = project_dir.display().to_string();
+        let runtime_dir_text = runtime_dir.display().to_string();
+        let game_dir_text = self.paths.game_dir(&self.project.id).display().to_string();
         let game_exe_text = launch::find_game_exe(&self.project, &self.paths)
             .map(|path| path.display().to_string())
-            .unwrap_or_else(|| "未检测到（把游戏放进 runtime\\<项目ID>）".into());
+            .unwrap_or_else(|| "未检测到（把游戏放进 games\\<项目ID>）".into());
         for (text, y, value) in [
-            ("项目目录", 186, project_dir_text.clone()),
-            ("运行库", 220, runtime_text),
+            ("运行库", 186, runtime_text),
+            ("游戏目录", 220, game_dir_text),
             ("游戏本体", 254, game_exe_text),
         ] {
             let label = widgets::label(
@@ -1183,7 +1185,7 @@ impl App {
         let note = widgets::label(
             self.hwnd,
             self.instance,
-            "每个项目使用 runtime\\<项目ID> 独立目录；运行库和游戏本体都放在这里，切换项目不会串目录。",
+            "运行库放 runtime\\<项目ID>，游戏本体放 games\\<项目ID>；两个目录都按当前项目独立。",
             40,
             286,
             1080,
@@ -1231,7 +1233,7 @@ impl App {
         let workdir_value = widgets::label(
             self.hwnd,
             self.instance,
-            &shorten_path(&project_dir_text, 82),
+            &shorten_path(&runtime_dir_text, 82),
             136,
             462,
             950,
@@ -1242,7 +1244,7 @@ impl App {
         let workdir_note = widgets::label(
             self.hwnd,
             self.instance,
-            "固定为当前项目目录；切换项目会自动切换到对应的 runtime\\<项目ID>。",
+            "固定为当前项目的运行库目录；切换项目会自动切换到对应的 runtime\\<项目ID>。",
             40,
             482,
             1000,
@@ -1748,8 +1750,18 @@ impl App {
             ("程序目录", self.paths.base.display().to_string(), 176),
             ("数据目录", self.paths.data.display().to_string(), 208),
             ("日志目录", self.paths.log.display().to_string(), 240),
-            ("项目根目录", self.paths.runtime.display().to_string(), 272),
-            ("当前项目目录", self.paths.project_dir(&self.project.id).display().to_string(), 304),
+            ("运行库根目录", self.paths.runtime.display().to_string(), 272),
+            ("游戏根目录", self.paths.games.display().to_string(), 304),
+            (
+                "当前运行库",
+                self.paths.runtime_dir(&self.project.id).display().to_string(),
+                336,
+            ),
+            (
+                "当前游戏目录",
+                self.paths.game_dir(&self.project.id).display().to_string(),
+                368,
+            ),
         ];
         for (label_text, value, y) in lines {
             let label = widgets::label(
@@ -1771,9 +1783,9 @@ impl App {
         let note = widgets::label(
             self.hwnd,
             self.instance,
-            "每个项目一个独立文件夹：runtime\\<项目ID>\\victory.exe 与游戏本体放在同一目录。",
+            "每个项目独立：运行库放 runtime\\<项目ID>，游戏本体放 games\\<项目ID>。",
             40,
-            342,
+            400,
             1080,
             20,
             self.fonts.ui,
@@ -1785,13 +1797,18 @@ impl App {
             self.fonts.ui,
         );
         self.add(data);
-        let project_dir = widgets::button(
-            self.hwnd, self.instance, "打开项目目录", 182, 452, 130, 32, ID_SET_RUNTIME,
+        let runtime_dir = widgets::button(
+            self.hwnd, self.instance, "打开运行库", 182, 452, 130, 32, ID_SET_RUNTIME,
             self.fonts.ui,
         );
-        self.add(project_dir);
+        self.add(runtime_dir);
+        let game_dir = widgets::button(
+            self.hwnd, self.instance, "打开游戏目录", 324, 452, 130, 32, ID_SET_GAME,
+            self.fonts.ui,
+        );
+        self.add(game_dir);
         let about = widgets::button(
-            self.hwnd, self.instance, "关于", 324, 452, 100, 32, ID_SET_ABOUT,
+            self.hwnd, self.instance, "关于", 466, 452, 100, 32, ID_SET_ABOUT,
             self.fonts.ui,
         );
         self.add(about);
@@ -2274,7 +2291,7 @@ impl App {
                 self.navigate(Page::Logs);
             }
             ID_LOGS_OPEN => {
-                let game_logs = self.paths.project_dir(&self.project.id).join("logs");
+                let game_logs = self.paths.game_dir(&self.project.id).join("logs");
                 let dir = if game_logs.is_dir() {
                     game_logs
                 } else {
@@ -2289,7 +2306,8 @@ impl App {
     fn command_settings(&mut self, id: u16) {
         match id {
             ID_SET_DATA => open_path(self.hwnd, &self.paths.data),
-            ID_SET_RUNTIME => open_path(self.hwnd, &self.paths.project_dir(&self.project.id)),
+            ID_SET_RUNTIME => open_path(self.hwnd, &self.paths.runtime_dir(&self.project.id)),
+            ID_SET_GAME => open_path(self.hwnd, &self.paths.game_dir(&self.project.id)),
             ID_SET_ABOUT => about_box(self.hwnd),
             _ => {}
         }
@@ -2378,7 +2396,7 @@ impl App {
 fn scan_logs(app: &App) -> Vec<PathBuf> {
     let mut files = Vec::new();
     let mut roots = vec![app.paths.log.clone()];
-    roots.push(app.paths.project_dir(&app.project.id).join("logs"));
+    roots.push(app.paths.game_dir(&app.project.id).join("logs"));
     for root in roots {
         if let Ok(entries) = std::fs::read_dir(&root) {
             let mut found: Vec<PathBuf> = entries

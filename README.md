@@ -2,17 +2,17 @@
 
 面向 [PortWatch VI](https://portwatch-vi.xyz) 移植项目的 Rust + 原生 Win32 启动器，单文件、便携、无安装。
 
-v0.8.4 起只保留 VIctory 及其分支项目，项目页不再显示 XCL、PercyScarlett、Xbox 模拟器等非 VIctory 系项目；运行库统一使用 `victory.exe`，不再提供目录选择，所有数据、日志和项目目录都在 exe 所在文件夹内。
+v0.8.5 起只保留 VIctory 及其分支项目，项目页不再显示 XCL、PercyScarlett、Xbox 模拟器等非 VIctory 系项目；运行库统一使用 `victory.exe`，不再提供目录选择，所有数据、日志、运行库和游戏目录都在 exe 所在文件夹内。
 
 ## 功能
 
 - **项目库**：拉取 `4lwayz/portwatch-vi` 的 `data/tracker.json`，只展示 VIctory 系项目及其分支，显示评分、GPU、仓库状态、摘要和证据链接。
 - **可游玩度**：按 PortWatch 的评分模型计算 0–100 分，50 分为 Playable 门槛。达到可游玩后，继续按剧情、画面、帧率、稳定性加权。
 - **通用启动**：统一使用 `victory.exe` 和 `play "{gameExe}"`；支持 `{gameDir}`、`{gameExe}`、`{gameName}`、`{projectId}`、`{projectName}` 占位符和附加参数。
-- **启动检查**：项目目录、运行库、游戏本体、显卡、内存、系统版本逐项检查；不再检查 F1 设置、着色器缓存或安全模式。
+- **启动检查**：运行库目录、游戏目录、运行库、游戏本体、显卡、内存、系统版本逐项检查；不再检查 F1 设置、着色器缓存或安全模式。
 - **诊断与支持包**：导出 `state.json`、`portwatch.json`、启动器日志、系统信息和检查报告。
 - **启动器自更新**：只维护启动器自身版本，不再检查或替换 `victory.exe`。
-- **便携**：所有目录都在 exe 所在文件夹：状态和日志在 `VictoryLauncher.runtime`，每个项目在 `runtime\<项目ID>` 下独立存放；不写 AppData 和注册表，也不需要手动指定路径。
+- **便携**：所有目录都在 exe 所在文件夹：状态和日志在 `VictoryLauncher.runtime`，运行库在 `runtime\<项目ID>`，游戏本体在 `games\<项目ID>`；不写 AppData 和注册表，也不需要手动指定路径。
 
 ## 数据来源
 
@@ -51,10 +51,15 @@ VIctory 系只认 `marvis`、`victory-gta6`、`victory-nvidia` 三个本体，�
 ```
 VictoryLauncher.exe
 runtime\
-  marvis\                  每个项目一个独立文件夹
-    victory.exe             该项目的运行库
-    GTAVI.exe               该项目的游戏本体
-  victory-nvidia\          切到另一个项目时只读取它自己的目录
+  marvis\                  当前项目的运行库目录
+    victory.exe
+  victory-nvidia\
+    victory.exe
+games\
+  marvis\                  当前项目的游戏目录
+    GTAVI.exe
+  victory-nvidia\
+    GTAVI.exe
 VictoryLauncher.runtime\
   data\     state.json、portwatch.json 缓存、update\
   log\      launcher.log、crash.log
