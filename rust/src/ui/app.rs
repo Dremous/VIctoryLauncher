@@ -834,7 +834,7 @@ impl App {
         self.field_rects.clear();
         self.focused_field = None;
         unsafe {
-            let _ = InvalidateRect(self.hwnd, None, true);
+            let _ = InvalidateRect(self.hwnd, None, false);
             self.invalidate_nav();
             let _ = PostMessageW(self.hwnd, WM_APP_REPAINT, WPARAM(0), LPARAM(0));
         }
@@ -849,7 +849,8 @@ impl App {
         self.page_ready = false;
         set_nav_page(page);
         if previous != page.index() as usize || !self.page_ready {
-            self.start_page_reveal();
+            self.motion.page_reveal = 1.0;
+            self.page_reveal_active = false;
         }
         self.start_nav_animation(previous, page.index() as usize);
         CARD_RECTS.with(|slot| *slot.borrow_mut() = self.card_rects().to_vec());
@@ -870,7 +871,7 @@ impl App {
                 self.hwnd,
                 None,
                 None,
-                REDRAW_WINDOW_FLAGS(0x0001 | 0x0004 | 0x0080 | 0x0400),
+                REDRAW_WINDOW_FLAGS(0x0001 | 0x0020 | 0x0080),
             );
         }
     }
@@ -3206,7 +3207,7 @@ unsafe extern "system" fn wnd_proc(
                 hwnd,
                 None,
                 None,
-                REDRAW_WINDOW_FLAGS(0x0001 | 0x0004 | 0x0080 | 0x0400),
+                REDRAW_WINDOW_FLAGS(0x0001 | 0x0020 | 0x0080),
             );
             let _ = UpdateWindow(hwnd);
         }
