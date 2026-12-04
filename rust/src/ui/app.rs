@@ -3,10 +3,11 @@ use std::ffi::c_void;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
+use std::time::Instant;
 
 use windows::core::PCWSTR;
 use windows::Win32::Foundation::{
-    COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, WPARAM,
+    COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, POINT, WPARAM,
 };
 use windows::Win32::Graphics::Gdi::{
     BeginPaint, CreateFontW, CreatePen, CreateSolidBrush, DeleteObject, Ellipse, EndPaint,
@@ -20,13 +21,13 @@ use windows::Win32::UI::Controls::DRAWITEMSTRUCT;
 use windows::Win32::UI::HiDpi::GetDpiForSystem;
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetClientRect,
-    GetClassNameW, GetDlgItem, GetMessageW, GetSystemMetrics, GetWindow, GetWindowRect,
-    GET_WINDOW_CMD, MessageBoxW,
-    PostMessageW, PostQuitMessage, RegisterClassExW, SendMessageW, ShowWindow,
-    TranslateMessage, HMENU, MB_ICONERROR, MB_ICONINFORMATION, MB_OK, MESSAGEBOX_STYLE,
-    MSG, SW_SHOW, SM_CXSCREEN, SM_CYSCREEN, SW_SHOWNORMAL, WINDOW_EX_STYLE, WINDOW_STYLE,
-    WNDCLASSEXW, WNDCLASS_STYLES, WS_OVERLAPPEDWINDOW,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW,
+    GetClassNameW, GetClientRect, GetCursorPos, GetDlgCtrlID, GetDlgItem, GetMessageW,
+    GetSystemMetrics, GetWindow, GetWindowRect, IsChild, KillTimer, PostMessageW, PostQuitMessage,
+    RegisterClassExW, ScreenToClient, SendMessageW, SetTimer, ShowWindow, TranslateMessage,
+    WindowFromPoint, GET_WINDOW_CMD, HMENU, MB_ICONERROR, MB_ICONINFORMATION,
+    MB_OK, MESSAGEBOX_STYLE, MSG, SW_SHOW, SM_CXSCREEN, SM_CYSCREEN, SW_SHOWNORMAL,
+    WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSEXW, WNDCLASS_STYLES, WS_OVERLAPPEDWINDOW,
 };
 
 use crate::core::diagnostics;
@@ -57,25 +58,38 @@ const WM_CTLCOLORBTN_MSG: u32 = 0x0135;
 const WM_CLOSE_MSG: u32 = 0x0010;
 const WM_DESTROY_MSG: u32 = 0x0002;
 
-const COLOR_BG: u32 = 0x00F2F6F3;
+const COLOR_BG: u32 = 0x00F3F8F1;
 const COLOR_CARD: u32 = 0x00FFFFFF;
-const COLOR_HEADER: u32 = 0x001D2515;
-const COLOR_ACCENT: u32 = 0x005B7D2F;
-const COLOR_ACCENT_DARK: u32 = 0x00466024;
-const COLOR_ACCENT_SOFT: u32 = 0x00EBF2E8;
-const COLOR_ACCENT_LIGHT: u32 = 0x00A6D67F;
-const COLOR_TEXT: u32 = 0x0020251A;
-const COLOR_MUTED: u32 = 0x006E7569;
-const COLOR_BORDER: u32 = 0x00E0E5DE;
-const COLOR_FIELD_BORDER: u32 = 0x00D4DCD4;
-const COLOR_FIELD: u32 = 0x00F8FAF8;
-const COLOR_SHADOW: u32 = 0x00E7EDE8;
-const COLOR_ROW_ALT: u32 = 0x00F4F8F5;
-const COLOR_LIGHT: u32 = 0x00F4F7F2;
-const COLOR_NAV_IDLE: u32 = 0x00B2BAAE;
-const COLOR_CHIP: u32 = 0x00233A2C;
-const COLOR_CHIP_BORDER: u32 = 0x003B5545;
-const COLOR_WARN: u32 = 0x002C8BD9;
+const COLOR_HEADER: u32 = 0x00384B39;
+const COLOR_ACCENT: u32 = 0x006B8F66;
+const COLOR_ACCENT_DARK: u32 = 0x004D6B4B;
+const COLOR_ACCENT_SOFT: u32 = 0x00E7F2E1;
+const COLOR_ACCENT_LIGHT: u32 = 0x00B8D9A7;
+const COLOR_TEXT: u32 = 0x002E3A30;
+const COLOR_MUTED: u32 = 0x006A766B;
+const COLOR_BORDER: u32 = 0x00DFE8DC;
+const COLOR_FIELD_BORDER: u32 = 0x00D5E2D1;
+const COLOR_FIELD: u32 = 0x00F8FBF5;
+const COLOR_SHADOW: u32 = 0x00E6EEE2;
+const COLOR_SHADOW_DEEP: u32 = 0x00DCE7D9;
+const COLOR_ROW_ALT: u32 = 0x00F5FAF2;
+const COLOR_LIGHT: u32 = 0x00F7FAF2;
+const COLOR_NAV_IDLE: u32 = 0x00C6D6C5;
+const COLOR_NAV_HOVER: u32 = 0x00405A47;
+const COLOR_NAV_ACTIVE: u32 = 0x00D9E8D3;
+const COLOR_CHIP: u32 = 0x00465E4C;
+const COLOR_CHIP_BORDER: u32 = 0x005B735F;
+const COLOR_BUTTON_HOVER: u32 = 0x00F0F6EB;
+const COLOR_PRIMARY_SOFT: u32 = 0x00D9E9D3;
+const COLOR_PRIMARY_HOVER: u32 = 0x00CDE2C7;
+const COLOR_PRIMARY_PRESS: u32 = 0x00BED8B8;
+const COLOR_PRIMARY_BORDER: u32 = 0x00B7D1AF;
+const COLOR_ROW_HOVER: u32 = 0x00EDF5E9;
+const COLOR_WARN: u32 = 0x004E91D9;
+const TIMER_MOTION: usize = 1;
+const NAV_BUTTON_WIDTH: i32 = 118;
+const NAV_PILL_INSET: i32 = 7;
+const NAV_PILL_WIDTH: i32 = 104;
 
 const ID_NAV_BASE: u16 = 100;
 const ID_RUNTIME_EDIT: u16 = 300;
@@ -208,6 +222,35 @@ struct NavPaint {
 }
 
 #[derive(Clone, Copy)]
+struct MotionPaint {
+    nav_left: i32,
+    nav_width: i32,
+    page_reveal: f32,
+    hover_id: u16,
+    hover_amount: f32,
+    hover_old_id: u16,
+    hover_old_amount: f32,
+    row_hover: i32,
+    row_hover_amount: f32,
+}
+
+impl MotionPaint {
+    const fn initial(nav_left: i32, nav_width: i32) -> Self {
+        Self {
+            nav_left,
+            nav_width,
+            page_reveal: 1.0,
+            hover_id: 0,
+            hover_amount: 0.0,
+            hover_old_id: 0,
+            hover_old_amount: 0.0,
+            row_hover: -1,
+            row_hover_amount: 0.0,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
 struct ThemePaint {
     bg: isize,
     card: isize,
@@ -230,8 +273,8 @@ impl Fonts {
         let h = |size: i32| -((size as f32 * scale).round() as i32);
         Self {
             ui: CreateFontW(h(16), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, PCWSTR(face.as_ptr())),
-            bold: CreateFontW(h(17), 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 5, 0, PCWSTR(face.as_ptr())),
-            title: CreateFontW(h(28), 0, 0, 0, 700, 0, 0, 0, 1, 0, 0, 5, 0, PCWSTR(face.as_ptr())),
+            bold: CreateFontW(h(17), 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 5, 0, PCWSTR(face.as_ptr())),
+            title: CreateFontW(h(26), 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 5, 0, PCWSTR(face.as_ptr())),
             mono: CreateFontW(h(15), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, PCWSTR(mono_face.as_ptr())),
         }
     }
@@ -272,6 +315,20 @@ pub struct App {
     project: Project,
     page: Page,
     page_ready: bool,
+    motion: MotionPaint,
+    nav_animating: bool,
+    nav_from: i32,
+    nav_to: i32,
+    nav_started: Instant,
+    page_reveal_started: Instant,
+    page_reveal_active: bool,
+    hover_target: u16,
+    hover_previous: u16,
+    hover_started: Instant,
+    row_hover_target: i32,
+    row_hover_previous: i32,
+    row_hover_started: Instant,
+    timer_on: bool,
     controls: Vec<HWND>,
     field_rects: Vec<(u16, i32, i32, i32, i32)>,
     focused_field: Option<u16>,
@@ -331,6 +388,9 @@ impl App {
         let warn_brush = CreateSolidBrush(COLORREF(COLOR_WARN));
         let catalog_error = catalog.error.clone();
         let page = Page::Launch;
+        let nav_left = nav_pill_left(page.index() as usize);
+        let motion = MotionPaint::initial(nav_left, widgets::px(NAV_PILL_WIDTH));
+        MOTION_PAINT.with(|slot| slot.set(motion));
         THEME_PAINT.with(|slot| slot.set(Some(ThemePaint {
             bg: bg_brush.0 as isize,
             card: card_brush.0 as isize,
@@ -355,6 +415,20 @@ impl App {
             project,
             page,
             page_ready: false,
+            motion,
+            nav_animating: false,
+            nav_from: nav_left,
+            nav_to: nav_left,
+            nav_started: Instant::now(),
+            page_reveal_started: Instant::now(),
+            page_reveal_active: false,
+            hover_target: 0,
+            hover_previous: 0,
+            hover_started: Instant::now(),
+            row_hover_target: -1,
+            row_hover_previous: -1,
+            row_hover_started: Instant::now(),
+            timer_on: false,
             controls: Vec::new(),
             field_rects: Vec::new(),
             focused_field: None,
@@ -386,6 +460,216 @@ impl App {
     fn add(&mut self, hwnd: HWND) {
         if !hwnd.0.is_null() {
             self.controls.push(hwnd);
+        }
+    }
+
+    fn publish_motion(&self) {
+        MOTION_PAINT.with(|slot| slot.set(self.motion));
+    }
+
+    fn start_motion_timer(&mut self) {
+        if self.timer_on {
+            return;
+        }
+        unsafe {
+            SetTimer(self.hwnd, TIMER_MOTION, 16, None);
+        }
+        self.timer_on = true;
+    }
+
+    fn stop_motion_timer(&mut self) {
+        if !self.timer_on {
+            return;
+        }
+        unsafe {
+            KillTimer(self.hwnd, TIMER_MOTION);
+        }
+        self.timer_on = false;
+    }
+
+    fn start_nav_animation(&mut self, from: usize, to: usize) {
+        let from_left = self.motion.nav_left;
+        let to_left = nav_pill_left(to);
+        if from == to {
+            self.motion.nav_left = to_left;
+            self.nav_from = to_left;
+            self.nav_to = to_left;
+            self.nav_animating = false;
+        } else {
+            self.nav_from = from_left;
+            self.nav_to = to_left;
+            self.nav_started = Instant::now();
+            self.nav_animating = true;
+            let _ = from;
+        }
+        self.publish_motion();
+    }
+
+    fn start_page_reveal(&mut self) {
+        self.motion.page_reveal = 0.0;
+        self.page_reveal_started = Instant::now();
+        self.page_reveal_active = true;
+    }
+
+    fn invalidate_button(&self, id: u16) {
+        if id == 0 {
+            return;
+        }
+        unsafe {
+            if let Ok(hwnd) = GetDlgItem(self.hwnd, id as i32) {
+                let _ = InvalidateRect(hwnd, None, false);
+            }
+        }
+    }
+
+    fn invalidate_nav(&self) {
+        for index in 0..NAV_LABELS.len() {
+            unsafe {
+                if let Ok(hwnd) = GetDlgItem(self.hwnd, ID_NAV_BASE as i32 + index as i32) {
+                    let _ = InvalidateRect(hwnd, None, false);
+                }
+            }
+        }
+    }
+
+    fn hit_test_hover(&self) -> (u16, i32) {
+        unsafe {
+            let mut point = POINT::default();
+            if GetCursorPos(&mut point).is_err() {
+                return (0, -1);
+            }
+            let hit = WindowFromPoint(point);
+            if hit.0.is_null() || !IsChild(self.hwnd, hit).as_bool() {
+                return (0, -1);
+            }
+            let mut class_buffer = [0u16; 64];
+            let class_len = GetClassNameW(hit, &mut class_buffer);
+            let class = String::from_utf16_lossy(&class_buffer[..class_len.max(0) as usize]);
+            let id = GetDlgCtrlID(hit).max(0) as u16;
+            if class.eq_ignore_ascii_case("Button") {
+                return (id, -1);
+            }
+            if class.eq_ignore_ascii_case("ListBox") && id == ID_PROJECT_LIST {
+                let mut local = point;
+                let _ = ScreenToClient(hit, &mut local);
+                let packed = ((local.y as i32) << 16) | (local.x as u16 as i32);
+                let result = SendMessageW(hit, 0x01A9, WPARAM(0), LPARAM(packed as isize));
+                let row = (result.0 & 0xFFFF) as i32;
+                let inside = ((result.0 >> 16) & 0xFFFF) != 0;
+                if inside {
+                    return (0, row);
+                }
+            }
+            (0, -1)
+        }
+    }
+
+    fn tick_motion(&mut self) {
+        let now = Instant::now();
+        let mut parent_dirty = false;
+        let mut nav_dirty = false;
+        let mut button_dirty = 0u16;
+        let mut old_button_dirty = 0u16;
+        let mut list_dirty = false;
+
+        if self.nav_animating {
+            let progress = (now.duration_since(self.nav_started).as_secs_f32() / 0.24).clamp(0.0, 1.0);
+            let eased = ease_out_cubic(progress);
+            self.motion.nav_left =
+                (self.nav_from as f32 + (self.nav_to - self.nav_from) as f32 * eased).round() as i32;
+            nav_dirty = true;
+            if progress >= 1.0 {
+                self.nav_animating = false;
+                self.motion.nav_left = self.nav_to;
+            }
+        }
+
+        if self.page_reveal_active {
+            let progress = (now.duration_since(self.page_reveal_started).as_secs_f32() / 0.32).clamp(0.0, 1.0);
+            self.motion.page_reveal = ease_out_cubic(progress);
+            parent_dirty = true;
+            if progress >= 1.0 {
+                self.page_reveal_active = false;
+                self.motion.page_reveal = 1.0;
+            }
+        }
+
+        let (target, row) = self.hit_test_hover();
+        if target != self.hover_target {
+            self.hover_previous = self.hover_target;
+            self.hover_target = target;
+            self.hover_started = now;
+            old_button_dirty = self.hover_previous;
+            button_dirty = self.hover_target;
+            if self.hover_previous >= ID_NAV_BASE
+                && self.hover_previous < ID_NAV_BASE + NAV_LABELS.len() as u16
+            {
+                nav_dirty = true;
+            }
+            if self.hover_target >= ID_NAV_BASE
+                && self.hover_target < ID_NAV_BASE + NAV_LABELS.len() as u16
+            {
+                nav_dirty = true;
+            }
+        }
+        if row != self.row_hover_target {
+            self.row_hover_previous = self.row_hover_target;
+            self.row_hover_target = row;
+            self.row_hover_started = now;
+            list_dirty = true;
+            let _ = self.row_hover_previous;
+        }
+
+        let hover_t = (now.duration_since(self.hover_started).as_secs_f32() / 0.16).clamp(0.0, 1.0);
+        let hover_ease = ease_out_cubic(hover_t);
+        self.motion.hover_id = self.hover_target;
+        self.motion.hover_amount = if self.hover_target == 0 { 0.0 } else { hover_ease };
+        self.motion.hover_old_id = self.hover_previous;
+        self.motion.hover_old_amount = if self.hover_previous == 0 { 0.0 } else { 1.0 - hover_ease };
+
+        let row_t = (now.duration_since(self.row_hover_started).as_secs_f32() / 0.18).clamp(0.0, 1.0);
+        self.motion.row_hover = self.row_hover_target;
+        self.motion.row_hover_amount = if self.row_hover_target < 0 { 0.0 } else { ease_out_cubic(row_t) };
+
+        if hover_t < 1.0 {
+            if self.hover_target != 0 {
+                button_dirty = self.hover_target;
+            }
+            if self.hover_previous != 0 {
+                old_button_dirty = self.hover_previous;
+            }
+            if (self.hover_target >= ID_NAV_BASE
+                && self.hover_target < ID_NAV_BASE + NAV_LABELS.len() as u16)
+                || (self.hover_previous >= ID_NAV_BASE
+                    && self.hover_previous < ID_NAV_BASE + NAV_LABELS.len() as u16)
+            {
+                nav_dirty = true;
+            }
+        }
+        if row_t < 1.0 && self.row_hover_target >= 0 {
+            list_dirty = true;
+        }
+
+        self.publish_motion();
+
+        unsafe {
+            if parent_dirty {
+                let _ = InvalidateRect(self.hwnd, None, false);
+            }
+            if nav_dirty {
+                self.invalidate_nav();
+            }
+            if button_dirty != 0 {
+                self.invalidate_button(button_dirty);
+            }
+            if old_button_dirty != 0 && old_button_dirty != button_dirty {
+                self.invalidate_button(old_button_dirty);
+            }
+            if list_dirty {
+                if let Ok(hwnd) = GetDlgItem(self.hwnd, ID_PROJECT_LIST as i32) {
+                    let _ = InvalidateRect(hwnd, None, false);
+                }
+            }
         }
     }
 
@@ -477,9 +761,9 @@ impl App {
                 "BUTTON",
                 label,
                 WS_CHILD_VISIBLE | WS_TABSTOP | 0x0000_000B,
-                300 + index as i32 * 118,
+                300 + index as i32 * NAV_BUTTON_WIDTH,
                 14,
-                106,
+                NAV_BUTTON_WIDTH,
                 36,
                 ID_NAV_BASE + index as u16,
                 self.fonts.bold,
@@ -517,9 +801,14 @@ impl App {
         if self.page == page && self.page_ready {
             return;
         }
+        let previous = self.page.index() as usize;
         self.page = page;
         self.page_ready = false;
         set_nav_page(page);
+        if previous != page.index() as usize || !self.page_ready {
+            self.start_page_reveal();
+        }
+        self.start_nav_animation(previous, page.index() as usize);
         CARD_RECTS.with(|slot| *slot.borrow_mut() = self.card_rects().to_vec());
         self.destroy_page();
         match page {
@@ -531,6 +820,7 @@ impl App {
             Page::Settings => self.render_settings(),
         }
         self.page_ready = true;
+        self.publish_motion();
         self.invalidate_all();
         unsafe {
             let _ = RedrawWindow(
@@ -1491,6 +1781,24 @@ impl App {
 impl App {
     fn handle(&mut self, hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
         match message {
+            0x0113 => {
+                if wparam.0 == TIMER_MOTION {
+                    self.tick_motion();
+                    return LRESULT(0);
+                }
+                unsafe { DefWindowProcW(hwnd, message, wparam, lparam) }
+            }
+            0x0006 => {
+                if (wparam.0 & 0xFFFF) != 0 {
+                    self.start_motion_timer();
+                } else {
+                    self.stop_motion_timer();
+                    self.hover_target = 0;
+                    self.row_hover_target = -1;
+                    self.tick_motion();
+                }
+                LRESULT(0)
+            }
             WM_PAINT_MSG => {
                 self.paint();
                 LRESULT(0)
@@ -1549,33 +1857,30 @@ impl App {
     fn paint_cards(&self, hdc: HDC) {
         unsafe {
         let cards = self.card_rects();
+        let reveal = MOTION_PAINT.with(|slot| slot.get()).page_reveal.clamp(0.0, 1.0);
+        let card_border = blend_color(COLOR_ACCENT_SOFT, COLOR_BORDER, reveal);
         for (x, y, width, height) in cards {
-            let shadow = windows::Win32::Foundation::RECT {
-                left: widgets::px(*x + 2),
-                top: widgets::px(*y + 3),
+            let outer = windows::Win32::Foundation::RECT {
+                left: widgets::px(*x - 2),
+                top: widgets::px(*y + 7),
                 right: widgets::px(*x + *width + 2),
-                bottom: widgets::px(*y + *height + 4),
+                bottom: widgets::px(*y + *height + 6),
             };
-            fill_round_rect(
-                hdc,
-                &shadow,
-                COLOR_SHADOW,
-                COLOR_SHADOW,
-                widgets::px(14),
-            );
+            fill_round_rect(hdc, &outer, COLOR_SHADOW, COLOR_SHADOW, widgets::px(25));
+            let inner = windows::Win32::Foundation::RECT {
+                left: widgets::px(*x + 1),
+                top: widgets::px(*y + 4),
+                right: widgets::px(*x + *width - 1),
+                bottom: widgets::px(*y + *height + 3),
+            };
+            fill_round_rect(hdc, &inner, COLOR_SHADOW_DEEP, COLOR_SHADOW_DEEP, widgets::px(23));
             let card = windows::Win32::Foundation::RECT {
                 left: widgets::px(*x),
                 top: widgets::px(*y),
                 right: widgets::px(*x + *width),
                 bottom: widgets::px(*y + *height),
             };
-            fill_round_rect(
-                hdc,
-                &card,
-                COLOR_CARD,
-                COLOR_BORDER,
-                widgets::px(14),
-            );
+            fill_round_rect(hdc, &card, COLOR_CARD, card_border, widgets::px(22));
         }
         }
     }
@@ -1589,12 +1894,24 @@ impl App {
                     right: widgets::px(*x + *width),
                     bottom: widgets::px(*y + *height),
                 };
-                let border = if self.focused_field == Some(*id) {
-                    COLOR_ACCENT
-                } else {
-                    COLOR_FIELD_BORDER
-                };
-                fill_round_rect(hdc, &rect, COLOR_FIELD, border, widgets::px(7));
+                let focused = self.focused_field == Some(*id);
+                if focused {
+                    let glow = windows::Win32::Foundation::RECT {
+                        left: rect.left - widgets::px(1),
+                        top: rect.top - widgets::px(1),
+                        right: rect.right + widgets::px(1),
+                        bottom: rect.bottom + widgets::px(1),
+                    };
+                    fill_round_rect(
+                        hdc,
+                        &glow,
+                        COLOR_ACCENT_SOFT,
+                        COLOR_ACCENT_SOFT,
+                        widgets::px(11),
+                    );
+                }
+                let border = if focused { COLOR_ACCENT } else { COLOR_FIELD_BORDER };
+                fill_round_rect(hdc, &rect, COLOR_FIELD, border, widgets::px(10));
             }
         }
     }
@@ -1611,14 +1928,14 @@ impl App {
             SetBkMode(hdc, TRANSPARENT);
             SelectObject(hdc, HGDIOBJ(self.fonts.title.0));
             SetTextColor(hdc, COLORREF(COLOR_LIGHT));
-            draw_text(hdc, widgets::px(24), widgets::px(10), "VI PORT");
-            let brand_width = text_width(hdc, "VI PORT ");
+            draw_text(hdc, widgets::px(24), widgets::px(10), "Vi Port");
+            let brand_width = text_width(hdc, "Vi Port ");
             SetTextColor(hdc, COLORREF(COLOR_ACCENT_LIGHT));
-            draw_text(hdc, widgets::px(24) + brand_width, widgets::px(10), "LAUNCHER");
+            draw_text(hdc, widgets::px(24) + brand_width, widgets::px(10), "Launcher");
 
             SelectObject(hdc, HGDIOBJ(self.fonts.ui.0));
             SetTextColor(hdc, COLORREF(COLOR_NAV_IDLE));
-            draw_text(hdc, widgets::px(26), widgets::px(42), "PORTWATCH EDITION · RUST");
+            draw_text(hdc, widgets::px(26), widgets::px(42), "PortWatch Edition · Rust");
 
             let chip = windows::Win32::Foundation::RECT {
                 left: widgets::px(1070),
@@ -1631,7 +1948,7 @@ impl App {
                 &chip,
                 COLOR_CHIP,
                 COLOR_CHIP_BORDER,
-                widgets::px(14),
+                widgets::px(16),
             );
             SelectObject(hdc, HGDIOBJ(self.fonts.mono.0));
             SetTextColor(hdc, COLORREF(COLOR_NAV_IDLE));
@@ -1642,32 +1959,50 @@ impl App {
                 self.fonts.mono,
             );
 
-            let accent = windows::Win32::Foundation::RECT {
+            let soft_edge = windows::Win32::Foundation::RECT {
                 left: 0,
                 top: widgets::px(63),
                 right: client.right,
                 bottom: widgets::px(64),
             };
-            FillRect(hdc, &accent, self.accent_brush);
+            fill_rect_color(hdc, &soft_edge, COLOR_CHIP_BORDER);
         }
     }
 
     fn paint_page_heading(&self, hdc: HDC, client: &windows::Win32::Foundation::RECT) {
         unsafe {
+            let reveal = MOTION_PAINT.with(|slot| slot.get()).page_reveal.clamp(0.0, 1.0);
+            let height = (widgets::px(24) as f32 * reveal).round() as i32;
             let bar = windows::Win32::Foundation::RECT {
                 left: widgets::px(24),
-                top: widgets::px(84),
-                right: widgets::px(28),
+                top: widgets::px(112) - height,
+                right: widgets::px(30),
                 bottom: widgets::px(112),
             };
-            FillRect(hdc, &bar, self.accent_brush);
-            let line = windows::Win32::Foundation::RECT {
-                left: widgets::px(36),
-                top: widgets::px(134),
-                right: client.right - widgets::px(24),
-                bottom: widgets::px(135),
-            };
-            FillRect(hdc, &line, self.border_brush);
+            fill_round_rect(
+                hdc,
+                &bar,
+                COLOR_ACCENT,
+                COLOR_ACCENT,
+                widgets::px(3),
+            );
+            let full_width = client.right - widgets::px(24) - widgets::px(36);
+            let width = (full_width as f32 * reveal).round() as i32;
+            if width > 0 {
+                let line = windows::Win32::Foundation::RECT {
+                    left: widgets::px(36),
+                    top: widgets::px(134),
+                    right: widgets::px(36) + width,
+                    bottom: widgets::px(135),
+                };
+                fill_round_rect(
+                    hdc,
+                    &line,
+                    COLOR_BORDER,
+                    COLOR_BORDER,
+                    widgets::px(1),
+                );
+            }
         }
     }
 
@@ -1685,20 +2020,27 @@ impl App {
                 left: 0,
                 top,
                 right: client.right,
-                bottom: top + widgets::px(1),
+                bottom: top + widgets::px(2),
             };
-            FillRect(hdc, &line, self.border_brush);
+            FillRect(hdc, &line, self.shadow_brush);
 
             let warn = self.status.contains("失败")
                 || self.status.contains("错误")
                 || self.status.contains("未找到")
                 || self.status.contains("不存在")
                 || self.status.contains("无法");
+            let dot_ring = windows::Win32::Foundation::RECT {
+                left: widgets::px(16),
+                top: top + widgets::px(11),
+                right: widgets::px(28),
+                bottom: top + widgets::px(23),
+            };
+            fill_ellipse(hdc, &dot_ring, COLOR_ACCENT_SOFT);
             let dot = windows::Win32::Foundation::RECT {
-                left: widgets::px(18),
-                top: top + widgets::px(13),
-                right: widgets::px(26),
-                bottom: top + widgets::px(21),
+                left: widgets::px(19),
+                top: top + widgets::px(14),
+                right: widgets::px(25),
+                bottom: top + widgets::px(20),
             };
             fill_ellipse(hdc, &dot, if warn { COLOR_WARN } else { COLOR_ACCENT });
 
@@ -2302,7 +2644,29 @@ thread_local! {
     static APP: RefCell<Option<App>> = RefCell::new(None);
     static NAV_PAINT: Cell<Option<NavPaint>> = Cell::new(None);
     static THEME_PAINT: Cell<Option<ThemePaint>> = Cell::new(None);
+    static MOTION_PAINT: Cell<MotionPaint> = const { Cell::new(MotionPaint::initial(0, 0)) };
     static CARD_RECTS: RefCell<Vec<(i32, i32, i32, i32)>> = const { RefCell::new(Vec::new()) };
+}
+
+fn nav_pill_left(index: usize) -> i32 {
+    widgets::px(300 + index as i32 * NAV_BUTTON_WIDTH + NAV_PILL_INSET)
+}
+
+fn nav_button_left(index: usize) -> i32 {
+    widgets::px(300 + index as i32 * NAV_BUTTON_WIDTH)
+}
+
+fn blend_color(from: u32, to: u32, t: f32) -> u32 {
+    let t = t.clamp(0.0, 1.0);
+    let r = (((from & 0xFF) as f32) * (1.0 - t) + ((to & 0xFF) as f32) * t).round() as u32;
+    let g = ((((from >> 8) & 0xFF) as f32) * (1.0 - t) + (((to >> 8) & 0xFF) as f32) * t).round() as u32;
+    let b = ((((from >> 16) & 0xFF) as f32) * (1.0 - t) + (((to >> 16) & 0xFF) as f32) * t).round() as u32;
+    r | (g << 8) | (b << 16)
+}
+
+fn ease_out_cubic(t: f32) -> f32 {
+    let t = t.clamp(0.0, 1.0);
+    1.0 - (1.0 - t).powi(3)
 }
 
 fn set_nav_page(page: Page) {
@@ -2330,25 +2694,58 @@ fn draw_owner_nav(lparam: LPARAM) {
     let index = (id - ID_NAV_BASE) as usize;
     let nav = NAV_PAINT.with(|slot| slot.get());
     let Some(nav) = nav else { return };
-    let active = nav.page == index;
+    let motion = MOTION_PAINT.with(|slot| slot.get());
+    let button_left = nav_button_left(index);
+    let hover = if motion.hover_id == id {
+        motion.hover_amount
+    } else if motion.hover_old_id == id {
+        motion.hover_old_amount
+    } else {
+        0.0
+    };
     unsafe {
         FillRect(
             item.hDC,
             &item.rcItem,
             HBRUSH(nav.header as *mut c_void),
         );
-        if active {
-            let pill = windows::Win32::Foundation::RECT {
-                left: item.rcItem.left + widgets::px(2),
+        if hover > 0.01 {
+            let hover_rect = windows::Win32::Foundation::RECT {
+                left: item.rcItem.left + widgets::px(4),
                 top: item.rcItem.top + widgets::px(3),
-                right: item.rcItem.right - widgets::px(2),
+                right: item.rcItem.right - widgets::px(4),
                 bottom: item.rcItem.bottom - widgets::px(3),
             };
-            fill_round_rect(item.hDC, &pill, COLOR_ACCENT, COLOR_ACCENT, widgets::px(15));
+            let hover_color = blend_color(COLOR_HEADER, COLOR_NAV_HOVER, hover);
+            fill_round_rect(
+                item.hDC,
+                &hover_rect,
+                hover_color,
+                hover_color,
+                widgets::px(15),
+            );
         }
+
+        let pill = windows::Win32::Foundation::RECT {
+            left: motion.nav_left - button_left + item.rcItem.left,
+            top: item.rcItem.top + widgets::px(3),
+            right: motion.nav_left - button_left + item.rcItem.left + motion.nav_width,
+            bottom: item.rcItem.bottom - widgets::px(3),
+        };
+        let overlap = (pill.right.min(item.rcItem.right) - pill.left.max(item.rcItem.left)).max(0) as f32;
+        let active_amount = (overlap / motion.nav_width.max(1) as f32).clamp(0.0, 1.0);
+        if active_amount > 0.01 {
+            fill_round_rect(item.hDC, &pill, COLOR_NAV_ACTIVE, COLOR_NAV_ACTIVE, widgets::px(15));
+        }
+
         SetBkMode(item.hDC, TRANSPARENT);
         SelectObject(item.hDC, HGDIOBJ(nav.bold as *mut c_void));
-        SetTextColor(item.hDC, COLORREF(if active { nav.light } else { nav.muted }));
+        let text_color = if active_amount > 0.01 {
+            blend_color(nav.light, COLOR_ACCENT_DARK, active_amount)
+        } else {
+            blend_color(nav.muted, nav.light, hover * 0.7)
+        };
+        SetTextColor(item.hDC, COLORREF(text_color));
         draw_text_center(
             item.hDC,
             &item.rcItem,
@@ -2378,19 +2775,60 @@ fn draw_owner_button(lparam: LPARAM) {
     let disabled = item.itemState.0 & 0x0004 != 0;
     let selected = item.itemState.0 & 0x0001 != 0;
     let focus = item.itemState.0 & 0x0010 != 0;
+    let motion = MOTION_PAINT.with(|slot| slot.get());
+    let hover = if disabled {
+        0.0
+    } else if motion.hover_id == id {
+        motion.hover_amount
+    } else if motion.hover_old_id == id {
+        motion.hover_old_amount
+    } else {
+        0.0
+    };
     let (fill, border, text) = if disabled {
         (COLOR_ROW_ALT, COLOR_BORDER, COLOR_MUTED)
     } else if primary {
-        let fill = if selected { COLOR_ACCENT_DARK } else { COLOR_ACCENT };
-        (fill, if focus { COLOR_ACCENT_LIGHT } else { COLOR_ACCENT }, COLOR_LIGHT)
+        let fill = if selected {
+            COLOR_PRIMARY_PRESS
+        } else {
+            blend_color(COLOR_PRIMARY_SOFT, COLOR_PRIMARY_HOVER, hover * 0.8)
+        };
+        (
+            fill,
+            if focus { COLOR_ACCENT } else { COLOR_PRIMARY_BORDER },
+            COLOR_ACCENT_DARK,
+        )
     } else {
-        let fill = if selected { COLOR_ACCENT_SOFT } else { COLOR_CARD };
-        let border = if focus { COLOR_ACCENT } else { COLOR_BORDER };
-        let text = if selected { COLOR_ACCENT_DARK } else { COLOR_TEXT };
-        (fill, border, text)
+        let fill = if selected {
+            COLOR_ACCENT_SOFT
+        } else {
+            blend_color(COLOR_CARD, COLOR_BUTTON_HOVER, hover * 0.8)
+        };
+        let border = if focus {
+            COLOR_ACCENT
+        } else {
+            blend_color(COLOR_BORDER, COLOR_ACCENT_LIGHT, hover * 0.45)
+        };
+        (fill, border, if selected { COLOR_ACCENT_DARK } else { COLOR_TEXT })
     };
     unsafe {
-        fill_round_rect(item.hDC, &item.rcItem, fill, border, widgets::px(9));
+        let radius = widgets::px(13);
+        if hover > 0.02 || primary {
+            let shadow = windows::Win32::Foundation::RECT {
+                left: item.rcItem.left + widgets::px(2),
+                top: item.rcItem.top + widgets::px(3),
+                right: item.rcItem.right - widgets::px(2),
+                bottom: item.rcItem.bottom + widgets::px(3),
+            };
+            fill_round_rect(item.hDC, &shadow, COLOR_SHADOW_DEEP, COLOR_SHADOW_DEEP, radius);
+        }
+        let body = windows::Win32::Foundation::RECT {
+            left: item.rcItem.left,
+            top: item.rcItem.top + if selected { widgets::px(1) } else { 0 },
+            right: item.rcItem.right,
+            bottom: item.rcItem.bottom,
+        };
+        fill_round_rect(item.hDC, &body, fill, border, radius);
         SetBkMode(item.hDC, TRANSPARENT);
         SetTextColor(item.hDC, COLORREF(text));
         let font_raw = SendMessageW(item.hwndItem, 0x0031, WPARAM(0), LPARAM(0));
@@ -2399,7 +2837,13 @@ fn draw_owner_button(lparam: LPARAM) {
             SelectObject(item.hDC, HGDIOBJ(font.0));
         }
         let label = widgets::get_text(item.hwndItem);
-        draw_text_center(item.hDC, &item.rcItem, &label, font);
+        let text_rect = windows::Win32::Foundation::RECT {
+            left: body.left,
+            top: body.top + (if selected { widgets::px(1) } else { 0 }) - (hover * 1.5) as i32,
+            right: body.right,
+            bottom: body.bottom + (if selected { widgets::px(1) } else { 0 }) - (hover * 1.5) as i32,
+        };
+        draw_text_center(item.hDC, &text_rect, &label, font);
     }
 }
 
@@ -2439,26 +2883,37 @@ fn draw_owner_list(lparam: LPARAM) {
         return;
     }
     let selected = item.itemState.0 & 0x0001 != 0;
-    let theme = THEME_PAINT.with(|slot| slot.get());
-    let Some(theme) = theme else { return };
-    let fill = if selected {
-        COLOR_ACCENT_SOFT
-    } else if item.itemID % 2 == 0 {
-        COLOR_ROW_ALT
+    let motion = MOTION_PAINT.with(|slot| slot.get());
+    let hover = if motion.row_hover == item.itemID as i32 {
+        motion.row_hover_amount
     } else {
-        COLOR_FIELD
+        0.0
     };
     unsafe {
         SetBkMode(item.hDC, TRANSPARENT);
-        fill_rect_color(item.hDC, &item.rcItem, fill);
+        fill_rect_color(item.hDC, &item.rcItem, COLOR_FIELD);
+        let row_rect = windows::Win32::Foundation::RECT {
+            left: item.rcItem.left + widgets::px(6),
+            top: item.rcItem.top + widgets::px(2),
+            right: item.rcItem.right - widgets::px(6),
+            bottom: item.rcItem.bottom - widgets::px(2),
+        };
+        let base = if item.itemID % 2 == 0 { COLOR_ROW_ALT } else { COLOR_FIELD };
+        let row_fill = if selected {
+            COLOR_ACCENT_SOFT
+        } else {
+            blend_color(base, COLOR_ROW_HOVER, hover * 0.8)
+        };
+        let row_border = if selected { COLOR_ACCENT_LIGHT } else { row_fill };
+        fill_round_rect(item.hDC, &row_rect, row_fill, row_border, widgets::px(10));
         if selected {
             let marker = windows::Win32::Foundation::RECT {
-                left: item.rcItem.left,
-                top: item.rcItem.top,
-                right: item.rcItem.left + widgets::px(3),
-                bottom: item.rcItem.bottom,
+                left: item.rcItem.left + widgets::px(3),
+                top: item.rcItem.top + widgets::px(9),
+                right: item.rcItem.left + widgets::px(6),
+                bottom: item.rcItem.bottom - widgets::px(9),
             };
-            fill_rect_color(item.hDC, &marker, COLOR_ACCENT);
+            fill_round_rect(item.hDC, &marker, COLOR_ACCENT, COLOR_ACCENT, widgets::px(2));
         }
         let font_raw = SendMessageW(item.hwndItem, 0x0031, WPARAM(0), LPARAM(0));
         let font = HFONT(font_raw.0 as *mut c_void);
@@ -2503,7 +2958,7 @@ fn draw_owner_list(lparam: LPARAM) {
         };
         SetTextColor(
             item.hDC,
-            COLORREF(if fields[3] == "可玩" { COLOR_ACCENT } else { COLOR_MUTED }),
+            COLORREF(if fields[3] == "可玩" { COLOR_ACCENT_DARK } else { COLOR_MUTED }),
         );
         draw_text_left_center(item.hDC, &playable, fields[3], font);
 
@@ -2516,13 +2971,6 @@ fn draw_owner_list(lparam: LPARAM) {
         SetTextColor(item.hDC, COLORREF(COLOR_MUTED));
         draw_text_left_center(item.hDC, &adapter, fields[4], font);
 
-        let line = windows::Win32::Foundation::RECT {
-            left: item.rcItem.left,
-            top: item.rcItem.bottom - widgets::px(1),
-            right: item.rcItem.right,
-            bottom: item.rcItem.bottom,
-        };
-        fill_rect_color(item.hDC, &line, theme.border);
     }
 }
 
@@ -2576,6 +3024,7 @@ unsafe extern "system" fn wnd_proc(
         with_app(|app| {
             app.create_nav();
             app.navigate(Page::Launch);
+            app.start_motion_timer();
             app.start_catalog_refresh();
         });
         unsafe {
@@ -2650,6 +3099,9 @@ unsafe extern "system" fn wnd_proc(
         return LRESULT(0);
     }
     if message == WM_DESTROY_MSG {
+        unsafe {
+            let _ = KillTimer(hwnd, TIMER_MOTION);
+        }
         let app = APP.with(|slot| slot.borrow_mut().take());
         if let Some(app) = app {
             let fonts = [app.fonts.ui, app.fonts.bold, app.fonts.title, app.fonts.mono];
