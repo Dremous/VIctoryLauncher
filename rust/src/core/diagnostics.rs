@@ -31,14 +31,11 @@ pub fn build_report(
         "运行库目录：{}\r\n",
         paths.runtime_dir(&project.id).display()
     ));
-    report.push_str(&format!(
-        "游戏目录：{}\r\n",
-        paths.game_dir(&project.id).display()
-    ));
+    report.push_str(&format!("游戏目录：{}\r\n", paths.game_dir().display()));
     report.push_str("\r\n[状态]\r\n");
     report.push_str(&format!("项目：{}\r\n", state.project_id));
     let workdir = if state.working_directory.eq_ignore_ascii_case("game") {
-        paths.game_dir(&project.id)
+        paths.game_dir()
     } else {
         paths.runtime_dir(&project.id)
     };
@@ -67,7 +64,7 @@ pub fn build_report(
             .map(|path| path.display().to_string())
             .unwrap_or_else(|| "未找到".into())
     ));
-    let game = find_game_exe(project, paths);
+    let game = find_game_exe(paths);
     report.push_str(&format!(
         "游戏本体：{}\r\n",
         game.as_ref()

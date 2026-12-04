@@ -325,6 +325,11 @@ fn null_hwnd() -> HWND {
 }
 
 fn initial_scale() -> f32 {
+    if let Ok(value) = std::env::var("VIPORT_UI_SCALE") {
+        if let Ok(scale) = value.trim().parse::<f32>() {
+            return scale.clamp(0.8, 4.0);
+        }
+    }
     unsafe {
         let dpi = GetDpiForSystem();
         let mut scale = if dpi >= 72 { dpi as f32 / 96.0 } else { 1.0 };
@@ -931,10 +936,10 @@ impl App {
         if launch::find_runtime(&self.project, &self.paths).is_none() {
             status.push("运行库未找到");
         }
-        if launch::find_game_exe(&self.project, &self.paths).is_none() {
+        if launch::find_game_exe(&self.paths).is_none() {
             status.push("游戏本体未找到");
         }
-        if !self.paths.game_dir(&self.project.id).is_dir() {
+        if !self.paths.game_dir().is_dir() {
             status.push("游戏目录不存在");
         }
         if status.is_empty() {
@@ -1164,14 +1169,17 @@ impl App {
                 format!("{}\u{FF08}未找到\u{FF09}", runtime_dir.join(name).display())
             });
         let runtime_dir_text = runtime_dir.display().to_string();
-        let game_dir_text = self.paths.game_dir(&self.project.id).display().to_string();
-        let game_exe_text = launch::find_game_exe(&self.project, &self.paths)
+        let game_exe_text = launch::find_game_exe(&self.paths)
             .map(|path| path.display().to_string())
-            .unwrap_or_else(|| "未检测到（把游戏放进 games\\<项目ID>）".into());
+            .unwrap_or_else(|| {
+                format!(
+                    "{}\u{FF08}未找到\u{FF09}",
+                    self.paths.game_dir().join(launch::GAME_EXE_NAME).display()
+                )
+            });
         for (text, y, value) in [
             ("运行库", 186, runtime_text),
-            ("游戏目录", 220, game_dir_text),
-            ("游戏本体", 254, game_exe_text),
+            ("游戏本体", 220, game_exe_text),
         ] {
             let label = widgets::label(
                 self.hwnd, self.instance, text, 40, y, 90, 20, self.fonts.ui,
@@ -1185,7 +1193,7 @@ impl App {
         let note = widgets::label(
             self.hwnd,
             self.instance,
-            "运行库放 runtime\\<项目ID>，游戏本体放 games\\<项目ID>；两个目录都按当前项目独立。",
+            "运行库按项目放 runtime\\<项目ID>；游戏本体所有项目共用 games\\game_scarlett_master.exe。",
             40,
             286,
             1080,
@@ -1751,15 +1759,15 @@ impl App {
             ("数据目录", self.paths.data.display().to_string(), 208),
             ("日志目录", self.paths.log.display().to_string(), 240),
             ("运行库根目录", self.paths.runtime.display().to_string(), 272),
-            ("游戏根目录", self.paths.games.display().to_string(), 304),
+            ("游戏目录", self.paths.games.display().to_string(), 304),
             (
                 "当前运行库",
                 self.paths.runtime_dir(&self.project.id).display().to_string(),
                 336,
             ),
             (
-                "当前游戏目录",
-                self.paths.game_dir(&self.project.id).display().to_string(),
+                "当前游戏本体",
+                self.paths.game_dir().join(launch::GAME_EXE_NAME).display().to_string(),
                 368,
             ),
         ];
@@ -1783,7 +1791,7 @@ impl App {
         let note = widgets::label(
             self.hwnd,
             self.instance,
-            "每个项目独立：运行库放 runtime\\<项目ID>，游戏本体放 games\\<项目ID>。",
+            "运行库按项目放 runtime\\<项目ID>；游戏本体所有项目共用 games\\game_scarlett_master.exe。",
             40,
             400,
             1080,
@@ -2291,7 +2299,7 @@ impl App {
                 self.navigate(Page::Logs);
             }
             ID_LOGS_OPEN => {
-                let game_logs = self.paths.game_dir(&self.project.id).join("logs");
+                let game_logs = self.paths.game_dir().join("logs");
                 let dir = if game_logs.is_dir() {
                     game_logs
                 } else {
@@ -2307,7 +2315,7 @@ impl App {
         match id {
             ID_SET_DATA => open_path(self.hwnd, &self.paths.data),
             ID_SET_RUNTIME => open_path(self.hwnd, &self.paths.runtime_dir(&self.project.id)),
-            ID_SET_GAME => open_path(self.hwnd, &self.paths.game_dir(&self.project.id)),
+            ID_SET_GAME => open_path(self.hwnd, &self.paths.game_dir()),
             ID_SET_ABOUT => about_box(self.hwnd),
             _ => {}
         }
@@ -2396,7 +2404,7 @@ impl App {
 fn scan_logs(app: &App) -> Vec<PathBuf> {
     let mut files = Vec::new();
     let mut roots = vec![app.paths.log.clone()];
-    roots.push(app.paths.game_dir(&app.project.id).join("logs"));
+    roots.push(app.paths.game_dir().join("logs"));
     for root in roots {
         if let Ok(entries) = std::fs::read_dir(&root) {
             let mut found: Vec<PathBuf> = entries

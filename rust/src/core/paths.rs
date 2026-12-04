@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 /// ```text
 /// VictoryLauncher.exe
 /// runtime\<项目ID>\     每个项目独立的运行库目录（victory.exe）
-/// games\<项目ID>\       每个项目独立的游戏目录（游戏本体）
+/// games\                所有项目共用的游戏目录（game_scarlett_master.exe）
 /// VictoryLauncher.runtime\
 ///   data\               状态、缓存、更新包
 ///   log\                启动器日志
@@ -70,9 +70,9 @@ impl Paths {
         self.runtime.join(project_id)
     }
 
-    /// 当前项目的游戏目录：games\<项目ID>。
-    pub fn game_dir(&self, project_id: &str) -> PathBuf {
-        self.games.join(project_id)
+    /// 所有项目共用的游戏目录：games。
+    pub fn game_dir(&self) -> PathBuf {
+        self.games.clone()
     }
 
     pub fn support_file(&self, stamp: &str) -> PathBuf {
@@ -94,10 +94,7 @@ mod tests {
             paths.runtime_dir("victory-nvidia"),
             base.join("runtime").join("victory-nvidia")
         );
-        assert_eq!(
-            paths.game_dir("victory-nvidia"),
-            base.join("games").join("victory-nvidia")
-        );
+        assert_eq!(paths.game_dir(), base.join("games"));
         assert_eq!(
             paths.data,
             base.join("VictoryLauncher.runtime").join("data")
