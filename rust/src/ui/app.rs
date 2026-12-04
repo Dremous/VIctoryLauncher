@@ -23,8 +23,8 @@ use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW,
     GetClassNameW, GetClientRect, GetCursorPos, GetDlgCtrlID, GetDlgItem, GetMessageW,
-    GetSystemMetrics, GetWindow, GetWindowRect, IsChild, KillTimer, PostMessageW, PostQuitMessage,
-    RegisterClassExW, ScreenToClient, SendMessageW, SetTimer, ShowWindow, TranslateMessage,
+    GetSystemMetrics, GetWindow, GetWindowRect, IsChild, KillTimer, MessageBoxW, PostMessageW,
+    PostQuitMessage, RegisterClassExW, SendMessageW, SetTimer, ShowWindow, TranslateMessage,
     WindowFromPoint, GET_WINDOW_CMD, HMENU, MB_ICONERROR, MB_ICONINFORMATION,
     MB_OK, MESSAGEBOX_STYLE, MSG, SW_SHOW, SM_CXSCREEN, SM_CYSCREEN, SW_SHOWNORMAL,
     WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSEXW, WNDCLASS_STYLES, WS_OVERLAPPEDWINDOW,
@@ -550,9 +550,11 @@ impl App {
                 return (id, -1);
             }
             if class.eq_ignore_ascii_case("ListBox") && id == ID_PROJECT_LIST {
-                let mut local = point;
-                let _ = ScreenToClient(hit, &mut local);
-                let packed = ((local.y as i32) << 16) | (local.x as u16 as i32);
+                let mut list_rect = RECT::default();
+                let _ = GetWindowRect(hit, &mut list_rect);
+                let local_x = point.x - list_rect.left;
+                let local_y = point.y - list_rect.top;
+                let packed = (local_y << 16) | (local_x as u16 as i32);
                 let result = SendMessageW(hit, 0x01A9, WPARAM(0), LPARAM(packed as isize));
                 let row = (result.0 & 0xFFFF) as i32;
                 let inside = ((result.0 >> 16) & 0xFFFF) != 0;
