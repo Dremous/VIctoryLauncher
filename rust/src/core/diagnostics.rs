@@ -13,7 +13,7 @@ use crate::core::APP_VERSION;
 
 pub fn build_report(
     state: &State,
-    _project: &Project,
+    project: &Project,
     catalog: &Catalog,
     paths: &Paths,
     catalog_error: &str,
@@ -77,7 +77,7 @@ pub fn build_report(
 
 pub fn export_support(
     state: &State,
-    project: &Project,
+    _project: &Project,
     _catalog: &Catalog,
     paths: &Paths,
     report: &str,
