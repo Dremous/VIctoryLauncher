@@ -269,6 +269,7 @@ pub struct App {
     project: Project,
     page: Page,
     controls: Vec<HWND>,
+    field_rects: Vec<(i32, i32, i32, i32)>,
     fonts: Fonts,
     bg_brush: HBRUSH,
     card_brush: HBRUSH,
@@ -348,6 +349,7 @@ impl App {
             project,
             page,
             controls: Vec::new(),
+            field_rects: Vec::new(),
             fonts,
             bg_brush,
             card_brush,
@@ -421,10 +423,7 @@ impl App {
         multiline: bool,
         readonly: bool,
     ) -> HWND {
-        let frame = widgets::field_frame(
-            self.hwnd, self.instance, x, y, width, height, self.fonts.ui,
-        );
-        self.add(frame);
+        self.field_rects.push((x, y, width, height));
         let edit = widgets::edit_flat(
             self.hwnd,
             self.instance,
@@ -443,10 +442,7 @@ impl App {
     }
 
     fn list_panel(&mut self, x: i32, y: i32, width: i32, height: i32, id: u16) -> HWND {
-        let frame = widgets::field_frame(
-            self.hwnd, self.instance, x, y, width, height, self.fonts.ui,
-        );
-        self.add(frame);
+        self.field_rects.push((x, y, width, height));
         let list = widgets::listbox_flat(
             self.hwnd,
             self.instance,
@@ -489,6 +485,7 @@ impl App {
                 let _ = DestroyWindow(hwnd);
             }
         }
+        self.field_rects.clear();
         unsafe {
             let _ = PostMessageW(self.hwnd, WM_APP_REPAINT, WPARAM(0), LPARAM(0));
         }
@@ -953,6 +950,7 @@ impl App {
         let search = self.field(
             &search_text, 24, 148, 330, 28, ID_PROJECT_SEARCH, false, false,
         );
+        widgets::set_cue_banner(search, "搜索项目名称、ID 或简介");
         self.add(search);
         let filter = widgets::combo(
             self.hwnd, self.instance, 366, 148, 180, 180, ID_PROJECT_FILTER, self.fonts.ui,
@@ -972,7 +970,19 @@ impl App {
         );
         self.add(stats);
 
-        let list = self.list_panel(24, 190, 740, 390, ID_PROJECT_LIST);
+        for (text, x, width) in [
+            ("评分", 34, 46),
+            ("项目", 90, 224),
+            ("状态", 324, 64),
+            ("可玩", 400, 64),
+            ("适配器", 478, 270),
+        ] {
+            let header = widgets::label(
+                self.hwnd, self.instance, text, x, 198, width, 20, self.fonts.bold,
+            );
+            self.add(header);
+        }
+        let list = self.list_panel(24, 218, 740, 362, ID_PROJECT_LIST);
         self.add(list);
         self.fill_project_list();
 
@@ -1478,6 +1488,7 @@ impl App {
             let _ = GetClientRect(self.hwnd, &mut client);
             FillRect(hdc, &client, self.bg_brush);
             self.paint_cards(hdc);
+            self.paint_fields(hdc);
             self.paint_header(hdc, &client);
             self.paint_page_heading(hdc, &client);
             self.paint_footer(hdc, &client);
@@ -1527,6 +1538,20 @@ impl App {
                 widgets::px(14),
             );
         }
+        }
+    }
+
+    fn paint_fields(&self, hdc: HDC) {
+        unsafe {
+            for (x, y, width, height) in &self.field_rects {
+                let rect = windows::Win32::Foundation::RECT {
+                    left: widgets::px(*x),
+                    top: widgets::px(*y),
+                    right: widgets::px(*x + *width),
+                    bottom: widgets::px(*y + *height),
+                };
+                fill_round_rect(hdc, &rect, COLOR_FIELD, COLOR_BORDER, widgets::px(7));
+            }
         }
     }
 
@@ -2317,34 +2342,13 @@ fn draw_owner_button(lparam: LPARAM) {
     }
 }
 
-fn draw_field_frame(lparam: LPARAM) {
-    let ptr = lparam.0 as *const DRAWITEMSTRUCT;
-    if ptr.is_null() {
-        return;
-    }
-    let item = unsafe { &*ptr };
-    if item.CtlType.0 != 5 || item.CtlID != 0 {
-        return;
-    }
-    let Some(theme) = THEME_PAINT.with(|slot| slot.get()) else { return };
-    unsafe {
-        fill_round_rect(
-            item.hDC,
-            &item.rcItem,
-            theme.field as u32,
-            theme.border,
-            widgets::px(7),
-        );
-    }
-}
-
 fn draw_owner_list(lparam: LPARAM) {
     let ptr = lparam.0 as *const DRAWITEMSTRUCT;
     if ptr.is_null() {
         return;
     }
     let item = unsafe { &*ptr };
-    if item.CtlType.0 != 3 || item.CtlID != ID_PROJECT_LIST as u32 {
+    if item.CtlType.0 != 2 || item.CtlID != ID_PROJECT_LIST as u32 {
         return;
     }
     let length = unsafe {
@@ -2517,7 +2521,6 @@ unsafe extern "system" fn wnd_proc(
         return LRESULT(0);
     }
     if message == WM_DRAWITEM_MSG {
-        draw_field_frame(lparam);
         draw_owner_nav(lparam);
         draw_owner_button(lparam);
         draw_owner_list(lparam);

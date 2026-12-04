@@ -59,6 +59,21 @@ pub fn set_text(hwnd: HWND, text: &str) {
     }
 }
 
+pub fn set_cue_banner(hwnd: HWND, text: &str) {
+    if hwnd.0.is_null() {
+        return;
+    }
+    let wide = to_wide(text);
+    unsafe {
+        SendMessageW(
+            hwnd,
+            0x1501,
+            WPARAM(0),
+            LPARAM(wide.as_ptr() as isize),
+        );
+    }
+}
+
 pub fn get_text(hwnd: HWND) -> String {
     unsafe {
         let length = GetWindowTextLengthW(hwnd);
