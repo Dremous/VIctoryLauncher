@@ -45,6 +45,7 @@ use crate::core::APP_VERSION;
 use crate::ui::widgets::{self, *};
 
 const WM_APP_CATALOG: u32 = 0x8000 + 1;
+const WM_APP_CLOSE: u32 = 0x8000 + 4;
 const WM_APP_REPAINT: u32 = 0x8000 + 3;
 const WM_APP_UPDATE: u32 = 0x8000 + 2;
 const WM_CREATE_MSG: u32 = 0x0001;
@@ -1801,14 +1802,14 @@ impl App {
             }
             WM_CLOSE_MSG => {
                 unsafe {
-                    let _ = DestroyWindow(hwnd);
+                    let _ = PostMessageW(hwnd, WM_APP_CLOSE, WPARAM(0), LPARAM(0));
                 }
                 LRESULT(0)
             }
             0x0112 => {
                 if (wparam.0 & 0xFFF0) == 0xF060 {
                     unsafe {
-                        let _ = DestroyWindow(hwnd);
+                        let _ = PostMessageW(hwnd, WM_APP_CLOSE, WPARAM(0), LPARAM(0));
                     }
                     LRESULT(0)
                 } else {
@@ -3155,6 +3156,12 @@ unsafe extern "system" fn wnd_proc(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
+    if message == WM_APP_CLOSE {
+        unsafe {
+            let _ = DestroyWindow(hwnd);
+        }
+        return LRESULT(0);
+    }
     if message == WM_CREATE_MSG {
         let app = App::new(hwnd);
         APP.with(|slot| {
