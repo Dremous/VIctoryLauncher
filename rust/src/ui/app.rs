@@ -655,26 +655,26 @@ impl App {
             .map(|path| path.display().to_string())
             .unwrap_or_else(|| self.state.runtime_path.clone());
         let runtime_edit = widgets::edit(
-            self.hwnd, self.instance, &runtime_text, 40, 186, 900, 27, ID_RUNTIME_EDIT,
+            self.hwnd, self.instance, &runtime_text, 40, 194, 900, 27, ID_RUNTIME_EDIT,
             self.fonts.ui, false, false,
         );
         self.add(runtime_edit);
         let runtime_browse = widgets::button(
-            self.hwnd, self.instance, "浏览", 952, 186, 80, 27, ID_RUNTIME_BROWSE, self.fonts.ui,
+            self.hwnd, self.instance, "浏览", 952, 194, 80, 27, ID_RUNTIME_BROWSE, self.fonts.ui,
         );
         self.add(runtime_browse);
         let runtime_check = widgets::button(
-            self.hwnd, self.instance, "自动检测", 1040, 186, 96, 27, ID_RUNTIME_AUTO, self.fonts.ui,
+            self.hwnd, self.instance, "自动检测", 1040, 194, 96, 27, ID_RUNTIME_AUTO, self.fonts.ui,
         );
         self.add(runtime_check);
 
         let game_dir_edit = widgets::edit(
-            self.hwnd, self.instance, &self.state.game_dir, 40, 220, 900, 27,
+            self.hwnd, self.instance, &self.state.game_dir, 40, 228, 900, 27,
             ID_GAME_DIR_EDIT, self.fonts.ui, false, false,
         );
         self.add(game_dir_edit);
         let game_dir_browse = widgets::button(
-            self.hwnd, self.instance, "浏览", 952, 220, 80, 27, ID_GAME_DIR_BROWSE, self.fonts.ui,
+            self.hwnd, self.instance, "浏览", 952, 228, 80, 27, ID_GAME_DIR_BROWSE, self.fonts.ui,
         );
         self.add(game_dir_browse);
 
@@ -682,12 +682,12 @@ impl App {
             .map(|path| path.display().to_string())
             .unwrap_or_else(|| self.state.game_exe.clone());
         let game_exe_edit = widgets::edit(
-            self.hwnd, self.instance, &game_exe_text, 40, 254, 900, 27, ID_GAME_EXE_EDIT,
+            self.hwnd, self.instance, &game_exe_text, 40, 262, 900, 27, ID_GAME_EXE_EDIT,
             self.fonts.ui, false, false,
         );
         self.add(game_exe_edit);
         let game_exe_browse = widgets::button(
-            self.hwnd, self.instance, "浏览", 952, 254, 80, 27, ID_GAME_EXE_BROWSE, self.fonts.ui,
+            self.hwnd, self.instance, "浏览", 952, 262, 80, 27, ID_GAME_EXE_BROWSE, self.fonts.ui,
         );
         self.add(game_exe_browse);
 
@@ -769,7 +769,7 @@ impl App {
             .map(|(line, _)| line)
             .unwrap_or_else(|error| format!("⚠ {error}"));
         let preview_edit = widgets::edit(
-            self.hwnd, self.instance, &preview, 40, 538, 1010, 48, ID_PREVIEW_EDIT,
+            self.hwnd, self.instance, &preview, 40, 542, 1010, 46, ID_PREVIEW_EDIT,
             self.fonts.mono, true, true,
         );
         self.add(preview_edit);

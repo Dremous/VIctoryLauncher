@@ -123,7 +123,7 @@ pub fn label(
         x,
         y,
         width,
-        height,
+        if height == 20 { 18 } else { height },
         0,
         font,
     )
