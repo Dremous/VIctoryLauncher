@@ -799,8 +799,9 @@ impl App {
         );
         self.add(runtime_check);
 
+        let game_dir_text = self.state.game_dir.clone();
         let game_dir_edit = self.field(
-            &self.state.game_dir, 136, 220, 800, 27, ID_GAME_DIR_EDIT, false, false,
+            &game_dir_text, 136, 220, 800, 27, ID_GAME_DIR_EDIT, false, false,
         );
         self.add(game_dir_edit);
         let game_dir_browse = widgets::button(
@@ -830,8 +831,9 @@ impl App {
             40, 350, 760, 20, self.fonts.ui,
         );
         self.add(template_label);
+        let template_text = self.state.arguments_template.clone();
         let template_edit = self.field_mono(
-            &self.state.arguments_template, 40, 370, 880, 27, ID_TEMPLATE_EDIT, false, false,
+            &template_text, 40, 370, 880, 27, ID_TEMPLATE_EDIT, false, false,
         );
         self.add(template_edit);
         let template_reset = widgets::button(
@@ -845,8 +847,9 @@ impl App {
             40, 406, 700, 20, self.fonts.ui,
         );
         self.add(extra_label);
+        let extra_text = self.state.extra_args.clone();
         let extra_edit = self.field_mono(
-            &self.state.extra_args, 40, 426, 1010, 27, ID_EXTRA_ARGS_EDIT, false, false,
+            &extra_text, 40, 426, 1010, 27, ID_EXTRA_ARGS_EDIT, false, false,
         );
         self.add(extra_edit);
 
@@ -945,8 +948,9 @@ impl App {
         );
         self.add(subtitle);
 
+        let search_text = self.search.clone();
         let search = self.field(
-            &self.search, 24, 148, 330, 28, ID_PROJECT_SEARCH, false, false,
+            &search_text, 24, 148, 330, 28, ID_PROJECT_SEARCH, false, false,
         );
         self.add(search);
         let filter = widgets::combo(
@@ -1358,8 +1362,9 @@ impl App {
             self.add(label);
         }
 
+        let runtime_text = self.state.runtime_path.clone();
         let runtime = self.field(
-            &self.state.runtime_path, 40, 180, 920, 28, ID_SET_RUNTIME, false, false,
+            &runtime_text, 40, 180, 920, 28, ID_SET_RUNTIME, false, false,
         );
         self.add(runtime);
         let runtime_browse = widgets::button(
@@ -1368,8 +1373,9 @@ impl App {
         );
         self.add(runtime_browse);
 
+        let game_dir_text = self.state.game_dir.clone();
         let game_dir = self.field(
-            &self.state.game_dir, 40, 228, 920, 28, ID_SET_GAME_DIR, false, false,
+            &game_dir_text, 40, 228, 920, 28, ID_SET_GAME_DIR, false, false,
         );
         self.add(game_dir);
         let game_dir_browse = widgets::button(
@@ -1378,8 +1384,9 @@ impl App {
         );
         self.add(game_dir_browse);
 
+        let game_exe_text = self.state.game_exe.clone();
         let game_exe = self.field(
-            &self.state.game_exe, 40, 276, 920, 28, ID_SET_GAME_EXE, false, false,
+            &game_exe_text, 40, 276, 920, 28, ID_SET_GAME_EXE, false, false,
         );
         self.add(game_exe);
         let game_exe_browse = widgets::button(
@@ -1478,6 +1485,7 @@ impl App {
     }
 
     fn paint_cards(&self, hdc: HDC) {
+        unsafe {
         let cards: &[(i32, i32, i32, i32)] = match self.page {
             Page::Launch => &[(24, 140, 1132, 170), (24, 326, 1132, 270)],
             Page::Projects => &[(22, 188, 744, 394), (778, 188, 380, 394)],
@@ -1513,6 +1521,7 @@ impl App {
                 COLOR_BORDER,
                 widgets::px(14),
             );
+        }
         }
     }
 
@@ -2220,7 +2229,7 @@ fn draw_owner_nav(lparam: LPARAM) {
         return;
     }
     let item = unsafe { &*ptr };
-    if item.CtlType != 4 {
+    if item.CtlType.0 != 4 {
         return;
     }
     let id = item.CtlID as u16;
@@ -2264,7 +2273,7 @@ fn draw_owner_button(lparam: LPARAM) {
         return;
     }
     let item = unsafe { &*ptr };
-    if item.CtlType != 4 {
+    if item.CtlType.0 != 4 {
         return;
     }
     let id = item.CtlID as u16;
@@ -2275,9 +2284,9 @@ fn draw_owner_button(lparam: LPARAM) {
         id,
         ID_LAUNCH_BUTTON | ID_SET_SAVE | ID_UPDATE_INSTALL | ID_PROJECT_SELECT | ID_DIAG_EXPORT
     );
-    let disabled = item.itemState & 0x0004 != 0;
-    let selected = item.itemState & 0x0001 != 0;
-    let focus = item.itemState & 0x0010 != 0;
+    let disabled = item.itemState.0 & 0x0004 != 0;
+    let selected = item.itemState.0 & 0x0001 != 0;
+    let focus = item.itemState.0 & 0x0010 != 0;
     let (fill, border, text) = if disabled {
         (COLOR_ROW_ALT, COLOR_BORDER, COLOR_MUTED)
     } else if primary {
@@ -2309,7 +2318,7 @@ fn draw_field_frame(lparam: LPARAM) {
         return;
     }
     let item = unsafe { &*ptr };
-    if item.CtlType != 5 || item.CtlID != 0 {
+    if item.CtlType.0 != 5 || item.CtlID != 0 {
         return;
     }
     let Some(theme) = THEME_PAINT.with(|slot| slot.get()) else { return };
@@ -2330,7 +2339,7 @@ fn draw_owner_list(lparam: LPARAM) {
         return;
     }
     let item = unsafe { &*ptr };
-    if item.CtlType != 3 || item.CtlID != ID_PROJECT_LIST as u32 {
+    if item.CtlType.0 != 3 || item.CtlID != ID_PROJECT_LIST as u32 {
         return;
     }
     let length = unsafe {
@@ -2359,7 +2368,7 @@ fn draw_owner_list(lparam: LPARAM) {
     if fields.len() < 5 {
         return;
     }
-    let selected = item.itemState & 0x0001 != 0;
+    let selected = item.itemState.0 & 0x0001 != 0;
     let theme = THEME_PAINT.with(|slot| slot.get());
     let Some(theme) = theme else { return };
     let fill = if selected {
