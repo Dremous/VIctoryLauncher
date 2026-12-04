@@ -308,10 +308,10 @@ fn initial_scale() -> f32 {
         let screen_width = GetSystemMetrics(SM_CXSCREEN) as f32;
         let screen_height = GetSystemMetrics(SM_CYSCREEN) as f32;
         if screen_width > 0.0 {
-            scale = scale.min((screen_width / 1240.0).max(1.0));
+            scale = scale.min(screen_width / 1240.0);
         }
         if screen_height > 0.0 {
-            scale = scale.min((screen_height / 900.0).max(1.0));
+            scale = scale.min(screen_height / 900.0);
         }
         scale.clamp(0.8, 4.0)
     }
@@ -2690,6 +2690,7 @@ pub fn run() {
             error_box(null_hwnd(), "启动失败", "无法注册 Win32 窗口类。");
             return;
         }
+        widgets::set_scale(initial_scale());
         let hwnd = CreateWindowExW(
             WINDOW_EX_STYLE(0),
             PCWSTR(class_name.as_ptr()),
