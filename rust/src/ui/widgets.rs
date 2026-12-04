@@ -31,7 +31,7 @@ thread_local! {
 }
 
 pub fn set_scale(scale: f32) {
-    UI_SCALE.with(|slot| slot.set(scale.clamp(1.0, 4.0)));
+    UI_SCALE.with(|slot| slot.set(scale.clamp(0.8, 4.0)));
 }
 
 pub fn scale() -> f32 {

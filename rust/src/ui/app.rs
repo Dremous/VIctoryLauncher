@@ -21,11 +21,11 @@ use windows::Win32::UI::Controls::DRAWITEMSTRUCT;
 use windows::Win32::UI::HiDpi::GetDpiForSystem;
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW,
+    AnimateWindow, CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW,
     GetClassNameW, GetClientRect, GetCursorPos, GetDlgCtrlID, GetDlgItem, GetMessageW,
     GetSystemMetrics, GetWindow, GetWindowRect, IsChild, KillTimer, MessageBoxW, PostMessageW,
     PostQuitMessage, RegisterClassExW, SendMessageW, SetTimer, ShowWindow, TranslateMessage,
-    WindowFromPoint, GET_WINDOW_CMD, HMENU, MB_ICONERROR, MB_ICONINFORMATION,
+    WindowFromPoint, AW_BLEND, GET_WINDOW_CMD, HMENU, MB_ICONERROR, MB_ICONINFORMATION,
     MB_OK, MESSAGEBOX_STYLE, MSG, SW_SHOW, SM_CXSCREEN, SM_CYSCREEN, SW_SHOWNORMAL,
     WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSEXW, WNDCLASS_STYLES, WS_OVERLAPPEDWINDOW,
 };
@@ -313,7 +313,7 @@ fn initial_scale() -> f32 {
         if screen_height > 0.0 {
             scale = scale.min((screen_height / 900.0).max(1.0));
         }
-        scale.clamp(1.0, 4.0)
+        scale.clamp(0.8, 4.0)
     }
 }
 
@@ -2711,7 +2711,9 @@ pub fn run() {
                 return;
             }
         };
-        let _ = ShowWindow(hwnd, SW_SHOW);
+        if AnimateWindow(hwnd, 220, AW_BLEND).is_err() {
+            let _ = ShowWindow(hwnd, SW_SHOW);
+        }
         let _ = UpdateWindow(hwnd);
 
         let mut message = MSG::default();
