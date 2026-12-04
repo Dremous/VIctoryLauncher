@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 
-use windows::core::PCWSTR;
+use windows::core::{PCWSTR, PWSTR};
 use windows::Win32::Foundation::{
     COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, WPARAM,
 };
@@ -20,7 +20,7 @@ use windows::Win32::UI::HiDpi::GetDpiForSystem;
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetClientRect,
-    GetDlgItem, GetMessageW, GetSystemMetrics, GetWindow, GetWindowRect,
+    GetClassNameW, GetDlgItem, GetMessageW, GetSystemMetrics, GetWindow, GetWindowRect,
     GET_WINDOW_CMD, MessageBoxW,
     PostMessageW, PostQuitMessage, RegisterClassExW, SendMessageW, ShowWindow,
     TranslateMessage, HMENU, MB_ICONERROR, MB_ICONINFORMATION, MB_OK, MESSAGEBOX_STYLE,
@@ -209,6 +209,7 @@ struct NavPaint {
 #[derive(Clone, Copy)]
 struct ThemePaint {
     bg: isize,
+    card: isize,
     field: isize,
     border: u32,
     text: u32,
@@ -270,7 +271,8 @@ pub struct App {
     project: Project,
     page: Page,
     controls: Vec<HWND>,
-    field_rects: Vec<(i32, i32, i32, i32)>,
+    field_rects: Vec<(u16, i32, i32, i32, i32)>,
+    focused_field: Option<u16>,
     fonts: Fonts,
     bg_brush: HBRUSH,
     card_brush: HBRUSH,
@@ -329,6 +331,7 @@ impl App {
         let page = Page::Launch;
         THEME_PAINT.with(|slot| slot.set(Some(ThemePaint {
             bg: bg_brush.0 as isize,
+            card: card_brush.0 as isize,
             field: field_brush.0 as isize,
             border: COLOR_BORDER,
             text: COLOR_TEXT,
@@ -351,6 +354,7 @@ impl App {
             page,
             controls: Vec::new(),
             field_rects: Vec::new(),
+            focused_field: None,
             fonts,
             bg_brush,
             card_brush,
@@ -424,7 +428,7 @@ impl App {
         multiline: bool,
         readonly: bool,
     ) -> HWND {
-        self.field_rects.push((x, y, width, height));
+        self.field_rects.push((id, x, y, width, height));
         let edit = widgets::edit_flat(
             self.hwnd,
             self.instance,
@@ -443,7 +447,7 @@ impl App {
     }
 
     fn list_panel(&mut self, x: i32, y: i32, width: i32, height: i32, id: u16) -> HWND {
-        self.field_rects.push((x, y, width, height));
+        self.field_rects.push((id, x, y, width, height));
         let list = widgets::listbox_flat(
             self.hwnd,
             self.instance,
@@ -487,6 +491,7 @@ impl App {
             }
         }
         self.field_rects.clear();
+        self.focused_field = None;
         unsafe {
             let _ = PostMessageW(self.hwnd, WM_APP_REPAINT, WPARAM(0), LPARAM(0));
         }
@@ -495,6 +500,7 @@ impl App {
     fn navigate(&mut self, page: Page) {
         self.page = page;
         set_nav_page(page);
+        CARD_RECTS.with(|slot| *slot.borrow_mut() = self.card_rects().to_vec());
         self.destroy_page();
         match page {
             Page::Launch => self.render_launch(),
@@ -1368,7 +1374,7 @@ impl App {
         );
         self.add(subtitle);
 
-        let labels = [("运行库", 160, ID_SET_RUNTIME), ("游戏目录", 208, ID_SET_GAME_DIR), ("游戏本体", 256, ID_SET_GAME_EXE)];
+        let labels = [("运行库", 172, ID_SET_RUNTIME), ("游戏目录", 220, ID_SET_GAME_DIR), ("游戏本体", 268, ID_SET_GAME_EXE)];
         for (text, y, _id) in labels {
             let label = widgets::label(self.hwnd, self.instance, text, 40, y, 100, 20, self.fonts.ui);
             self.add(label);
@@ -1376,33 +1382,33 @@ impl App {
 
         let runtime_text = self.state.runtime_path.clone();
         let runtime = self.field(
-            &runtime_text, 40, 180, 920, 28, ID_SET_RUNTIME, false, false,
+            &runtime_text, 40, 192, 920, 28, ID_SET_RUNTIME, false, false,
         );
         self.add(runtime);
         let runtime_browse = widgets::button(
-            self.hwnd, self.instance, "浏览", 972, 180, 80, 28, ID_SET_RUNTIME_BROWSE,
+            self.hwnd, self.instance, "浏览", 972, 192, 80, 28, ID_SET_RUNTIME_BROWSE,
             self.fonts.ui,
         );
         self.add(runtime_browse);
 
         let game_dir_text = self.state.game_dir.clone();
         let game_dir = self.field(
-            &game_dir_text, 40, 228, 920, 28, ID_SET_GAME_DIR, false, false,
+            &game_dir_text, 40, 240, 920, 28, ID_SET_GAME_DIR, false, false,
         );
         self.add(game_dir);
         let game_dir_browse = widgets::button(
-            self.hwnd, self.instance, "浏览", 972, 228, 80, 28, ID_SET_GAME_DIR_BROWSE,
+            self.hwnd, self.instance, "浏览", 972, 240, 80, 28, ID_SET_GAME_DIR_BROWSE,
             self.fonts.ui,
         );
         self.add(game_dir_browse);
 
         let game_exe_text = self.state.game_exe.clone();
         let game_exe = self.field(
-            &game_exe_text, 40, 276, 920, 28, ID_SET_GAME_EXE, false, false,
+            &game_exe_text, 40, 288, 920, 28, ID_SET_GAME_EXE, false, false,
         );
         self.add(game_exe);
         let game_exe_browse = widgets::button(
-            self.hwnd, self.instance, "浏览", 972, 276, 80, 28, ID_SET_GAME_EXE_BROWSE,
+            self.hwnd, self.instance, "浏览", 972, 288, 80, 28, ID_SET_GAME_EXE_BROWSE,
             self.fonts.ui,
         );
         self.add(game_exe_browse);
@@ -1414,21 +1420,21 @@ impl App {
             self.paths.base.display()
         );
         let path_label = widgets::label(
-            self.hwnd, self.instance, &paths, 40, 330, 1000, 90, self.fonts.ui,
+            self.hwnd, self.instance, &paths, 40, 336, 1000, 90, self.fonts.ui,
         );
         self.add(path_label);
 
         let save = widgets::button(
-            self.hwnd, self.instance, "保存设置", 40, 440, 120, 32, ID_SET_SAVE, self.fonts.bold,
+            self.hwnd, self.instance, "保存设置", 40, 452, 120, 32, ID_SET_SAVE, self.fonts.bold,
         );
         self.add(save);
         let data = widgets::button(
-            self.hwnd, self.instance, "打开数据目录", 174, 440, 130, 32, ID_SET_DATA,
+            self.hwnd, self.instance, "打开数据目录", 174, 452, 130, 32, ID_SET_DATA,
             self.fonts.ui,
         );
         self.add(data);
         let about = widgets::button(
-            self.hwnd, self.instance, "关于", 318, 440, 100, 32, ID_SET_ABOUT,
+            self.hwnd, self.instance, "关于", 318, 452, 100, 32, ID_SET_ABOUT,
             self.fonts.ui,
         );
         self.add(about);
@@ -1440,7 +1446,7 @@ impl App {
             &self.status,
             widgets::WS_CHILD_VISIBLE,
             40,
-            500,
+            512,
             1100,
             60,
             ID_SET_STATUS,
@@ -1504,7 +1510,7 @@ impl App {
             Page::Update => &[(24, 146, 1132, 420)],
             Page::Diagnostics => &[(24, 222, 1132, 374)],
             Page::Logs => &[(24, 222, 1132, 374)],
-            Page::Settings => &[(24, 158, 1132, 270)],
+            Page::Settings => &[(24, 158, 1132, 280)],
         }
     }
 
@@ -1544,14 +1550,19 @@ impl App {
 
     fn paint_fields(&self, hdc: HDC) {
         unsafe {
-            for (x, y, width, height) in &self.field_rects {
+            for (id, x, y, width, height) in &self.field_rects {
                 let rect = windows::Win32::Foundation::RECT {
                     left: widgets::px(*x),
                     top: widgets::px(*y),
                     right: widgets::px(*x + *width),
                     bottom: widgets::px(*y + *height),
                 };
-                fill_round_rect(hdc, &rect, COLOR_FIELD, COLOR_FIELD_BORDER, widgets::px(7));
+                let border = if self.focused_field == Some(*id) {
+                    COLOR_ACCENT
+                } else {
+                    COLOR_FIELD_BORDER
+                };
+                fill_round_rect(hdc, &rect, COLOR_FIELD, border, widgets::px(7));
             }
         }
     }
@@ -1685,6 +1696,22 @@ impl App {
 
     fn command(&mut self, id: u16, code: u16) {
         log::info(&format!("WM_COMMAND id={id} code={code}"));
+        if code == 0x0100 {
+            self.focused_field = Some(id);
+            unsafe {
+                let _ = InvalidateRect(self.hwnd, None, true);
+            }
+            return;
+        }
+        if code == 0x0200 {
+            if self.focused_field == Some(id) {
+                self.focused_field = None;
+                unsafe {
+                    let _ = InvalidateRect(self.hwnd, None, true);
+                }
+            }
+            return;
+        }
         if (ID_NAV_BASE..ID_NAV_BASE + NAV_LABELS.len() as u16).contains(&id)
             && code == 0
         {
@@ -2196,7 +2223,7 @@ pub fn run() {
         let class_brush = CreateSolidBrush(COLORREF(COLOR_BG));
         let window_class = WNDCLASSEXW {
             cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
-            style: WNDCLASS_STYLES(0x0001 | 0x0002),
+            style: WNDCLASS_STYLES(0x0001 | 0x0002 | 0x0200),
             lpfnWndProc: Some(wnd_proc),
             hInstance: instance,
             hbrBackground: class_brush,
@@ -2243,6 +2270,7 @@ thread_local! {
     static APP: RefCell<Option<App>> = RefCell::new(None);
     static NAV_PAINT: Cell<Option<NavPaint>> = Cell::new(None);
     static THEME_PAINT: Cell<Option<ThemePaint>> = Cell::new(None);
+    static CARD_RECTS: RefCell<Vec<(i32, i32, i32, i32)>> = const { RefCell::new(Vec::new()) };
 }
 
 fn set_nav_page(page: Page) {
@@ -2471,33 +2499,39 @@ fn draw_owner_list(lparam: LPARAM) {
 }
 
 fn static_background_brush(parent: HWND, child: HWND) -> HBRUSH {
-    let brush = APP.with(|slot| {
-        slot.try_borrow().ok().and_then(|app| {
-            let app = app.as_ref()?;
-            let mut child_rect = windows::Win32::Foundation::RECT::default();
-            let mut parent_rect = windows::Win32::Foundation::RECT::default();
-            let mut client_rect = windows::Win32::Foundation::RECT::default();
-            unsafe {
-                let _ = GetWindowRect(child, &mut child_rect);
-                let _ = GetWindowRect(parent, &mut parent_rect);
-                let _ = GetClientRect(parent, &mut client_rect);
-            }
-            let border_x =
-                (parent_rect.right - parent_rect.left - client_rect.right) / 2;
-            let border_y =
-                parent_rect.bottom - parent_rect.top - client_rect.bottom - border_x;
-            let x = child_rect.left - parent_rect.left - border_x;
-            let y = child_rect.top - parent_rect.top - border_y;
-            let inside = app.card_rects().iter().any(|(cx, cy, cw, ch)| {
-                x >= widgets::px(*cx)
-                    && y >= widgets::px(*cy)
-                    && x < widgets::px(*cx + *cw)
-                    && y < widgets::px(*cy + *ch)
-            });
-            Some(if inside { app.card_brush } else { app.bg_brush })
+    let mut class_buffer = [0u16; 64];
+    let class_len = unsafe { GetClassNameW(child, PWSTR(class_buffer.as_mut_ptr()), 64) };
+    let class = String::from_utf16_lossy(&class_buffer[..class_len.max(0) as usize]);
+    let theme = THEME_PAINT.with(|slot| slot.get());
+    let Some(theme) = theme else {
+        return HBRUSH(std::ptr::null_mut());
+    };
+    if class.eq_ignore_ascii_case("Edit") {
+        return HBRUSH(theme.field as *mut c_void);
+    }
+
+    let mut child_rect = windows::Win32::Foundation::RECT::default();
+    let mut parent_rect = windows::Win32::Foundation::RECT::default();
+    let mut client_rect = windows::Win32::Foundation::RECT::default();
+    unsafe {
+        let _ = GetWindowRect(child, &mut child_rect);
+        let _ = GetWindowRect(parent, &mut parent_rect);
+        let _ = GetClientRect(parent, &mut client_rect);
+    }
+    let border_x = (parent_rect.right - parent_rect.left - client_rect.right) / 2;
+    let border_y = parent_rect.bottom - parent_rect.top - client_rect.bottom - border_x;
+    let x = child_rect.left - parent_rect.left - border_x;
+    let y = child_rect.top - parent_rect.top - border_y;
+    let inside = CARD_RECTS.with(|slot| {
+        slot.borrow().iter().any(|(cx, cy, cw, ch)| {
+            x >= widgets::px(*cx)
+                && y >= widgets::px(*cy)
+                && x < widgets::px(*cx + *cw)
+                && y < widgets::px(*cy + *ch)
         })
     });
-    brush.unwrap_or(HBRUSH(std::ptr::null_mut()))
+    let handle = if inside { theme.card } else { theme.bg };
+    HBRUSH(handle as *mut c_void)
 }
 
 unsafe extern "system" fn wnd_proc(
