@@ -1716,8 +1716,8 @@ impl App {
             let _ = SendMessageW(
                 text,
                 0x00B1,
-                WPARAM(usize::MAX),
-                LPARAM(usize::MAX as isize),
+                WPARAM(0xFFFF),
+                LPARAM(0xFFFF),
             );
             let _ = SendMessageW(text, 0x00B7, WPARAM(0), LPARAM(0));
         }
