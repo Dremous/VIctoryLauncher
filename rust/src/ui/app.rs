@@ -18,7 +18,7 @@ use windows::Win32::UI::Controls::DRAWITEMSTRUCT;
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetClientRect,
-    GetDlgItem, GetMessageW, GetWindow, MessageBoxW, PostMessageW, PostQuitMessage,
+    GetDlgItem, GetMessageW, GetWindow, GET_WINDOW_CMD, MessageBoxW, PostMessageW, PostQuitMessage,
     RegisterClassExW, ShowWindow, TranslateMessage,
     HMENU, MB_ICONERROR, MB_ICONINFORMATION, MB_OK, MESSAGEBOX_STYLE, MSG, SW_SHOW,
     SW_SHOWNORMAL, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSEXW, WNDCLASS_STYLES,
@@ -337,7 +337,7 @@ impl App {
 
     fn create_nav(&mut self) {
         for (index, label) in NAV_LABELS.iter().enumerate() {
-            let hwnd = widgets::control(
+            let _hwnd = widgets::control(
                 self.hwnd,
                 self.instance,
                 "BUTTON",
@@ -2003,11 +2003,13 @@ unsafe extern "system" fn wnd_proc(
         unsafe {
             let _ = windows::Win32::Graphics::Gdi::InvalidateRect(hwnd, None, true);
             let _ = UpdateWindow(hwnd);
-            let mut child = GetWindow(hwnd, GW_CHILD_WINDOW);
+            let mut child = GetWindow(hwnd, GET_WINDOW_CMD(GW_CHILD_WINDOW))
+                .unwrap_or(HWND(std::ptr::null_mut()));
             while !child.0.is_null() {
                 let _ = windows::Win32::Graphics::Gdi::InvalidateRect(child, None, true);
                 let _ = UpdateWindow(child);
-                child = GetWindow(child, GW_HWNDNEXT_WINDOW);
+                child = GetWindow(child, GET_WINDOW_CMD(GW_HWNDNEXT_WINDOW))
+                    .unwrap_or(HWND(std::ptr::null_mut()));
             }
         }
         return LRESULT(0);
