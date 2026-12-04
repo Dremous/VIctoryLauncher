@@ -25,7 +25,7 @@ use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW,
     GetClassNameW, GetClientRect, GetCursorPos, GetDlgCtrlID, GetDlgItem, GetMessageW,
-    GetSystemMetrics, GetWindowRect, IsChild, KillTimer, MessageBoxW, PostMessageW,
+    GetParent, GetSystemMetrics, GetWindowRect, IsChild, KillTimer, MessageBoxW, PostMessageW,
     PostQuitMessage, RegisterClassExW, SendMessageW, SetForegroundWindow, SetTimer, ShowWindow, TranslateMessage, WindowFromPoint, HMENU, MB_ICONERROR,
     MB_ICONINFORMATION, MB_OK, MESSAGEBOX_STYLE, MSG, SW_SHOW, SW_SHOWNORMAL, SM_CXSCREEN,
     SM_CYSCREEN, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSEXW, WNDCLASS_STYLES,
@@ -68,6 +68,19 @@ extern "system" {
     fn ShowScrollBar(hwnd: HWND, wbar: i32, bshow: i32) -> i32;
 }
 
+#[link(name = "comctl32")]
+extern "system" {
+    fn SetWindowSubclass(
+        hwnd: HWND,
+        subclass: Option<
+            unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM, usize, usize) -> LRESULT,
+        >,
+        id: usize,
+        data: usize,
+    ) -> i32;
+    fn DefSubclassProc(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT;
+}
+
 const WM_PAINT_MSG: u32 = 0x000F;
 const WM_ERASEBKGND_MSG: u32 = 0x0014;
 const WM_DRAWITEM_MSG: u32 = 0x002B;
@@ -77,6 +90,10 @@ const WM_CTLCOLOREDIT_MSG: u32 = 0x0133;
 const WM_CTLCOLORLISTBOX_MSG: u32 = 0x0134;
 const WM_CTLCOLORBTN_MSG: u32 = 0x0135;
 const WM_MOUSEWHEEL_MSG: u32 = 0x020A;
+const LB_GETCOUNT_MSG: u32 = 0x018B;
+const LB_GETTOPINDEX_MSG: u32 = 0x018E;
+const LB_SETTOPINDEX_MSG: u32 = 0x0197;
+const EM_LINESCROLL_MSG: u32 = 0x00B6;
 const WM_CLOSE_MSG: u32 = 0x0010;
 const WM_DESTROY_MSG: u32 = 0x0002;
 
@@ -791,6 +808,7 @@ impl App {
         unsafe {
             let _ = SetWindowTheme(edit, PCWSTR(empty.as_ptr()), PCWSTR(empty.as_ptr()));
         }
+        install_wheel_subclass(edit);
         self.add(edit);
         unsafe {
             SendMessageW(edit, 0x0443, WPARAM(0), LPARAM(COLOR_FIELD as isize));
@@ -813,6 +831,7 @@ impl App {
             id,
             self.fonts.ui,
         );
+        install_wheel_subclass(list);
         self.add(list);
         widgets::list_set_item_height(list, widgets::px(34));
         list
@@ -3030,6 +3049,29 @@ fn draw_owner_list(lparam: LPARAM) {
     }
 }
 
+unsafe extern "system" fn wheel_subclass(
+    hwnd: HWND,
+    message: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+    _id: usize,
+    _data: usize,
+) -> LRESULT {
+    if message == WM_MOUSEWHEEL_MSG {
+        if let Ok(parent) = GetParent(hwnd) {
+            let _ = PostMessageW(parent, WM_MOUSEWHEEL_MSG, wparam, lparam);
+            return LRESULT(0);
+        }
+    }
+    DefSubclassProc(hwnd, message, wparam, lparam)
+}
+
+fn install_wheel_subclass(hwnd: HWND) {
+    unsafe {
+        let _ = SetWindowSubclass(hwnd, Some(wheel_subclass), 1, 0);
+    }
+}
+
 fn static_background_brush(parent: HWND, child: HWND) -> HBRUSH {
     let mut class_buffer = [0u16; 64];
     let class_len = unsafe { GetClassNameW(child, &mut class_buffer) };
@@ -3182,12 +3224,25 @@ unsafe extern "system" fn wnd_proc(
         let y = ((lparam.0 as u32 >> 16) & 0xffff) as i16 as i32;
         let child = unsafe { WindowFromPoint(POINT { x, y }) };
         if !child.0.is_null() {
-            let id = unsafe { GetDlgCtrlID(child) };
-            if matches!(id as u16, ID_PROJECT_DETAIL | ID_UPDATE_NOTES | ID_DIAG_REPORT | ID_LOGS_TEXT) {
-                let delta = ((wparam.0 as u32 >> 16) & 0xffff) as i16;
-                let lines = if delta < 0 { 3 } else { -3 };
+            let id = unsafe { GetDlgCtrlID(child) } as u16;
+            let delta = ((wparam.0 as u32 >> 16) & 0xffff) as i16;
+            let lines = if delta < 0 { 3 } else { -3 };
+            if id == ID_PROJECT_LIST {
                 unsafe {
-                    SendMessageW(child, 0x00B6, WPARAM(0), LPARAM(lines as isize));
+                    let count = SendMessageW(child, LB_GETCOUNT_MSG, WPARAM(0), LPARAM(0)).0 as i32;
+                    let top = SendMessageW(child, LB_GETTOPINDEX_MSG, WPARAM(0), LPARAM(0)).0 as i32;
+                    let visible = 10;
+                    let max_top = (count - visible).max(0);
+                    let next = (top + lines).clamp(0, max_top);
+                    let _ = SendMessageW(child, LB_SETTOPINDEX_MSG, WPARAM(next as usize), LPARAM(0));
+                    let _ = InvalidateRect(hwnd, None, false);
+                }
+                return LRESULT(0);
+            }
+            if matches!(id, ID_PROJECT_DETAIL | ID_UPDATE_NOTES | ID_DIAG_REPORT | ID_LOGS_TEXT) {
+                unsafe {
+                    let _ = SendMessageW(child, EM_LINESCROLL_MSG, WPARAM(0), LPARAM(lines as isize));
+                    let _ = InvalidateRect(hwnd, None, false);
                 }
                 return LRESULT(0);
             }
