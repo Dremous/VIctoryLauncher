@@ -2,7 +2,7 @@
 
 面向 [PortWatch VI](https://portwatch-vi.xyz) 移植项目的 Rust + 原生 Win32 启动器，单文件、便携、无安装。
 
-v0.8.6 起只保留 VIctory 及其分支项目，项目页不再显示 XCL、PercyScarlett、Xbox 模拟器等非 VIctory 系项目；运行库统一使用 `victory.exe`，不再提供目录选择，所有数据、日志、运行库和游戏目录都在 exe 所在文件夹内。
+v0.8.7 起支持在启动页/设置页直接下载 VIctory-xmem 每日构建；v0.8.6 起只保留 VIctory 及其分支项目，项目页不再显示 XCL、PercyScarlett、Xbox 模拟器等非 VIctory 系项目；运行库统一使用 `victory.exe`，不再提供目录选择，所有数据、日志、运行库和游戏目录都在 exe 所在文件夹内。
 
 ## 功能
 
@@ -11,7 +11,8 @@ v0.8.6 起只保留 VIctory 及其分支项目，项目页不再显示 XCL、Per
 - **通用启动**：统一使用 `victory.exe` 和 `play "{gameExe}"`；支持 `{gameDir}`、`{gameExe}`、`{gameName}`、`{projectId}`、`{projectName}` 占位符和附加参数。
 - **启动检查**：运行库目录、共用游戏目录、运行库、游戏本体、显卡、内存、系统版本逐项检查；不再检查 F1 设置、着色器缓存或安全模式。
 - **诊断与支持包**：导出 `state.json`、`portwatch.json`、启动器日志、系统信息和检查报告。
-- **启动器自更新**：只维护启动器自身版本，不再检查或替换 `victory.exe`。
+- **启动器自更新**：只维护启动器自身版本，不会自动替换其他项目的 `victory.exe`。
+- **XMEM 运行库下载**：在启动页或设置页点击“下载 XMEM 运行库”，从 [Dremous/VIctory-xmem-build](https://github.com/Dremous/VIctory-xmem-build) 的 `nightly` 下载 `victory.exe`，按 `SHA256SUMS.txt` 校验后写入 `runtime\victory-xmem\victory.exe`。
 - **便携**：所有目录都在 exe 所在文件夹：状态和日志在 `VictoryLauncher.runtime`，运行库在 `runtime\<项目ID>`，游戏本体所有项目共用 `games\game_scarlett_master.exe`；不写 AppData 和注册表，也不需要手动指定路径。
 
 ## 数据来源
@@ -25,11 +26,23 @@ v0.8.6 起只保留 VIctory 及其分支项目，项目页不再显示 XCL、Per
 
 站点自身的 `/data/tracker.json` 受 Cloudflare 保护，不作为客户端数据源。
 
+## XMEM 每日构建
+
+`VIctory-xmem` 的运行库来自：
+
+```text
+https://github.com/Dremous/VIctory-xmem-build/releases/download/nightly/victory.exe
+https://github.com/Dremous/VIctory-xmem-build/releases/download/nightly/SHA256SUMS.txt
+```
+
+启动器下载后会先用 `SHA256SUMS.txt` 校验，再替换 `runtime\victory-xmem\victory.exe`；校验失败会删除临时文件。下载过程在后台线程执行，不影响界面。
+
 ## 内置适配器
 
 | 项目 | 运行库 | 参数模板 |
 | --- | --- | --- |
 | VIctory 及分支 | `victory.exe` | `play "{gameExe}"` |
+| VIctory-xmem | `victory.exe`（每日构建） | `play "{gameExe}"` |
 
 VIctory 系只认 `marvis`、`victory-gta6`、`victory-nvidia` 三个本体，以及 `basedOn` 含 `marvis`、`victory-gta6` 或 `victory` 的分支。只使用通用 `play` 命令，不注入任何 NVIDIA 专属开关。
 
@@ -42,7 +55,7 @@ VIctory 系只认 `marvis`、`victory-gta6`、`victory-nvidia` 三个本体，�
 - `无公开仓库` / `仓库不可用`：没有可访问的公开仓库；
 - `已归档`：上游停止维护。
 
-已下架项目仍可选择本地副本启动；启动器不内置、不下载任何游戏文件或上游运行库。
+已下架项目仍可选择本地副本启动；启动器不内置、不下载任何游戏文件。除用户主动点击 XMEM 每日构建下载外，不会自动下载上游运行库。
 
 ## 单文件与便携布局
 
@@ -52,6 +65,8 @@ VIctory 系只认 `marvis`、`victory-gta6`、`victory-nvidia` 三个本体，�
 VictoryLauncher.exe
 runtime\
   marvis\                  当前项目的运行库目录
+  victory-xmem\
+    victory.exe            可从 XMEM 每日构建下载
     victory.exe
   victory-nvidia\
     victory.exe

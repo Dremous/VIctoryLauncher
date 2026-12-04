@@ -53,6 +53,7 @@ use crate::core::log;
 use crate::core::model::{Catalog, Project};
 use crate::core::paths::Paths;
 use crate::core::portwatch;
+use crate::core::runtime::{self, RuntimeBuild};
 use crate::core::state::State;
 use crate::core::update::{self, UpdateInfo};
 use crate::core::APP_VERSION;
@@ -141,6 +142,7 @@ const ID_SAVE_BUTTON: u16 = 314;
 const ID_CHECK_BUTTON: u16 = 315;
 const ID_OPEN_DATA_BUTTON: u16 = 316;
 const ID_LAUNCH_STATUS: u16 = 317;
+const ID_RUNTIME_DOWNLOAD: u16 = 318;
 
 const ID_PROJECT_SEARCH: u16 = 400;
 const ID_PROJECT_FILTER: u16 = 401;
@@ -187,6 +189,7 @@ const ID_SET_DATA: u16 = 807;
 const ID_SET_ABOUT: u16 = 808;
 const ID_SET_RUNTIME: u16 = 811;
 const ID_SET_GAME: u16 = 812;
+const ID_SET_DOWNLOAD: u16 = 813;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
@@ -244,6 +247,7 @@ impl Default for UpdateUi {
 enum UpdateEvent {
     Checked(Result<Option<UpdateInfo>, String>),
     Installed(Result<(), String>),
+    Runtime(Result<RuntimeBuild, String>),
 }
 
 #[derive(Clone, Copy)]
@@ -388,6 +392,7 @@ pub struct App {
     update_tx: Sender<UpdateEvent>,
     update_rx: Receiver<UpdateEvent>,
     update_ui: UpdateUi,
+    runtime_downloading: bool,
     logs: Vec<PathBuf>,
     search: String,
     filter: usize,
@@ -488,6 +493,7 @@ impl App {
             update_tx,
             update_rx,
             update_ui: UpdateUi::Idle,
+            runtime_downloading: false,
             logs: Vec::new(),
             search: String::new(),
             filter: 0,
@@ -1080,11 +1086,60 @@ impl App {
                     self.status = format!("安装更新失败：{error}");
                     self.update_ui = UpdateUi::Failed(error);
                 }
+                UpdateEvent::Runtime(Ok(build)) => {
+                    self.runtime_downloading = false;
+                    self.status = format!(
+                        "XMEM 运行库已更新：nightly · {:.1} MB · SHA-256 {}",
+                        build.size as f64 / 1024.0 / 1024.0,
+                        &build.sha256[..12.min(build.sha256.len())]
+                    );
+                    log::info(&format!(
+                        "XMEM 运行库已下载：{}（{}）",
+                        build.path.display(),
+                        build.sha256
+                    ));
+                    if matches!(self.page, Page::Launch | Page::Settings) {
+                        self.reload_current_page();
+                    }
+                }
+                UpdateEvent::Runtime(Err(error)) => {
+                    self.runtime_downloading = false;
+                    log::warn(&format!("下载 XMEM 运行库失败：{error}"));
+                    self.status = format!("下载 XMEM 运行库失败：{error}");
+                    if matches!(self.page, Page::Launch | Page::Settings) {
+                        self.reload_current_page();
+                    }
+                }
             }
         }
-        if self.page == Page::Update {
+        if self.page == Page::Update && !self.runtime_downloading {
             self.navigate(Page::Update);
         }
+    }
+
+    fn reload_current_page(&mut self) {
+        self.page_ready = false;
+        self.navigate(self.page);
+    }
+
+    fn start_runtime_download(&mut self) {
+        if self.runtime_downloading {
+            return;
+        }
+        self.runtime_downloading = true;
+        self.status = "正在下载 XMEM 每日构建…".into();
+        self.reload_current_page();
+        let tx = self.update_tx.clone();
+        let paths = self.paths.clone();
+        let hwnd_raw = self.hwnd.0 as isize;
+        thread::spawn(move || {
+            let result = runtime::download_xmem_runtime(&paths);
+            let _ = tx.send(UpdateEvent::Runtime(result));
+            unsafe {
+                let hwnd = HWND(hwnd_raw as *mut c_void);
+                let _ = PostMessageW(hwnd, WM_APP_UPDATE, WPARAM(0), LPARAM(0));
+            }
+        });
     }
 
     fn start_install(&mut self, info: UpdateInfo) {
@@ -1134,7 +1189,9 @@ impl App {
             self.hwnd, self.instance, "启动", 36, 82, 600, 34, self.fonts.title,
         );
         self.add(title);
-        let subtitle = if self.project.source_only {
+        let subtitle = if self.project.id == runtime::XMEM_PROJECT_ID {
+            format!("{} · XMEM 每日构建 · Windows x86_64 · 启动页可下载运行库", self.project.name)
+        } else if self.project.source_only {
             format!("{} · 仅源码分支 · 不提供 Windows 启动", self.project.name)
         } else {
             format!(
@@ -1269,6 +1326,26 @@ impl App {
             self.fonts.ui,
         );
         self.add(data_button);
+
+        if self.project.id == runtime::XMEM_PROJECT_ID {
+            let download_button = widgets::button(
+                self.hwnd,
+                self.instance,
+                if self.runtime_downloading { "正在下载…" } else { "下载 XMEM 运行库" },
+                600,
+                552,
+                170,
+                34,
+                ID_RUNTIME_DOWNLOAD,
+                self.fonts.ui,
+            );
+            if self.runtime_downloading {
+                unsafe {
+                    let _ = EnableWindow(download_button, 0);
+                }
+            }
+            self.add(download_button);
+        }
 
         let status = widgets::control(
             self.hwnd,
@@ -1416,13 +1493,15 @@ impl App {
         let indices = self.filtered_indices();
         for index in &indices {
             let project = &self.catalog.projects[*index];
-            let score = if project.source_only {
+            let score = if project.source_only || project.id == runtime::XMEM_PROJECT_ID {
                 "—".to_string()
             } else {
                 format!("{:.1}", project.score.score)
             };
             let playable = if project.source_only {
                 "仅源码"
+            } else if project.id == runtime::XMEM_PROJECT_ID {
+                "每日构建"
             } else if project.score.playable {
                 "可玩"
             } else {
@@ -1461,6 +1540,8 @@ impl App {
         detail.push_str(&format!("状态：{}\r\n", self.project.status));
         if self.project.source_only {
             detail.push_str("评分：未评分（仅源码分支）\r\n");
+        } else if self.project.id == runtime::XMEM_PROJECT_ID {
+            detail.push_str("评分：未评分（每日构建）\r\n");
         } else {
             detail.push_str(&format!("评分：{:.1} / {}\r\n", self.project.score.score, self.project.score.reached_label));
         }
@@ -1792,6 +1873,27 @@ impl App {
             self.fonts.ui,
         );
         self.add(about);
+        let download = widgets::button(
+            self.hwnd,
+            self.instance,
+            if self.runtime_downloading { "正在下载…" } else { "下载 XMEM 运行库" },
+            580,
+            452,
+            170,
+            32,
+            ID_SET_DOWNLOAD,
+            self.fonts.ui,
+        );
+        if self.runtime_downloading {
+            unsafe {
+                let _ = EnableWindow(download, 0);
+            }
+        }
+        self.add(download);
+        let status = widgets::label(
+            self.hwnd, self.instance, &self.status, 40, 500, 1080, 40, self.fonts.ui,
+        );
+        self.add(status);
     }
 }
 
@@ -2200,6 +2302,7 @@ impl App {
                 self.refresh_checks();
             }
             ID_CHECK_BUTTON => self.refresh_checks(),
+            ID_RUNTIME_DOWNLOAD => self.start_runtime_download(),
             ID_OPEN_DATA_BUTTON => open_path(self.hwnd, &self.paths.data),
             _ => {}
         }
@@ -2288,6 +2391,7 @@ impl App {
             ID_SET_DATA => open_path(self.hwnd, &self.paths.data),
             ID_SET_RUNTIME => open_path(self.hwnd, &self.paths.runtime_dir(&self.project.id)),
             ID_SET_GAME => open_path(self.hwnd, &self.paths.game_dir()),
+            ID_SET_DOWNLOAD => self.start_runtime_download(),
             ID_SET_ABOUT => about_box(self.hwnd),
             _ => {}
         }

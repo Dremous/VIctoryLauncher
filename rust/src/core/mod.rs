@@ -5,6 +5,7 @@ pub mod log;
 pub mod model;
 pub mod paths;
 pub mod portwatch;
+pub mod runtime;
 pub mod score;
 pub mod state;
 pub mod system;

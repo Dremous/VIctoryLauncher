@@ -210,25 +210,25 @@ fn supplemental_projects() -> Vec<Project> {
         id: "victory-xmem".into(),
         name: "VIctory-xmem".into(),
         repo: "lobomfz/VIctory-xmem".into(),
-        summary: "VIctory 的 Linux + AMD 源码分支：用打过补丁的 RADV 把游戏内存直接映射到 GPU，"
+        summary: "VIctory 的 AMD 内存映射分支：用打过补丁的 RADV 把游戏内存直接映射到 GPU，"
             .to_string()
-            + "减少每帧的显存拷贝。仓库只提供源码，需要在 Linux 环境按 README 自行构建，"
-            + "Windows 启动器不能直接启动它。",
-        approach: "Linux/AMD source branch".into(),
-        target: "GTA VI (Linux/AMD)".into(),
-        tier: "source".into(),
+            + "减少每帧的显存拷贝。Dremous/VIctory-xmem-build 提供 Windows x86_64 每日构建，"
+            + "可在启动页直接下载 victory.exe。",
+        approach: "AMD GPU memory mapping; Windows nightly".into(),
+        target: "GTA VI (AMD)".into(),
+        tier: "nightly".into(),
         gpu: vec!["AMD".into()],
         highlights: vec![
-            "Linux + AMD 的 VIctory 分支".into(),
-            "使用 patched RADV 直接映射游戏内存到 GPU".into(),
-            "仓库仍在维护，只提供源码，不包含游戏文件".into(),
+            "AMD 内存映射的 VIctory 分支".into(),
+            "每日构建提供 Windows x86_64 victory.exe".into(),
+            "运行库可从启动页直接下载并校验 SHA-256".into(),
         ],
         based_on: vec!["marvis".into()],
         has_public_repo: true,
         status: "公开".into(),
-        status_detail: "仅源码，需要 Linux + AMD 环境并按仓库说明构建；Windows 下无法直接启动。".into(),
+        status_detail: "Windows 每日构建可下载；实际兼容性取决于 AMD 显卡和驱动，下载后仍需在启动页检查运行库。".into(),
         adapter: adapter_for("victory-xmem", &["marvis".into()]),
-        source_only: true,
+        source_only: false,
         ..Project::default()
     }]
 }
