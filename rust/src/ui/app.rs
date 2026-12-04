@@ -12,7 +12,7 @@ use windows::Win32::Graphics::Gdi::{
     BeginPaint, CreateFontW, CreatePen, CreateSolidBrush, DeleteObject, Ellipse, EndPaint,
     FillRect, GetTextExtentPoint32W, HBRUSH, HDC, HFONT, HGDIOBJ, InvalidateRect,
     RedrawWindow, REDRAW_WINDOW_FLAGS,
-    PAINTSTRUCT, PS_SOLID, RoundRect, SelectObject, SetBkMode, SetTextColor, TextOutW,
+    OPAQUE, PAINTSTRUCT, PS_SOLID, RoundRect, SelectObject, SetBkMode, SetTextColor, TextOutW,
     UpdateWindow, TRANSPARENT,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -497,6 +497,16 @@ impl App {
         self.field_rects.clear();
         self.focused_field = None;
         unsafe {
+            let _ = InvalidateRect(self.hwnd, None, true);
+        }
+        self.paint();
+        unsafe {
+            for index in 0..NAV_LABELS.len() {
+                if let Ok(nav) = GetDlgItem(self.hwnd, ID_NAV_BASE as i32 + index as i32) {
+                    let _ = InvalidateRect(nav, None, true);
+                    let _ = UpdateWindow(nav);
+                }
+            }
             let _ = PostMessageW(self.hwnd, WM_APP_REPAINT, WPARAM(0), LPARAM(0));
         }
     }
@@ -2590,7 +2600,7 @@ unsafe extern "system" fn wnd_proc(
         let theme = THEME_PAINT.with(|slot| slot.get());
         if let Some(theme) = theme {
             unsafe {
-                SetBkMode(hdc, TRANSPARENT);
+                SetBkMode(hdc, OPAQUE);
                 SetTextColor(hdc, COLORREF(theme.text));
             }
             if message == WM_CTLCOLORSTATIC_MSG {
@@ -2611,7 +2621,7 @@ unsafe extern "system" fn wnd_proc(
         let theme = THEME_PAINT.with(|slot| slot.get());
         if let Some(theme) = theme {
             unsafe {
-                SetBkMode(hdc, TRANSPARENT);
+                SetBkMode(hdc, OPAQUE);
                 SetTextColor(hdc, COLORREF(theme.text));
             }
             return LRESULT(theme.field);
