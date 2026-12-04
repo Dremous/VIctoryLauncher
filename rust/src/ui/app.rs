@@ -791,7 +791,7 @@ impl App {
         self.add(edit);
         unsafe {
             SendMessageW(edit, 0x0443, WPARAM(0), LPARAM(COLOR_FIELD as isize));
-            if multiline {
+            if multiline && id == ID_UPDATE_NOTES {
                 let _ = ShowScrollBar(edit, 1, 0);
             }
         }
