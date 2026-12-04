@@ -1,4 +1,4 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::ffi::c_void;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -179,6 +179,24 @@ enum UpdateEvent {
     Installed(Result<(), String>),
 }
 
+#[derive(Clone, Copy)]
+struct NavPaint {
+    page: usize,
+    title: isize,
+    bold: isize,
+    header: isize,
+    active: isize,
+    light: u32,
+    muted: u32,
+}
+
+#[derive(Clone, Copy)]
+struct ThemePaint {
+    bg: isize,
+    white: isize,
+    text: u32,
+}
+
 struct Fonts {
     ui: HFONT,
     bold: HFONT,
@@ -263,6 +281,21 @@ impl App {
         let nav_active_brush = CreateSolidBrush(COLORREF(COLOR_NAV_ACTIVE));
         let white_brush = HBRUSH(GetStockObject(WHITE_BRUSH).0);
         let catalog_error = catalog.error.clone();
+        let page = Page::Launch;
+        THEME_PAINT.with(|slot| slot.set(Some(ThemePaint {
+            bg: bg_brush.0 as isize,
+            white: white_brush.0 as isize,
+            text: COLOR_TEXT,
+        })));
+        NAV_PAINT.with(|slot| slot.set(Some(NavPaint {
+            page: page.index() as usize,
+            title: fonts.title.0 as isize,
+            bold: fonts.bold.0 as isize,
+            header: header_brush.0 as isize,
+            active: nav_active_brush.0 as isize,
+            light: COLOR_LIGHT,
+            muted: 0x00AFA594,
+        })));
 
         Self {
             hwnd,
@@ -271,7 +304,7 @@ impl App {
             state,
             catalog,
             project,
-            page: Page::Launch,
+            page,
             controls: Vec::new(),
             fonts,
             bg_brush,
@@ -328,6 +361,7 @@ impl App {
 
     fn navigate(&mut self, page: Page) {
         self.page = page;
+        set_nav_page(page);
         self.destroy_page();
         match page {
             Page::Launch => self.render_launch(),
@@ -1223,27 +1257,6 @@ impl App {
                 self.paint();
                 LRESULT(0)
             }
-            WM_ERASEBKGND_MSG => LRESULT(1),
-            WM_CTLCOLORSTATIC_MSG | WM_CTLCOLORBTN_MSG => {
-                let hdc = windows::Win32::Graphics::Gdi::HDC(wparam.0 as *mut c_void);
-                unsafe {
-                    SetBkMode(hdc, TRANSPARENT);
-                    SetTextColor(hdc, COLORREF(COLOR_TEXT));
-                }
-                LRESULT(self.bg_brush.0 as isize)
-            }
-            WM_CTLCOLOREDIT_MSG | WM_CTLCOLORLISTBOX_MSG => {
-                let hdc = windows::Win32::Graphics::Gdi::HDC(wparam.0 as *mut c_void);
-                unsafe {
-                    SetBkMode(hdc, TRANSPARENT);
-                    SetTextColor(hdc, COLORREF(COLOR_TEXT));
-                }
-                LRESULT(self.white_brush.0 as isize)
-            }
-            WM_DRAWITEM_MSG => {
-                self.draw_nav(lparam);
-                LRESULT(0)
-            }
             WM_COMMAND_MSG => {
                 let id = (wparam.0 & 0xFFFF) as u16;
                 let code = ((wparam.0 >> 16) & 0xFFFF) as u16;
@@ -1327,39 +1340,6 @@ impl App {
             draw_text(hdc, 12, client.bottom - 24, &truncate(&self.status, 160));
 
             let _ = EndPaint(self.hwnd, &paint);
-        }
-    }
-
-    fn draw_nav(&self, lparam: LPARAM) {
-        let ptr = lparam.0 as *const DRAWITEMSTRUCT;
-        if ptr.is_null() {
-            return;
-        }
-        let item = unsafe { &*ptr };
-        let id = item.CtlID as u16;
-        if !(ID_NAV_BASE..ID_NAV_BASE + NAV_LABELS.len() as u16).contains(&id) {
-            return;
-        }
-        let index = (id - ID_NAV_BASE) as usize;
-        let active = self.page.index() as usize == index;
-        unsafe {
-            let brush = if active {
-                self.nav_active_brush
-            } else {
-                self.header_brush
-            };
-            FillRect(item.hDC, &item.rcItem, brush);
-            SetBkMode(item.hDC, TRANSPARENT);
-            SelectObject(item.hDC, HGDIOBJ(self.fonts.bold.0));
-            SetTextColor(
-                item.hDC,
-                if active {
-                    COLORREF(COLOR_LIGHT)
-                } else {
-                    COLORREF(0x00AFA594)
-                },
-            );
-            draw_text_center(item.hDC, &item.rcItem, NAV_LABELS[index], self.fonts.bold);
         }
     }
 
@@ -1849,6 +1829,41 @@ pub fn run() {
 
 thread_local! {
     static APP: RefCell<Option<App>> = RefCell::new(None);
+    static NAV_PAINT: Cell<Option<NavPaint>> = Cell::new(None);
+    static THEME_PAINT: Cell<Option<ThemePaint>> = Cell::new(None);
+}
+
+fn set_nav_page(page: Page) {
+    NAV_PAINT.with(|slot| {
+        if let Some(mut nav) = slot.get() {
+            nav.page = page.index() as usize;
+            slot.set(Some(nav));
+        }
+    });
+}
+
+fn draw_owner_nav(lparam: LPARAM) {
+    let ptr = lparam.0 as *const DRAWITEMSTRUCT;
+    if ptr.is_null() {
+        return;
+    }
+    let item = unsafe { &*ptr };
+    let id = item.CtlID as u16;
+    if !(ID_NAV_BASE..ID_NAV_BASE + NAV_LABELS.len() as u16).contains(&id) {
+        return;
+    }
+    let index = (id - ID_NAV_BASE) as usize;
+    let nav = NAV_PAINT.with(|slot| slot.get());
+    let Some(nav) = nav else { return };
+    let active = nav.page == index;
+    unsafe {
+        let brush = HBRUSH((if active { nav.active } else { nav.header }) as *mut c_void);
+        FillRect(item.hDC, &item.rcItem, brush);
+        SetBkMode(item.hDC, TRANSPARENT);
+        SelectObject(item.hDC, HGDIOBJ(nav.bold as *mut c_void));
+        SetTextColor(item.hDC, COLORREF(if active { nav.light } else { nav.muted }));
+        draw_text_center(item.hDC, &item.rcItem, NAV_LABELS[index], HFONT(nav.bold as *mut c_void));
+    }
 }
 
 unsafe extern "system" fn wnd_proc(
@@ -1869,6 +1884,37 @@ unsafe extern "system" fn wnd_proc(
         });
         return LRESULT(0);
     }
+    if message == WM_DRAWITEM_MSG {
+        draw_owner_nav(lparam);
+        return LRESULT(0);
+    }
+    if message == WM_ERASEBKGND_MSG {
+        return LRESULT(1);
+    }
+    if message == WM_CTLCOLORSTATIC_MSG || message == WM_CTLCOLORBTN_MSG {
+        let hdc = windows::Win32::Graphics::Gdi::HDC(wparam.0 as *mut c_void);
+        let theme = THEME_PAINT.with(|slot| slot.get());
+        if let Some(theme) = theme {
+            unsafe {
+                SetBkMode(hdc, TRANSPARENT);
+                SetTextColor(hdc, COLORREF(theme.text));
+            }
+            return LRESULT(theme.bg);
+        }
+        return LRESULT(0);
+    }
+    if message == WM_CTLCOLOREDIT_MSG || message == WM_CTLCOLORLISTBOX_MSG {
+        let hdc = windows::Win32::Graphics::Gdi::HDC(wparam.0 as *mut c_void);
+        let theme = THEME_PAINT.with(|slot| slot.get());
+        if let Some(theme) = theme {
+            unsafe {
+                SetBkMode(hdc, TRANSPARENT);
+                SetTextColor(hdc, COLORREF(theme.text));
+            }
+            return LRESULT(theme.white);
+        }
+        return LRESULT(0);
+    }
     if message == WM_DESTROY_MSG {
         let app = APP.with(|slot| slot.borrow_mut().take());
         if let Some(app) = app {
@@ -1887,10 +1933,11 @@ unsafe extern "system" fn wnd_proc(
         return LRESULT(0);
     }
 
-    let result = APP.with(|slot| {
-        let mut slot = slot.borrow_mut();
-        slot.as_mut()
-            .map(|app| app.handle(hwnd, message, wparam, lparam))
+    let result = APP.with(|slot| match slot.try_borrow_mut() {
+        Ok(mut slot) => slot
+            .as_mut()
+            .map(|app| app.handle(hwnd, message, wparam, lparam)),
+        Err(_) => None,
     });
     match result {
         Some(result) => result,
