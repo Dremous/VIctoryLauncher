@@ -32,6 +32,11 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WS_OVERLAPPEDWINDOW,
 };
 
+#[link(name = "uxtheme")]
+extern "system" {
+    fn SetWindowTheme(hwnd: HWND, sub_app: PCWSTR, sub_id: PCWSTR) -> i32;
+}
+
 #[link(name = "dwmapi")]
 extern "system" {
     fn DwmSetWindowAttribute(
@@ -782,6 +787,10 @@ impl App {
             multiline,
             readonly,
         );
+        let empty = wide("");
+        unsafe {
+            let _ = SetWindowTheme(edit, PCWSTR(empty.as_ptr()), PCWSTR(empty.as_ptr()));
+        }
         self.add(edit);
         unsafe {
             SendMessageW(edit, 0x0443, WPARAM(0), LPARAM(COLOR_FIELD as isize));
