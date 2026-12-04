@@ -67,8 +67,8 @@ const COLOR_ACCENT_SOFT: u32 = 0x00E7F2E1;
 const COLOR_ACCENT_LIGHT: u32 = 0x00B8D9A7;
 const COLOR_TEXT: u32 = 0x002E3A30;
 const COLOR_MUTED: u32 = 0x006A766B;
-const COLOR_BORDER: u32 = 0x00DFE8DC;
-const COLOR_FIELD_BORDER: u32 = 0x00D5E2D1;
+const COLOR_BORDER: u32 = 0x00D2DFCF;
+const COLOR_FIELD_BORDER: u32 = 0x00C8D7C4;
 const COLOR_FIELD: u32 = 0x00F8FBF5;
 const COLOR_SHADOW: u32 = 0x00E6EEE2;
 const COLOR_SHADOW_DEEP: u32 = 0x00DCE7D9;
@@ -274,7 +274,7 @@ impl Fonts {
         Self {
             ui: CreateFontW(h(16), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, PCWSTR(face.as_ptr())),
             bold: CreateFontW(h(17), 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 5, 0, PCWSTR(face.as_ptr())),
-            title: CreateFontW(h(26), 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 5, 0, PCWSTR(face.as_ptr())),
+            title: CreateFontW(h(24), 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 5, 0, PCWSTR(face.as_ptr())),
             mono: CreateFontW(h(15), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, PCWSTR(mono_face.as_ptr())),
         }
     }
