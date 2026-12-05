@@ -3434,7 +3434,7 @@ unsafe extern "system" fn wnd_proc(
             return LRESULT(0);
         }
     }
-    if message == 0x0202 {
+    if message == 0x0201 {
         let x = (lparam.0 as u32 & 0xffff) as i16 as i32;
         let y = ((lparam.0 as u32 >> 16) & 0xffff) as i16 as i32;
         let hit = caption_hit(hwnd, x, y);
