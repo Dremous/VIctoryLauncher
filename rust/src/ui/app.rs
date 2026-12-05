@@ -3963,7 +3963,15 @@ unsafe extern "system" fn wnd_proc(
                 unsafe {
                     let count = SendMessageW(child, LB_GETCOUNT_MSG, WPARAM(0), LPARAM(0)).0 as i32;
                     let top = SendMessageW(child, LB_GETTOPINDEX_MSG, WPARAM(0), LPARAM(0)).0 as i32;
-                    let visible = 10;
+                    let visible = if id == ID_LAUNCH_PROJECT_LIST {
+                        let mut client = RECT::default();
+                        let _ = GetClientRect(child, &mut client);
+                        let item_height =
+                            SendMessageW(child, 0x01A1, WPARAM(0), LPARAM(0)).0 as i32;
+                        (client.bottom / item_height.max(1)).max(1)
+                    } else {
+                        10
+                    };
                     let max_top = (count - visible).max(0);
                     let next = (top + lines).clamp(0, max_top);
                     let _ = SendMessageW(child, LB_SETTOPINDEX_MSG, WPARAM(next as usize), LPARAM(0));
