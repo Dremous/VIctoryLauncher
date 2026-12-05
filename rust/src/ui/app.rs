@@ -1234,15 +1234,15 @@ impl App {
                 )
             });
         for (text, y, value) in [
-            ("运行库", 186, runtime_text),
-            ("游戏本体", 220, game_exe_text),
+            ("运行库", 194, runtime_text),
+            ("游戏本体", 228, game_exe_text),
         ] {
             let label = widgets::label(
-                self.hwnd, self.instance, text, 40, y, 90, 20, self.fonts.ui,
+                self.hwnd, self.instance, text, 40, y, 90, 26, self.fonts.ui,
             );
             self.add(label);
             let value = widgets::label(
-                self.hwnd, self.instance, &shorten_path(&value, 82), 136, y, 1000, 20, self.fonts.ui,
+                self.hwnd, self.instance, &shorten_path(&value, 118), 136, y, 1000, 26, self.fonts.ui,
             );
             self.add(value);
         }
@@ -1251,54 +1251,54 @@ impl App {
             self.instance,
             "运行库按项目放 runtime\\<项目ID>；游戏本体所有项目共用 games\\game_scarlett_master.exe。",
             40,
-            254,
+            258,
             1080,
-            20,
+            26,
             self.fonts.ui,
         );
         self.add(note);
 
         let template_label = widgets::label(
             self.hwnd, self.instance, "参数模板（占位符：{gameDir} {gameExe} {gameName} {projectId} {projectName}）",
-            40, 330, 760, 20, self.fonts.ui,
+            40, 350, 760, 26, self.fonts.ui,
         );
         self.add(template_label);
         let template_text = self.state.arguments_template.clone();
         let template_edit = self.field_mono(
-            &template_text, 40, 350, 880, 27, ID_TEMPLATE_EDIT, false, false,
+            &template_text, 40, 380, 880, 30, ID_TEMPLATE_EDIT, false, false,
         );
         self.add(template_edit);
         let template_reset = widgets::button(
-            self.hwnd, self.instance, "套用内置模板", 930, 350, 120, 27, ID_TEMPLATE_RESET,
+            self.hwnd, self.instance, "套用内置模板", 930, 380, 120, 30, ID_TEMPLATE_RESET,
             self.fonts.ui,
         );
         self.add(template_reset);
 
         let extra_label = widgets::label(
             self.hwnd, self.instance, "附加参数（额外追加，按 Windows 命令行规则拆分）",
-            40, 386, 700, 20, self.fonts.ui,
+            40, 418, 700, 26, self.fonts.ui,
         );
         self.add(extra_label);
         let extra_text = self.state.extra_args.clone();
         let extra_edit = self.field_mono(
-            &extra_text, 40, 406, 1010, 27, ID_EXTRA_ARGS_EDIT, false, false,
+            &extra_text, 40, 448, 1010, 30, ID_EXTRA_ARGS_EDIT, false, false,
         );
         self.add(extra_edit);
 
         let preview_label = widgets::label(
-            self.hwnd, self.instance, "命令预览", 40, 442, 200, 20, self.fonts.ui,
+            self.hwnd, self.instance, "命令预览", 40, 486, 200, 26, self.fonts.ui,
         );
         self.add(preview_label);
         let preview = launch::command_line(&self.state, &self.project, &self.paths)
             .map(|(line, _)| line)
             .unwrap_or_else(|error| format!("⚠ {error}"));
         let preview_edit = self.field(
-            &preview, 40, 466, 1010, 46, ID_PREVIEW_EDIT, true, true,
+            &preview, 40, 516, 1010, 46, ID_PREVIEW_EDIT, true, true,
         );
         self.add(preview_edit);
 
         let launch_button = widgets::button(
-            self.hwnd, self.instance, "启动游戏", 40, 552, 160, 34, ID_LAUNCH_BUTTON,
+            self.hwnd, self.instance, "启动游戏", 40, 570, 160, 34, ID_LAUNCH_BUTTON,
             self.fonts.bold,
         );
         if self.project.source_only {
@@ -1309,15 +1309,15 @@ impl App {
         }
         self.add(launch_button);
         let save_button = widgets::button(
-            self.hwnd, self.instance, "保存配置", 212, 552, 110, 34, ID_SAVE_BUTTON, self.fonts.ui,
+            self.hwnd, self.instance, "保存配置", 212, 570, 110, 34, ID_SAVE_BUTTON, self.fonts.ui,
         );
         self.add(save_button);
         let check_button = widgets::button(
-            self.hwnd, self.instance, "重新检查", 334, 552, 110, 34, ID_CHECK_BUTTON, self.fonts.ui,
+            self.hwnd, self.instance, "重新检查", 334, 570, 110, 34, ID_CHECK_BUTTON, self.fonts.ui,
         );
         self.add(check_button);
         let data_button = widgets::button(
-            self.hwnd, self.instance, "打开数据目录", 456, 552, 130, 34, ID_OPEN_DATA_BUTTON,
+            self.hwnd, self.instance, "打开数据目录", 456, 570, 130, 34, ID_OPEN_DATA_BUTTON,
             self.fonts.ui,
         );
         self.add(data_button);
@@ -1328,7 +1328,7 @@ impl App {
                 self.instance,
                 if self.runtime_downloading { "正在下载…" } else { "下载 XMEM 运行库" },
                 600,
-                552,
+                570,
                 170,
                 34,
                 ID_RUNTIME_DOWNLOAD,
@@ -1349,7 +1349,7 @@ impl App {
             &self.status,
             widgets::WS_CHILD_VISIBLE,
             40,
-            602,
+            620,
             1100,
             46,
             ID_LAUNCH_STATUS,
@@ -2000,7 +2000,7 @@ impl App {
 
     fn card_rects(&self) -> &'static [(i32, i32, i32, i32)] {
         match self.page {
-            Page::Launch => &[(24, 170, 1132, 126), (24, 326, 1132, 270)],
+            Page::Launch => &[(24, 170, 1132, 126), (24, 326, 1132, 286)],
             Page::Projects => &[(22, 188, 744, 394), (778, 188, 380, 394)],
             Page::Update => &[(24, 146, 1132, 420)],
             Page::Diagnostics => &[(24, 196, 1132, 440)],
