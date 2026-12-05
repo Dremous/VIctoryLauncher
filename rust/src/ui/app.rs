@@ -69,6 +69,8 @@ extern "system" {
     fn EnableWindow(hwnd: HWND, enable: i32) -> i32;
     fn ReleaseCapture() -> i32;
     fn ScreenToClient(hwnd: HWND, point: *mut POINT) -> i32;
+    fn SetWindowPos(hwnd: HWND, after: HWND, x: i32, y: i32, cx: i32, cy: i32, flags: u32) -> i32;
+    fn SystemParametersInfoW(action: u32, param: u32, pv: *mut c_void, winini: u32) -> i32;
 }
 
 #[link(name = "comctl32")]
@@ -368,6 +370,8 @@ pub struct App {
     page_reveal_active: bool,
     hover_target: u16,
     caption_hover: u8,
+    window_max: bool,
+    restore_rect: RECT,
     hover_previous: u16,
     hover_started: Instant,
     row_hover_target: i32,
@@ -470,6 +474,8 @@ impl App {
             page_reveal_active: false,
             hover_target: 0,
             caption_hover: 0,
+            window_max: false,
+            restore_rect: RECT::default(),
             hover_previous: 0,
             hover_started: Instant::now(),
             row_hover_target: -1,
@@ -3258,6 +3264,31 @@ fn static_background_brush(parent: HWND, child: HWND) -> HBRUSH {
     HBRUSH(handle as *mut c_void)
 }
 
+fn toggle_maximize(hwnd: HWND) {
+    let maximized = with_app(|app| app.window_max).unwrap_or(false);
+    let mut current = RECT::default();
+    unsafe { let _ = GetWindowRect(hwnd, &mut current); }
+    if maximized {
+        let restore = with_app(|app| app.restore_rect).unwrap_or(current);
+        unsafe {
+            let _ = SetWindowPos(hwnd, HWND::default(), restore.left, restore.top,
+                restore.right - restore.left, restore.bottom - restore.top, 0x0004);
+        }
+        with_app(|app| app.window_max = false);
+    } else {
+        let mut work = RECT::default();
+        unsafe {
+            let _ = SystemParametersInfoW(0x0030, 0, &mut work as *mut RECT as *mut c_void, 0);
+            let _ = SetWindowPos(hwnd, HWND::default(), work.left, work.top,
+                work.right - work.left, work.bottom - work.top, 0x0004);
+        }
+        with_app(|app| {
+            app.restore_rect = current;
+            app.window_max = true;
+        });
+    }
+}
+
 fn caption_hit(hwnd: HWND, x: i32, y: i32) -> u8 {
     if y < widgets::px(4) || y > widgets::px(40) {
         return 0;
@@ -3395,6 +3426,14 @@ unsafe extern "system" fn wnd_proc(
             }
         }
     }
+    if message == 0x0203 {
+        let x = (lparam.0 as u32 & 0xffff) as i16 as i32;
+        let y = ((lparam.0 as u32 >> 16) & 0xffff) as i16 as i32;
+        if caption_hit(hwnd, x, y) == 0 && y <= widgets::px(64) {
+            toggle_maximize(hwnd);
+            return LRESULT(0);
+        }
+    }
     if message == 0x0202 {
         let x = (lparam.0 as u32 & 0xffff) as i16 as i32;
         let y = ((lparam.0 as u32 >> 16) & 0xffff) as i16 as i32;
@@ -3405,10 +3444,7 @@ unsafe extern "system" fn wnd_proc(
                 return LRESULT(0);
             }
             2 => {
-                unsafe {
-                    let cmd = if IsZoomed(hwnd).as_bool() { SW_RESTORE } else { SW_MAXIMIZE };
-                    let _ = ShowWindow(hwnd, cmd);
-                }
+                toggle_maximize(hwnd);
                 return LRESULT(0);
             }
             3 => {
