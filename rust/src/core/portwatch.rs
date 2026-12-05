@@ -6,10 +6,12 @@ use std::time::Duration;
 use serde_json::Value;
 
 use crate::core::adapters::adapter_for;
-use crate::core::model::{Catalog, Project};
+use crate::core::model::{Catalog, Project, Score};
 use crate::core::score::{score, ScoreInput};
 
 const SNAPSHOT: &str = include_str!("../../assets/portwatch.json");
+const LAB_SNAPSHOT: &str = include_str!("../../assets/lab_builds.json");
+const LAB_SOURCE: &str = "https://portwatch-vi.xyz/api/lab/builds";
 const SOURCES: [(&str, &str); 2] = [
     (
         "jsDelivr",
@@ -324,6 +326,101 @@ fn supplemental_projects() -> Vec<Project> {
     }]
 }
 
+fn lab_family_id(id: &str, name: &str, repo: &str) -> bool {
+    let lower = format!("{id} {name} {repo}").to_ascii_lowercase();
+    if lower.contains("victory") || lower.contains("re-victory") {
+        return true;
+    }
+    // Builds whose repo name does not mention VIctory but whose upstream is a
+    // VIctory fork. Keep the list explicit so unrelated compatibility layers
+    // never leak into the Victory-only project library.
+    matches!(
+        id,
+        "nvictory"
+            | "revictory"
+            | "revictory-rdna3"
+            | "kilo-nvidia"
+            | "darner"
+            | "linkoarts-build"
+            | "hitman-v7"
+            | "northstar"
+            | "vktory"
+            | "valhalla-xmem"
+    )
+}
+
+pub fn parse_lab_builds(json: &str) -> Vec<Project> {
+    let root: Value = match serde_json::from_str(json) {
+        Ok(value) => value,
+        Err(_) => return Vec::new(),
+    };
+    let Some(builds) = root.get("builds").and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    builds
+        .iter()
+        .filter_map(|build| {
+            let id = str_value(build.get("id"));
+            let name = str_value(build.get("name"));
+            let repo = str_value(build.get("repo"));
+            if id.trim().is_empty() || !lab_family_id(&id, &name, &repo) {
+                return None;
+            }
+            if str_value(build.get("status")) != "testing" {
+                return None;
+            }
+            let testers = number_value(build.get("testers")) as i64;
+            let endorsements = number_value(build.get("endorse_points")) as i64;
+            let has_repo = !repo.trim().is_empty();
+            Some(Project {
+                id,
+                name: if name.trim().is_empty() {
+                    repo.clone()
+                } else {
+                    name
+                },
+                repo: repo.clone(),
+                summary: "PortWatch Lab 中已开放测试的 VIctory 系构建。".into(),
+                approach: "PortWatch Lab 社区构建".into(),
+                target: "GTA VI (Xbox Series)".into(),
+                tier: "lab".into(),
+                highlights: vec![
+                    "PortWatch Lab 已开放测试".into(),
+                    format!("{testers} 位测试者 · {endorsements} 个背书点"),
+                ],
+                status: if has_repo { "公开" } else { "无公开仓库" }.into(),
+                status_detail: if has_repo {
+                    "PortWatch Lab 已开放测试；可下载仓库公开的 Release 作为运行库。".into()
+                } else {
+                    "PortWatch Lab 已开放测试，但作者没有提供公开代码仓库。".into()
+                },
+                score: Score {
+                    score: 0.0,
+                    reached_key: "lab".into(),
+                    reached_label: "PortWatch Lab 开放测试".into(),
+                    playable: true,
+                },
+                adapter: adapter_for(&id, &["victory".into()]),
+                has_public_repo: has_repo,
+                source_only: !has_repo,
+                ..Project::default()
+            })
+        })
+        .collect()
+}
+
+fn merge_lab_projects(catalog: &mut Catalog, json: &str) {
+    for project in parse_lab_builds(json) {
+        let exists = catalog.projects.iter().any(|item| {
+            item.id.eq_ignore_ascii_case(&project.id)
+                || (!project.repo.is_empty() && item.repo.eq_ignore_ascii_case(&project.repo))
+        });
+        if !exists {
+            catalog.projects.push(project);
+        }
+    }
+}
+
 pub fn parse_catalog(json: &str, source: &str) -> Catalog {
     let mut catalog = Catalog {
         source: source.into(),
@@ -383,8 +480,56 @@ pub fn parse_catalog(json: &str, source: &str) -> Catalog {
     catalog
 }
 
+fn lab_cache_path(cache_path: &Path) -> std::path::PathBuf {
+    cache_path.with_file_name("portwatch-lab.json")
+}
+
+fn read_lab_json(cache_path: &Path) -> String {
+    let path = lab_cache_path(cache_path);
+    fs::read_to_string(path).unwrap_or_else(|_| LAB_SNAPSHOT.to_string())
+}
+
+fn save_lab_json(cache_path: &Path, json: &str) {
+    let path = lab_cache_path(cache_path);
+    if let Some(parent) = path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    if let Err(error) = fs::write(&path, json) {
+        crate::core::log::warn(&format!("写入 PortWatch Lab 缓存失败：{error}"));
+    }
+}
+
+fn fetch_lab_json(agent: &ureq::Agent, cache_path: &Path) -> String {
+    match agent
+        .get(LAB_SOURCE)
+        .set("User-Agent", "VI-Port-Launcher/0.8")
+        .set("Cache-Control", "no-cache")
+        .call()
+    {
+        Ok(response) => match response.into_string() {
+            Ok(json) => {
+                if parse_lab_builds(&json).is_empty() {
+                    read_lab_json(cache_path)
+                } else {
+                    save_lab_json(cache_path, &json);
+                    json
+                }
+            }
+            Err(error) => {
+                crate::core::log::warn(&format!("读取 PortWatch Lab 数据失败：{error}"));
+                read_lab_json(cache_path)
+            }
+        },
+        Err(error) => {
+            crate::core::log::warn(&format!("请求 PortWatch Lab 数据失败：{error}"));
+            read_lab_json(cache_path)
+        }
+    }
+}
+
 pub fn load_snapshot() -> Catalog {
     let mut catalog = parse_catalog(SNAPSHOT, "内置快照");
+    merge_lab_projects(&mut catalog, LAB_SNAPSHOT);
     catalog.from_snapshot = true;
     catalog
 }
@@ -395,6 +540,7 @@ pub fn load_cache(path: &Path) -> Option<Catalog> {
     if catalog.projects.is_empty() {
         return None;
     }
+    merge_lab_projects(&mut catalog, &read_lab_json(path));
     catalog.from_cache = true;
     Some(catalog)
 }
@@ -420,8 +566,9 @@ pub fn fetch_catalog(cache_path: &Path) -> Catalog {
         {
             Ok(response) => match response.into_string() {
                 Ok(json) => {
-                    let catalog = parse_catalog(&json, source);
+                    let mut catalog = parse_catalog(&json, source);
                     if !catalog.projects.is_empty() {
+                        merge_lab_projects(&mut catalog, &fetch_lab_json(&agent, cache_path));
                         if let Err(error) = save_cache(cache_path, &json) {
                             crate::core::log::warn(&format!("写入 PortWatch 缓存失败：{error}"));
                         }
@@ -453,8 +600,19 @@ mod tests {
     #[test]
     fn bundled_snapshot_parses() {
         let catalog = load_snapshot();
-        assert_eq!(catalog.projects.len(), 30);
-        assert!(catalog.projects.iter().all(Project::is_victory_family));
+        assert!(catalog.projects.len() >= 30);
+        assert!(catalog
+            .projects
+            .iter()
+            .any(|project| project.id == "victory-rx580"));
+        assert!(catalog
+            .projects
+            .iter()
+            .any(|project| project.id == "kilo-nvidia"));
+        assert!(!catalog
+            .projects
+            .iter()
+            .any(|project| project.id == "longroad"));
         assert!(catalog
             .projects
             .iter()
