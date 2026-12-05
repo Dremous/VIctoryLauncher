@@ -437,6 +437,13 @@ impl App {
         }
         if state.arguments_template.trim().is_empty() {
             state.arguments_template = project.adapter.arguments_template.clone();
+        } else if project.id == runtime::XMEM_PROJECT_ID
+            && matches!(
+                state.arguments_template.trim(),
+                "play \"{gameExe}\"" | "play \"{gameDir}\""
+            )
+        {
+            state.arguments_template = project.adapter.arguments_template.clone();
         }
         let (catalog_tx, catalog_rx) = mpsc::channel();
         let (update_tx, update_rx) = mpsc::channel();

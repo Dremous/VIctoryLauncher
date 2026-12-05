@@ -37,8 +37,8 @@ pub fn adapter_for(project_id: &str, based_on: &[String]) -> Adapter {
             id: "victory".into(),
             label: "VIctory XMEM 每日构建".into(),
             exe_names: vec!["victory.exe".into()],
-            arguments_template: "play \"{gameExe}\"".into(),
-            note: "从 Dremous/VIctory-xmem-build 的 nightly 下载 victory.exe；这是 AMD 内存映射分支，兼容性仍取决于显卡和驱动。".into(),
+            arguments_template: "run \"{gameExe}\" --execute --console series-x".into(),
+            note: "从 Dremous/VIctory-xmem-build 的 nightly 下载 victory.exe；上游仅支持 Linux + AMD（RADV），Windows 目标需在 Wine 中运行，直接命令是 run <游戏 exe> --execute。".into(),
             known: true,
         },
         _ if is_victory_family(project_id, based_on) => Adapter {
@@ -148,6 +148,12 @@ mod tests {
         let adapter = adapter_for("victory-nvidia", &[]);
         assert!(adapter.known);
         assert_eq!(adapter.arguments_template, "play \"{gameExe}\"");
+
+        let adapter = adapter_for("victory-xmem", &[]);
+        assert_eq!(
+            adapter.arguments_template,
+            "run \"{gameExe}\" --execute --console series-x"
+        );
 
         let adapter = adapter_for("whatever", &["marvis".into()]);
         assert_eq!(adapter.id, "victory");
