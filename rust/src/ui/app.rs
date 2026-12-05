@@ -1499,6 +1499,9 @@ impl App {
             );
             widgets::list_set_item_height(menu, widgets::px(30));
             self.add(menu);
+            unsafe {
+                let _ = SetWindowPos(menu, HWND::default(), 0, 0, 0, 0, 0x0002 | 0x0001 | 0x0010);
+            }
             for project in &self.launch_projects {
                 widgets::list_add(menu, &format!("{}  ·  {}", project.name, project.id));
             }
