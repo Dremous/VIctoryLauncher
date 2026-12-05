@@ -1661,7 +1661,8 @@ impl App {
 
     fn filtered_indices(&self) -> Vec<usize> {
         let needle = self.search.trim().to_lowercase();
-        self.catalog
+        let mut indices: Vec<usize> = self
+            .catalog
             .projects
             .iter()
             .enumerate()
@@ -1679,7 +1680,30 @@ impl App {
                 matches_text && matches_filter
             })
             .map(|(index, _)| index)
-            .collect()
+            .collect();
+        indices.sort_by(|left, right| {
+            let left_project = &self.catalog.projects[*left];
+            let right_project = &self.catalog.projects[*right];
+            Self::project_rank_score(right_project)
+                .total_cmp(&Self::project_rank_score(left_project))
+                .then_with(|| {
+                    left_project
+                        .name
+                        .to_lowercase()
+                        .cmp(&right_project.name.to_lowercase())
+                })
+        });
+        indices
+    }
+
+    fn project_rank_score(project: &Project) -> f64 {
+        if project.source_only || project.tier == "candidate" {
+            return f64::NEG_INFINITY;
+        }
+        if project.id == runtime::XMEM_PROJECT_ID {
+            return project.lab_score.unwrap_or(f64::NEG_INFINITY);
+        }
+        project.score.score
     }
 
     fn fill_project_list(&mut self) {
