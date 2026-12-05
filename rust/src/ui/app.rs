@@ -1697,13 +1697,16 @@ impl App {
     }
 
     fn project_rank_score(project: &Project) -> f64 {
-        if project.source_only || project.tier == "candidate" {
-            return f64::NEG_INFINITY;
+        Self::project_score(project).unwrap_or(f64::NEG_INFINITY)
+    }
+
+    fn project_score(project: &Project) -> Option<f64> {
+        let score = project.score.score;
+        if score > 0.0 {
+            Some(score)
+        } else {
+            project.lab_score.filter(|value| *value > 0.0)
         }
-        if project.id == runtime::XMEM_PROJECT_ID {
-            return project.lab_score.unwrap_or(f64::NEG_INFINITY);
-        }
-        project.score.score
     }
 
     fn fill_project_list(&mut self) {
@@ -1717,17 +1720,9 @@ impl App {
         let indices = self.filtered_indices();
         for index in &indices {
             let project = &self.catalog.projects[*index];
-            let score = if project.source_only {
-                "—".to_string()
-            } else if project.id == runtime::XMEM_PROJECT_ID {
-                match project.lab_score {
-                    Some(score) => format!("{:.1}", score),
-                    None => "—".to_string(),
-                }
-            } else if project.tier == "candidate" {
-                "—".to_string()
-            } else {
-                format!("{:.1}", project.score.score)
+            let score = match Self::project_score(project) {
+                Some(score) => format!("{:.1}", score),
+                None => "—".to_string(),
             };
             let playable = if project.source_only {
                 "仅源码"
@@ -1961,14 +1956,19 @@ impl App {
         let mut detail = String::new();
         detail.push_str(&format!("{}\r\n{}\r\n", project.name, project.id));
         detail.push_str(&format!("状态：{}\r\n", project.status));
-        if project.source_only {
+        if let Some(score) = Self::project_score(project) {
+            detail.push_str(&format!(
+                "评分：{:.1} / {}\r\n",
+                score, project.score.reached_label
+            ));
+        } else if project.source_only {
             detail.push_str("评分：未评分（仅源码分支）\r\n");
         } else if project.id == runtime::XMEM_PROJECT_ID {
             detail.push_str("评分：未评分（每日构建）\r\n");
         } else if project.tier == "candidate" {
             detail.push_str("评分：未评分（PortWatch 候选）\r\n");
         } else {
-            detail.push_str(&format!("评分：{:.1} / {}\r\n", project.score.score, project.score.reached_label));
+            detail.push_str("评分：未评分\r\n");
         }
         if project.tier == "candidate" {
             detail.push_str("可游玩：未验证（候选）\r\n");

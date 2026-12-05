@@ -338,6 +338,16 @@ fn supplemental_projects() -> Vec<Project> {
     }]
 }
 
+fn lab_repo_override(id: &str) -> Option<&'static str> {
+    match id {
+        // PortWatch lists Darner without a repo because the GitHub copy is an
+        // unofficial mirror, but that mirror is the public build users can
+        // download.
+        "darner" => Some("tyr0nsur/Darner"),
+        _ => None,
+    }
+}
+
 fn lab_family_id(id: &str, name: &str, repo: &str) -> bool {
     let lower = format!("{id} {name} {repo}").to_ascii_lowercase();
     if lower.contains("victory") || lower.contains("re-victory") {
@@ -374,7 +384,14 @@ pub fn parse_lab_builds(json: &str) -> Vec<Project> {
         .filter_map(|build| {
             let id = str_value(build.get("id"));
             let name = str_value(build.get("name"));
-            let repo = str_value(build.get("repo"));
+            let mut repo = str_value(build.get("repo"));
+            let mut mirrored = false;
+            if repo.trim().is_empty() {
+                if let Some(mirror) = lab_repo_override(&id) {
+                    repo = mirror.to_string();
+                    mirrored = true;
+                }
+            }
             if id.trim().is_empty() || !lab_family_id(&id, &name, &repo) {
                 return None;
             }
@@ -402,7 +419,9 @@ pub fn parse_lab_builds(json: &str) -> Vec<Project> {
                     format!("{testers} 位测试者 · {endorsements} 个背书点"),
                 ],
                 status: if has_repo { "公开" } else { "无公开仓库" }.into(),
-                status_detail: if has_repo {
+                status_detail: if mirrored {
+                    "PortWatch Lab 已开放测试；使用社区公开镜像仓库的 Release 作为运行库。".into()
+                } else if has_repo {
                     "PortWatch Lab 已开放测试；可下载仓库公开的 Release 作为运行库。".into()
                 } else {
                     "PortWatch Lab 已开放测试，但作者没有提供公开代码仓库。".into()
@@ -844,6 +863,14 @@ mod tests {
         assert!(xmem.vendors.iter().any(|value| value == "AMD"));
         assert!(xmem.platforms.iter().any(|value| value == "Linux"));
         assert!(xmem.lab_score.unwrap_or_default() > 70.0);
+        let darner = catalog
+            .projects
+            .iter()
+            .find(|project| project.id == "darner")
+            .expect("darner in snapshot");
+        assert_eq!(darner.repo, "tyr0nsur/Darner");
+        assert!(!darner.source_only);
+        assert!(darner.score.score > 70.0);
         assert!(catalog
             .projects
             .iter()
@@ -935,6 +962,20 @@ mod tests {
             "summary-only fork should get the Victory adapter"
         );
         assert_eq!(project.adapter.id, "victory");
+    }
+
+    #[test]
+    fn darner_uses_public_mirror_repo() {
+        let json = r#"{
+            "builds":[
+                {"id":"darner","name":"Darner","repo":null,"status":"testing","testers":4,"endorse_points":2}
+            ]
+        }"#;
+        let builds = parse_lab_builds(json);
+        let darner = builds.iter().find(|project| project.id == "darner").unwrap();
+        assert_eq!(darner.repo, "tyr0nsur/Darner");
+        assert!(darner.has_public_repo);
+        assert!(!darner.source_only);
     }
 
     #[test]
