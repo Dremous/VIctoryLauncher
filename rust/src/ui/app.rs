@@ -25,11 +25,10 @@ use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW,
     GetClassNameW, GetClientRect, GetCursorPos, GetDlgCtrlID, GetDlgItem, GetMessageW,
-    GetParent, GetSystemMetrics, GetWindowRect, IsChild, KillTimer, MessageBoxW, PostMessageW,
-    PostQuitMessage, RegisterClassExW, SendMessageW, SetForegroundWindow, SetTimer, ShowWindow, TranslateMessage, WindowFromPoint, HMENU, MB_ICONERROR,
-    MB_ICONINFORMATION, MB_OK, MESSAGEBOX_STYLE, MSG, SW_SHOW, SW_SHOWNORMAL, SM_CXSCREEN,
+    GetParent, GetSystemMetrics, GetWindowRect, IsChild, IsZoomed, KillTimer, MessageBoxW, PostMessageW,
+    PostQuitMessage, RegisterClassExW, ReleaseCapture, SendMessageW, SetForegroundWindow, SetTimer, ShowWindow, TranslateMessage, WindowFromPoint, HMENU, MB_ICONERROR,
+    MB_ICONINFORMATION, MB_OK, MESSAGEBOX_STYLE, MSG, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SW_SHOW, SW_SHOWNORMAL, SM_CXSCREEN,
     SM_CYSCREEN, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSEXW, WNDCLASS_STYLES,
-    WS_OVERLAPPEDWINDOW,
 };
 
 #[link(name = "uxtheme")]
@@ -366,6 +365,7 @@ pub struct App {
     page_reveal_started: Instant,
     page_reveal_active: bool,
     hover_target: u16,
+    caption_hover: u8,
     hover_previous: u16,
     hover_started: Instant,
     row_hover_target: i32,
@@ -467,6 +467,7 @@ impl App {
             page_reveal_started: Instant::now(),
             page_reveal_active: false,
             hover_target: 0,
+            caption_hover: 0,
             hover_previous: 0,
             hover_started: Instant::now(),
             row_hover_target: -1,
@@ -2138,9 +2139,9 @@ impl App {
             draw_text(hdc, widgets::px(26), widgets::px(42), "PortWatch Edition");
 
             let chip = windows::Win32::Foundation::RECT {
-                left: widgets::px(1070),
+                left: client.right - widgets::px(166) - widgets::px(96),
                 top: widgets::px(18),
-                right: widgets::px(1156),
+                right: client.right - widgets::px(166),
                 bottom: widgets::px(46),
             };
             fill_round_rect(
@@ -2158,6 +2159,30 @@ impl App {
                 &format!("v{APP_VERSION}"),
                 self.fonts.mono,
             );
+
+            for (offset, glyph, hot) in [
+                (widgets::px(92), "—", 1u8),
+                (widgets::px(46), "□", 2u8),
+                (widgets::px(0), "×", 3u8),
+            ] {
+                let rect = windows::Win32::Foundation::RECT {
+                    left: client.right - offset - widgets::px(46),
+                    top: widgets::px(6),
+                    right: client.right - offset,
+                    bottom: widgets::px(40),
+                };
+                if self.caption_hover == hot {
+                    let bg = if hot == 3 {
+                        blend_color(COLOR_HEADER, 0xC42B1C, 0.82)
+                    } else {
+                        blend_color(COLOR_HEADER, 0xFFFFFF, 0.10)
+                    };
+                    fill_round_rect(hdc, &rect, bg, bg, widgets::px(9));
+                }
+                SelectObject(hdc, HGDIOBJ(self.fonts.ui.0));
+                SetTextColor(hdc, COLORREF(COLOR_LIGHT));
+                draw_text_center(hdc, &rect, glyph, self.fonts.ui);
+            }
 
             let soft_edge = windows::Win32::Foundation::RECT {
                 left: 0,
@@ -2777,7 +2802,7 @@ pub fn run() {
             WINDOW_EX_STYLE(0x0200_0000),
             PCWSTR(class_name.as_ptr()),
             PCWSTR(window_title.as_ptr()),
-            WINDOW_STYLE(WS_OVERLAPPEDWINDOW.0 | 0x0200_0000),
+            WINDOW_STYLE(0x160F_0000),
             x,
             y,
             window_w,
@@ -3249,6 +3274,25 @@ fn static_background_brush(parent: HWND, child: HWND) -> HBRUSH {
     HBRUSH(handle as *mut c_void)
 }
 
+fn caption_hit(hwnd: HWND, x: i32, y: i32) -> u8 {
+    if y < widgets::px(4) || y > widgets::px(40) {
+        return 0;
+    }
+    let mut client = RECT::default();
+    unsafe {
+        let _ = GetClientRect(hwnd, &mut client);
+    }
+    if x >= client.right - widgets::px(46) {
+        3
+    } else if x >= client.right - widgets::px(92) {
+        2
+    } else if x >= client.right - widgets::px(138) {
+        1
+    } else {
+        0
+    }
+}
+
 unsafe extern "system" fn wnd_proc(
     hwnd: HWND,
     message: u32,
@@ -3348,14 +3392,53 @@ unsafe extern "system" fn wnd_proc(
         }
         return LRESULT(0);
     }
+    if message == 0x0200 {
+        let x = (lparam.0 as u32 & 0xffff) as i16 as i32;
+        let y = ((lparam.0 as u32 >> 16) & 0xffff) as i16 as i32;
+        let hit = caption_hit(hwnd, x, y);
+        let changed = with_app(|app| {
+            if app.caption_hover != hit {
+                app.caption_hover = hit;
+                true
+            } else {
+                false
+            }
+        })
+        .unwrap_or(false);
+        if changed {
+            unsafe {
+                let _ = InvalidateRect(hwnd, None, false);
+            }
+        }
+    }
     if message == 0x0202 {
         let x = (lparam.0 as u32 & 0xffff) as i16 as i32;
         let y = ((lparam.0 as u32 >> 16) & 0xffff) as i16 as i32;
-        let mut client = RECT::default();
-        unsafe { let _ = GetClientRect(hwnd, &mut client); }
-        if x >= client.right - 46 && x <= client.right && y <= 28 {
+        let hit = caption_hit(hwnd, x, y);
+        match hit {
+            1 => {
+                unsafe { let _ = ShowWindow(hwnd, SW_MINIMIZE); }
+                return LRESULT(0);
+            }
+            2 => {
+                unsafe {
+                    let cmd = if IsZoomed(hwnd).as_bool() { SW_RESTORE } else { SW_MAXIMIZE };
+                    let _ = ShowWindow(hwnd, cmd);
+                }
+                return LRESULT(0);
+            }
+            3 => {
+                unsafe {
+                    let _ = PostMessageW(hwnd, WM_APP_CLOSE, WPARAM(0), LPARAM(0));
+                }
+                return LRESULT(0);
+            }
+            _ => {}
+        }
+        if y <= widgets::px(64) {
             unsafe {
-                let _ = PostMessageW(hwnd, WM_APP_CLOSE, WPARAM(0), LPARAM(0));
+                let _ = ReleaseCapture();
+                let _ = SendMessageW(hwnd, 0x00A1, WPARAM(2), LPARAM(0));
             }
             return LRESULT(0);
         }
