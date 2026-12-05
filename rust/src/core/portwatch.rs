@@ -236,6 +236,7 @@ fn parse_project(value: &Value) -> Option<Project> {
         score: score(input),
         adapter: adapter_for(&id, &based_on),
         source_only: false,
+        ..Project::default()
     };
     if !project.adapter.known && project.is_victory_family() {
         project.adapter = adapter_for("victory-nvidia", &[]);
