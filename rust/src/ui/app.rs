@@ -1911,7 +1911,7 @@ impl App {
                     "NVIDIA" => "NV".to_string(),
                     "AMD" => "AMD".to_string(),
                     "Intel" => "Intel".to_string(),
-                    other => other.clone(),
+                    other => other.to_string(),
                 })
                 .collect::<Vec<_>>()
                 .join("/")
@@ -1925,7 +1925,7 @@ impl App {
                 .map(|value| match value.as_str() {
                     "Windows" => "Win".to_string(),
                     "Linux" => "Lin".to_string(),
-                    other => other.clone(),
+                    other => other.to_string(),
                 })
                 .collect::<Vec<_>>()
                 .join("/")
