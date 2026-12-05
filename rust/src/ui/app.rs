@@ -148,6 +148,7 @@ const ID_OPEN_DATA_BUTTON: u16 = 316;
 const ID_LAUNCH_STATUS: u16 = 317;
 const ID_RUNTIME_DOWNLOAD: u16 = 318;
 const ID_LAUNCH_PROJECT: u16 = 305;
+const ID_LAUNCH_PROJECT_LIST: u16 = 304;
 
 const ID_PROJECT_SEARCH: u16 = 400;
 const ID_PROJECT_FILTER: u16 = 401;
@@ -372,6 +373,7 @@ pub struct App {
     project: Project,
     project_preview: Option<Project>,
     launch_projects: Vec<Project>,
+    project_menu_open: bool,
     page: Page,
     page_ready: bool,
     motion: MotionPaint,
@@ -480,6 +482,7 @@ impl App {
             project,
             project_preview: None,
             launch_projects: Vec::new(),
+            project_menu_open: false,
             page,
             page_ready: false,
             motion,
@@ -950,6 +953,9 @@ impl App {
         if page == Page::Projects {
             self.project_preview = Some(self.project.clone());
         }
+        if page != Page::Launch {
+            self.project_menu_open = false;
+        }
         self.destroy_page();
         match page {
             Page::Launch => self.render_launch(),
@@ -1306,22 +1312,22 @@ impl App {
             self.hwnd, self.instance, "当前项目", 36, 146, 90, 24, self.fonts.ui,
         );
         self.add(selector_label);
-        let selector = widgets::combo(
-            self.hwnd, self.instance, 132, 142, 560, 180, ID_LAUNCH_PROJECT, self.fonts.ui,
+        let selector_text = if let Some(project) = downloaded
+            .iter()
+            .find(|project| project.id == self.project.id)
+        {
+            format!("{}  ·  {}    ▾", project.name, project.id)
+        } else if downloaded.is_empty() {
+            "暂无已下载项目".to_string()
+        } else {
+            "选择已下载项目    ▾".to_string()
+        };
+        let selector = widgets::button(
+            self.hwnd, self.instance, &selector_text, 132, 142, 560, 30, ID_LAUNCH_PROJECT,
+            self.fonts.ui,
         );
         if downloaded.is_empty() {
-            widgets::combo_add(selector, "（暂无已下载项目）");
-            widgets::combo_select(selector, 0);
             unsafe { let _ = EnableWindow(selector, 0); }
-        } else {
-            for project in &downloaded {
-                widgets::combo_add(selector, &format!("{}  ·  {}", project.name, project.id));
-            }
-            if let Some(index) = downloaded.iter().position(|project| project.id == self.project.id) {
-                widgets::combo_select(selector, index as i32);
-            } else {
-                widgets::combo_select(selector, -1);
-            }
         }
         self.add(selector);
         let download_hint = if downloaded.is_empty() {
@@ -1480,6 +1486,27 @@ impl App {
             self.fonts.ui,
         );
         self.add(status);
+
+        if self.project_menu_open && !self.launch_projects.is_empty() {
+            let rows = self.launch_projects.len() as i32;
+            let menu_height = (rows * 32 + 6).min(196);
+            let menu = widgets::listbox_flat(
+                self.hwnd, self.instance, 132, 176, 560, menu_height, ID_LAUNCH_PROJECT_LIST,
+                self.fonts.ui,
+            );
+            widgets::list_set_item_height(menu, widgets::px(30));
+            self.add(menu);
+            for project in &self.launch_projects {
+                widgets::list_add(menu, &format!("{}  ·  {}", project.name, project.id));
+            }
+            if let Some(index) = self
+                .launch_projects
+                .iter()
+                .position(|project| project.id == self.project.id)
+            {
+                widgets::list_select(menu, index as i32);
+            }
+        }
     }
 
     fn render_projects(&mut self) {
@@ -1878,16 +1905,28 @@ impl App {
         projects
     }
 
+    fn toggle_launch_project_menu(&mut self) {
+        if self.launch_projects.is_empty() {
+            return;
+        }
+        self.project_menu_open = !self.project_menu_open;
+        self.reload_current_page();
+    }
+
     fn select_launch_project(&mut self) {
-        let combo = widgets::child(self.hwnd, ID_LAUNCH_PROJECT);
-        let index = widgets::combo_index(combo);
+        let list = widgets::child(self.hwnd, ID_LAUNCH_PROJECT_LIST);
+        let index = widgets::list_index(list);
+        self.project_menu_open = false;
         if index < 0 {
+            self.reload_current_page();
             return;
         }
         let Some(project) = self.launch_projects.get(index as usize).cloned() else {
+            self.reload_current_page();
             return;
         };
         if project.id == self.project.id {
+            self.reload_current_page();
             return;
         }
         self.sync_launch();
@@ -2614,7 +2653,8 @@ impl App {
 
     fn command_launch(&mut self, id: u16, code: u16) {
         match id {
-            ID_LAUNCH_PROJECT if code == 1 => self.select_launch_project(),
+            ID_LAUNCH_PROJECT => self.toggle_launch_project_menu(),
+            ID_LAUNCH_PROJECT_LIST if code == 1 => self.select_launch_project(),
             ID_TEMPLATE_RESET => {
                 widgets::set_text(
                     widgets::child(self.hwnd, ID_TEMPLATE_EDIT),
@@ -3430,7 +3470,71 @@ fn draw_owner_button(lparam: LPARAM) {
             right: body.right,
             bottom: body.bottom + (if selected { widgets::px(1) } else { 0 }) - (hover * 1.5) as i32,
         };
-        draw_text_center(item.hDC, &text_rect, &label, font);
+        if id == ID_LAUNCH_PROJECT {
+            let mut left_rect = text_rect;
+            left_rect.left += widgets::px(16);
+            left_rect.right -= widgets::px(32);
+            let size = text_size(item.hDC, &label);
+            unsafe {
+                draw_text(
+                    item.hDC,
+                    left_rect.left,
+                    left_rect.top + (left_rect.bottom - left_rect.top - size.cy) / 2,
+                    &label,
+                );
+            }
+        } else {
+            draw_text_center(item.hDC, &text_rect, &label, font);
+        }
+    }
+}
+
+fn draw_launch_project_menu_item(item: &DRAWITEMSTRUCT) {
+    let length = unsafe {
+        SendMessageW(
+            item.hwndItem,
+            0x018A,
+            WPARAM(item.itemID as usize),
+            LPARAM(0),
+        )
+        .0 as usize
+    };
+    if length == 0 {
+        return;
+    }
+    let mut buffer = vec![0u16; length + 1];
+    unsafe {
+        SendMessageW(
+            item.hwndItem,
+            0x0189,
+            WPARAM(item.itemID as usize),
+            LPARAM(buffer.as_mut_ptr() as isize),
+        );
+    }
+    let text = String::from_utf16_lossy(&buffer[..length]);
+    let selected = item.itemState.0 & 0x0001 != 0;
+    unsafe {
+        fill_rect_color(item.hDC, &item.rcItem, if selected { COLOR_ACCENT_SOFT } else { COLOR_FIELD });
+        SetBkMode(item.hDC, TRANSPARENT);
+        SetTextColor(item.hDC, COLORREF(if selected { COLOR_ACCENT_DARK } else { COLOR_TEXT }));
+        let font_raw = SendMessageW(item.hwndItem, 0x0031, WPARAM(0), LPARAM(0));
+        let font = HFONT(font_raw.0 as *mut c_void);
+        if !font.0.is_null() {
+            SelectObject(item.hDC, HGDIOBJ(font.0));
+        }
+        let size = text_size(item.hDC, &text);
+        let text_x = item.rcItem.left + widgets::px(14);
+        let text_y = item.rcItem.top + (item.rcItem.bottom - item.rcItem.top - size.cy) / 2;
+        draw_text(item.hDC, text_x, text_y, &text);
+        if selected {
+            let marker = windows::Win32::Foundation::RECT {
+                left: item.rcItem.left + widgets::px(6),
+                top: item.rcItem.top + widgets::px(7),
+                right: item.rcItem.left + widgets::px(9),
+                bottom: item.rcItem.bottom - widgets::px(7),
+            };
+            fill_rect_color(item.hDC, &marker, COLOR_ACCENT);
+        }
     }
 }
 
@@ -3440,7 +3544,14 @@ fn draw_owner_list(lparam: LPARAM) {
         return;
     }
     let item = unsafe { &*ptr };
-    if item.CtlType.0 != 2 || item.CtlID != ID_PROJECT_LIST as u32 {
+    if item.CtlType.0 != 2 {
+        return;
+    }
+    if item.CtlID == ID_LAUNCH_PROJECT_LIST as u32 {
+        draw_launch_project_menu_item(item);
+        return;
+    }
+    if item.CtlID != ID_PROJECT_LIST as u32 {
         return;
     }
     let length = unsafe {
@@ -3836,7 +3947,7 @@ unsafe extern "system" fn wnd_proc(
             let id = unsafe { GetDlgCtrlID(child) } as u16;
             let delta = ((wparam.0 as u32 >> 16) & 0xffff) as i16;
             let lines = if delta < 0 { 3 } else { -3 };
-            if id == ID_PROJECT_LIST {
+            if id == ID_PROJECT_LIST || id == ID_LAUNCH_PROJECT_LIST {
                 unsafe {
                     let count = SendMessageW(child, LB_GETCOUNT_MSG, WPARAM(0), LPARAM(0)).0 as i32;
                     let top = SendMessageW(child, LB_GETTOPINDEX_MSG, WPARAM(0), LPARAM(0)).0 as i32;
