@@ -68,6 +68,7 @@ extern "system" {
     fn ShowScrollBar(hwnd: HWND, wbar: i32, bshow: i32) -> i32;
     fn EnableWindow(hwnd: HWND, enable: i32) -> i32;
     fn ReleaseCapture() -> i32;
+    fn ScreenToClient(hwnd: HWND, point: *mut POINT) -> i32;
 }
 
 #[link(name = "comctl32")]
@@ -2139,6 +2140,10 @@ impl App {
             SetTextColor(hdc, COLORREF(COLOR_NAV_IDLE));
             draw_text(hdc, widgets::px(26), widgets::px(42), "PortWatch Edition");
 
+            let mut cursor = POINT::default();
+            let _ = GetCursorPos(&mut cursor);
+            let _ = ScreenToClient(self.hwnd, &mut cursor);
+            let caption_hover = caption_hit(self.hwnd, cursor.x, cursor.y);
             for (offset, glyph, hot) in [
                 (widgets::px(92), "—", 1u8),
                 (widgets::px(46), "□", 2u8),
@@ -2150,9 +2155,9 @@ impl App {
                     right: client.right - offset,
                     bottom: widgets::px(40),
                 };
-                if self.caption_hover == hot {
+                if caption_hover == hot {
                     let bg = if hot == 3 {
-                        blend_color(COLOR_HEADER, 0xC42B1C, 0.82)
+                        blend_color(COLOR_HEADER, 0x1C2BC4, 0.82)
                     } else {
                         blend_color(COLOR_HEADER, 0xFFFFFF, 0.10)
                     };
