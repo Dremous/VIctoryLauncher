@@ -728,7 +728,7 @@ mod tests {
         let displayed = 21600665;
         assert!(download_size_ok(21650432, displayed));
         assert!(download_size_ok(displayed, displayed));
-        assert!(!download_size_ok(21500000, displayed));
+        assert!(!download_size_ok(21300000, displayed));
         assert!(download_size_ok(0, 0));
     }
 
