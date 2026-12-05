@@ -1545,7 +1545,7 @@ impl App {
             self.fonts.ui,
         );
         self.add(check);
-        let action_status = widgets::label(
+        let action_status = widgets::label_with_id(
             self.hwnd,
             self.instance,
             &self.status,
@@ -1553,6 +1553,7 @@ impl App {
             628,
             744,
             24,
+            ID_PROJECT_STATUS,
             self.fonts.ui,
         );
         self.add(action_status);

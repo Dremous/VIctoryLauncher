@@ -153,6 +153,20 @@ pub fn label(
     height: i32,
     font: HFONT,
 ) -> HWND {
+    label_with_id(parent, instance, text, x, y, width, height, 0, font)
+}
+
+pub fn label_with_id(
+    parent: HWND,
+    instance: windows::Win32::Foundation::HINSTANCE,
+    text: &str,
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+    id: u16,
+    font: HFONT,
+) -> HWND {
     control(
         parent,
         instance,
@@ -163,7 +177,7 @@ pub fn label(
         y,
         width,
         height,
-        0,
+        id,
         font,
     )
 }
