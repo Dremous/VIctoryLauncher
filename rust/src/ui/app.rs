@@ -13,9 +13,9 @@ use windows::Win32::Foundation::{
 use windows::Win32::Graphics::Gdi::{
     BeginPaint, BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, CreateFontW, CreatePen,
     CreateSolidBrush, DeleteDC, DeleteObject, Ellipse, EndPaint, FillRect, GetDC, GetTextExtentPoint32W,
-    HBRUSH, HBITMAP, HDC, HFONT, HGDIOBJ, HPEN, InvalidateRect, RedrawWindow, ReleaseDC, SelectObject,
-    SetBkColor, SetBkMode, SetTextColor, TextOutW, UpdateWindow, OPAQUE, PAINTSTRUCT, PS_SOLID,
-    REDRAW_WINDOW_FLAGS, RoundRect, SRCCOPY, TRANSPARENT,
+    HBRUSH, HBITMAP, HDC, HFONT, HGDIOBJ, HPEN, InvalidateRect, LineTo, MoveToEx, RedrawWindow,
+    ReleaseDC, SelectObject, SetBkColor, SetBkMode, SetTextColor, TextOutW, UpdateWindow, OPAQUE,
+    PAINTSTRUCT, PS_SOLID, REDRAW_WINDOW_FLAGS, RoundRect, SRCCOPY, TRANSPARENT,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Controls::DRAWITEMSTRUCT;
@@ -2634,10 +2634,10 @@ impl App {
             } else {
                 0
             };
-            for (offset, glyph, hot) in [
-                (widgets::px(92), "—", 1u8),
-                (widgets::px(46), "□", 2u8),
-                (widgets::px(0), "×", 3u8),
+            for (offset, icon, hot) in [
+                (widgets::px(92), 1u8, 1u8),
+                (widgets::px(46), 2u8, 2u8),
+                (widgets::px(0), 3u8, 3u8),
             ] {
                 let rect = windows::Win32::Foundation::RECT {
                     left: client.right - offset - widgets::px(46),
@@ -2653,9 +2653,7 @@ impl App {
                     };
                     fill_round_rect(hdc, &rect, bg, bg, widgets::px(9));
                 }
-                SelectObject(hdc, HGDIOBJ(self.fonts.ui.0));
-                SetTextColor(hdc, COLORREF(COLOR_LIGHT));
-                draw_text_center(hdc, &rect, glyph, self.fonts.ui);
+                draw_caption_icon(hdc, &rect, icon);
             }
 
             let soft_edge = windows::Win32::Foundation::RECT {
@@ -3103,6 +3101,40 @@ unsafe fn draw_text_left_center(
     draw_text(hdc, rect.left, y, text);
 }
 
+unsafe fn draw_caption_icon(
+    hdc: windows::Win32::Graphics::Gdi::HDC,
+    rect: &windows::Win32::Foundation::RECT,
+    icon: u8,
+) {
+    let cx = (rect.left + rect.right) / 2;
+    let cy = (rect.top + rect.bottom) / 2;
+    let reach = widgets::px(5).max(4);
+    let thickness = widgets::px(1).max(1);
+    let pen = CreatePen(PS_SOLID, thickness, COLORREF(COLOR_LIGHT));
+    let previous = SelectObject(hdc, HGDIOBJ(pen.0));
+    match icon {
+        1 => {
+            let _ = MoveToEx(hdc, cx - reach, cy, None);
+            let _ = LineTo(hdc, cx + reach, cy);
+        }
+        2 => {
+            let _ = MoveToEx(hdc, cx - reach, cy - reach, None);
+            let _ = LineTo(hdc, cx + reach, cy - reach);
+            let _ = LineTo(hdc, cx + reach, cy + reach);
+            let _ = LineTo(hdc, cx - reach, cy + reach);
+            let _ = LineTo(hdc, cx - reach, cy - reach);
+        }
+        _ => {
+            let _ = MoveToEx(hdc, cx - reach, cy - reach, None);
+            let _ = LineTo(hdc, cx + reach, cy + reach);
+            let _ = MoveToEx(hdc, cx + reach, cy - reach, None);
+            let _ = LineTo(hdc, cx - reach, cy + reach);
+        }
+    }
+    SelectObject(hdc, previous);
+    let _ = DeleteObject(HGDIOBJ(pen.0));
+}
+
 unsafe fn cached_brush(color: u32) -> HBRUSH {
     GDI_CACHE.with(|cell| {
         let mut cache = cell.borrow_mut();
@@ -3283,6 +3315,7 @@ fn apply_dark_frame(hwnd: HWND) {
 }
 
 pub fn run() {
+    crate::core::log::install_crash_handlers();
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         let instance = GetModuleHandleW(PCWSTR(std::ptr::null()))
