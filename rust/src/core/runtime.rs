@@ -82,45 +82,125 @@ fn exe_name(project: &Project) -> String {
         .unwrap_or_else(|| "victory.exe".to_string())
 }
 
+fn release_http_error(error: ureq::Error) -> String {
+    match error {
+        ureq::Error::Status(404, _) => "该仓库没有公开的 Release。".to_string(),
+        ureq::Error::Status(451, _) => "仓库因 DMCA 已下架，无法下载。".to_string(),
+        ureq::Error::Status(code, _) => format!("读取 Release 失败（HTTP {code}）。"),
+        _ => format!("读取 Release 失败：{error}"),
+    }
+}
+
+fn release_page_get(agent: &ureq::Agent, url: &str) -> Result<String, String> {
+    agent
+        .get(url)
+        .set("User-Agent", USER_AGENT)
+        .set("Accept", "text/html")
+        .set("Cache-Control", "no-cache")
+        .call()
+        .map_err(release_http_error)?
+        .into_string()
+        .map_err(|error| format!("读取 Release 页面失败：{error}"))
+}
+
+fn tag_from_release_url(url: &str) -> Option<String> {
+    let tail = url.split("/releases/tag/").nth(1)?;
+    let tag = tail.split(['?', '#']).next().unwrap_or(tail).trim();
+    if tag.is_empty() {
+        None
+    } else {
+        Some(tag.to_string())
+    }
+}
+
+fn human_size(block: &str) -> u64 {
+    for (suffix, unit) in [
+        (" GB</span>", 1024u64 * 1024 * 1024),
+        (" MB</span>", 1024u64 * 1024),
+        (" KB</span>", 1024u64),
+        (" Bytes</span>", 1u64),
+    ] {
+        if let Some(pos) = block.rfind(suffix) {
+            let before = &block[..pos];
+            let number = before
+                .rsplit(|ch: char| !(ch.is_ascii_digit() || ch == '.'))
+                .next()
+                .unwrap_or("");
+            if let Ok(value) = number.parse::<f64>() {
+                if value > 0.0 {
+                    return (value * unit as f64) as u64;
+                }
+            }
+        }
+    }
+    0
+}
+
+fn parse_release_assets(html: &str) -> Vec<ReleaseAsset> {
+    let mut assets = Vec::new();
+    for block in html.split("<li").skip(1) {
+        let href = block
+            .split("href=\"")
+            .skip(1)
+            .filter_map(|piece| piece.split('"').next())
+            .find(|href| href.contains("/releases/download/"));
+        let Some(href) = href else { continue };
+        let marker = match href.find("/releases/download/") {
+            Some(pos) => pos,
+            None => continue,
+        };
+        let asset_path = &href[marker..];
+        let name = match asset_path.rsplit('/').next() {
+            Some(name) if !name.is_empty() => name.to_string(),
+            _ => continue,
+        };
+        if assets.iter().any(|asset: &ReleaseAsset| asset.name == name) {
+            continue;
+        }
+        let url = if href.starts_with("http") {
+            href.to_string()
+        } else {
+            format!("https://github.com{href}")
+        };
+        let digest = block.find("sha256:").and_then(|pos| {
+            let start = pos + "sha256:".len();
+            let hash = block.get(start..start + 64)?;
+            if hash.chars().all(|ch| ch.is_ascii_hexdigit()) {
+                Some(hash.to_ascii_lowercase())
+            } else {
+                None
+            }
+        });
+        let size = human_size(block);
+        assets.push(ReleaseAsset {
+            name,
+            url,
+            size,
+            digest,
+        });
+    }
+    assets
+}
+
 fn latest_release(agent: &ureq::Agent, repo: &str) -> Result<ReleaseInfo, String> {
-    let url = format!("https://api.github.com/repos/{repo}/releases/latest");
+    let url = format!("https://github.com/{repo}/releases/latest");
     let response = agent
         .get(&url)
         .set("User-Agent", USER_AGENT)
-        .set("Accept", "application/vnd.github+json")
-        .set("X-GitHub-Api-Version", "2022-11-28")
+        .set("Accept", "text/html")
+        .set("Cache-Control", "no-cache")
         .call()
-        .map_err(|error| format!("读取 Release 失败：{error}"))?;
-    let body = response
-        .into_string()
-        .map_err(|error| format!("读取 Release 内容失败：{error}"))?;
-    let value: Value =
-        serde_json::from_str(&body).map_err(|error| format!("解析 Release JSON 失败：{error}"))?;
-    let tag = value
-        .get("tag_name")
-        .and_then(Value::as_str)
-        .unwrap_or("unknown")
-        .to_string();
-    let assets = value
-        .get("assets")
-        .and_then(Value::as_array)
-        .map(|items| {
-            items
-                .iter()
-                .filter_map(|asset| {
-                    Some(ReleaseAsset {
-                        name: asset.get("name")?.as_str()?.to_string(),
-                        url: asset.get("browser_download_url")?.as_str()?.to_string(),
-                        size: asset.get("size").and_then(Value::as_u64).unwrap_or(0),
-                        digest: asset
-                            .get("digest")
-                            .and_then(Value::as_str)
-                            .map(str::to_string),
-                    })
-                })
-                .collect()
-        })
-        .unwrap_or_default();
+        .map_err(release_http_error)?;
+    let final_url = response.get_url().to_string();
+    let tag = tag_from_release_url(&final_url)
+        .ok_or_else(|| "该仓库没有公开的 Release。".to_string())?;
+    let expanded_url =
+        format!("https://github.com/{repo}/releases/expanded_assets/{tag}");
+    let html = release_page_get(agent, &expanded_url)?;
+    let assets = parse_release_assets(&html);
+    if assets.is_empty() {
+        return Err(format!("Release {tag} 中没有可下载的构建资产。"));
+    }
     Ok(ReleaseInfo { tag, assets })
 }
 
@@ -553,6 +633,38 @@ mod tests {
             Some("afbeb10ac45336bba3bee8230f5e6db8b63b3d1a835565c5e0472a557bc05d07")
         );
         assert_eq!(parse_checksum(text, "missing.exe"), None);
+    }
+
+
+    #[test]
+    fn derives_tag_from_release_redirect() {
+        assert_eq!(
+            tag_from_release_url("https://github.com/a/b/releases/tag/v0.3.1").as_deref(),
+            Some("v0.3.1")
+        );
+        assert_eq!(
+            tag_from_release_url("https://github.com/a/b/releases").as_deref(),
+            None
+        );
+    }
+
+    #[test]
+    fn parses_release_asset_html() {
+        let hash = "fb355af78abe1e5945bcd758946fbcfd476bf2f32e4986e6eef3ae04fbaa634a";
+        let html = format!(
+            r#"<li><a href="/o/r/releases/download/v1/App-win64.zip"><span>App-win64.zip</span></a>
+<span>sha256:{hash}</span><span>557 KB</span></li>
+<li><a href="/o/r/archive/refs/tags/v1.zip"><span>Source code</span></a></li>"#
+        );
+        let assets = parse_release_assets(&html);
+        assert_eq!(assets.len(), 1);
+        assert_eq!(assets[0].name, "App-win64.zip");
+        assert_eq!(assets[0].size, 557 * 1024);
+        assert_eq!(assets[0].digest.as_deref(), Some(hash));
+        assert_eq!(
+            assets[0].url,
+            "https://github.com/o/r/releases/download/v1/App-win64.zip"
+        );
     }
 
     #[test]
