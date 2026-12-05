@@ -2,7 +2,7 @@
 
 面向 [PortWatch VI](https://portwatch-vi.xyz) 移植项目的 Rust + 原生 Win32 启动器，单文件、便携、无安装。
 
-v0.8.8 起项目库同时读取 PortWatch 的 `efforts` 与 `candidates`，把所有正文、仓库或名称中明确属于 VIctory 分支的项目都收进来；只在文字里说明“不是 VIctory 分支”的项目会被排除。候选项目标注为“候选/未评分”，不伪造 PortWatch 主榜分数。v0.8.7 起支持在启动页/设置页直接下载 VIctory-xmem 每日构建；v0.8.6 起只保留 VIctory 及其分支项目，项目页不再显示 XCL、PercyScarlett、Xbox 模拟器等非 VIctory 系项目；运行库统一使用 `victory.exe`，不再提供目录选择，所有数据、日志、运行库和游戏目录都在 exe 所在文件夹内。
+v0.8.9 修复启动页分组标题（“运行库与游戏”“启动参数”）文字上缘被裁切的问题，分组标题控件高度改为足以容纳粗体字；v0.8.8 起项目库同时读取 PortWatch 的 `efforts` 与 `candidates`，把所有正文、仓库或名称中明确属于 VIctory 分支的项目都收进来；只在文字里说明“不是 VIctory 分支”的项目会被排除。候选项目标注为“候选/未评分”，不伪造 PortWatch 主榜分数。v0.8.7 起支持在启动页/设置页直接下载 VIctory-xmem 每日构建；v0.8.6 起只保留 VIctory 及其分支项目，项目页不再显示 XCL、PercyScarlett、Xbox 模拟器等非 VIctory 系项目；运行库统一使用 `victory.exe`，不再提供目录选择，所有数据、日志、运行库和游戏目录都在 exe 所在文件夹内。
 
 ## 功能
 

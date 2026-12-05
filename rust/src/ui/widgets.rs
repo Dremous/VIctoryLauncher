@@ -315,7 +315,7 @@ pub fn group(
         x + 10,
         y + 3,
         width - 20,
-        18,
+        26,
         id,
         font,
     )
