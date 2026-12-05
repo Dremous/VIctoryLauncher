@@ -2139,28 +2139,6 @@ impl App {
             SetTextColor(hdc, COLORREF(COLOR_NAV_IDLE));
             draw_text(hdc, widgets::px(26), widgets::px(42), "PortWatch Edition");
 
-            let chip = windows::Win32::Foundation::RECT {
-                left: client.right - widgets::px(166) - widgets::px(96),
-                top: widgets::px(18),
-                right: client.right - widgets::px(166),
-                bottom: widgets::px(46),
-            };
-            fill_round_rect(
-                hdc,
-                &chip,
-                COLOR_CHIP,
-                COLOR_CHIP_BORDER,
-                widgets::px(16),
-            );
-            SelectObject(hdc, HGDIOBJ(self.fonts.mono.0));
-            SetTextColor(hdc, COLORREF(COLOR_NAV_IDLE));
-            draw_text_center(
-                hdc,
-                &chip,
-                &format!("v{APP_VERSION}"),
-                self.fonts.mono,
-            );
-
             for (offset, glyph, hot) in [
                 (widgets::px(92), "—", 1u8),
                 (widgets::px(46), "□", 2u8),
@@ -2803,7 +2781,7 @@ pub fn run() {
             WINDOW_EX_STYLE(0x0200_0000),
             PCWSTR(class_name.as_ptr()),
             PCWSTR(window_title.as_ptr()),
-            WINDOW_STYLE(0x160F_0000),
+            WINDOW_STYLE(0x1607_0000),
             x,
             y,
             window_w,
