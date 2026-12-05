@@ -18,7 +18,6 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Controls::DRAWITEMSTRUCT;
-use windows::Win32::UI::Input::KeyboardAndMouse::ReleaseCapture;
 use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForSystem, SetProcessDpiAwarenessContext,
 };
@@ -68,6 +67,7 @@ const WM_CREATE_MSG: u32 = 0x0001;
 extern "system" {
     fn ShowScrollBar(hwnd: HWND, wbar: i32, bshow: i32) -> i32;
     fn EnableWindow(hwnd: HWND, enable: i32) -> i32;
+    fn ReleaseCapture() -> i32;
 }
 
 #[link(name = "comctl32")]
@@ -3438,7 +3438,7 @@ unsafe extern "system" fn wnd_proc(
         }
         if y <= widgets::px(64) {
             unsafe {
-                let _ = ReleaseCapture();
+                ReleaseCapture();
                 let _ = SendMessageW(hwnd, 0x00A1, WPARAM(2), LPARAM(0));
             }
             return LRESULT(0);
