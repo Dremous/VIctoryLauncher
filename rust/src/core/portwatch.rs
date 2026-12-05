@@ -372,6 +372,7 @@ pub fn parse_lab_builds(json: &str) -> Vec<Project> {
             let testers = number_value(build.get("testers")) as i64;
             let endorsements = number_value(build.get("endorse_points")) as i64;
             let has_repo = !repo.trim().is_empty();
+            let adapter = adapter_for(&id, &["victory".into()]);
             Some(Project {
                 id,
                 name: if name.trim().is_empty() {
@@ -400,7 +401,7 @@ pub fn parse_lab_builds(json: &str) -> Vec<Project> {
                     reached_label: "PortWatch Lab 开放测试".into(),
                     playable: true,
                 },
-                adapter: adapter_for(&id, &["victory".into()]),
+                adapter,
                 has_public_repo: has_repo,
                 source_only: !has_repo,
                 ..Project::default()
