@@ -198,6 +198,7 @@ const ID_SET_ABOUT: u16 = 808;
 const ID_SET_RUNTIME: u16 = 811;
 const ID_SET_GAME: u16 = 812;
 const ID_SET_DOWNLOAD: u16 = 813;
+const ID_SET_STATUS: u16 = 814;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
@@ -258,6 +259,7 @@ enum UpdateEvent {
     Runtime(Result<RuntimeBuild, String>),
     ProjectBuild(Result<RuntimeBuild, String>),
     ProjectCheck(Result<ProjectCheck, String>),
+    DownloadProgress { downloaded: u64, total: u64 },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -1153,6 +1155,25 @@ impl App {
                     self.status = format!("安装更新失败：{error}");
                     self.update_ui = UpdateUi::Failed(error);
                 }
+                UpdateEvent::DownloadProgress { downloaded, total } => {
+                    let prefix = if self.runtime_downloading {
+                        "正在下载 XMEM 运行库"
+                    } else if self.project_task == Some(ProjectTask::Download) {
+                        "正在下载程序"
+                    } else {
+                        "正在下载"
+                    };
+                    let done = downloaded / 1024 / 1024;
+                    let progress = if total > 0 {
+                        let total = (total + 1024 * 1024 - 1) / 1024 / 1024;
+                        format!("{done}/{total}MB")
+                    } else {
+                        format!("{done}MB")
+                    };
+                    self.status = format!("{prefix}：{progress}");
+                    self.update_page_status();
+                    self.update_download_button(&progress);
+                }
                 UpdateEvent::Runtime(Ok(build)) => {
                     self.runtime_downloading = false;
                     self.status = format!(
@@ -1235,10 +1256,18 @@ impl App {
         self.status = "正在下载 XMEM 每日构建…".into();
         self.reload_current_page();
         let tx = self.update_tx.clone();
+        let progress_tx = tx.clone();
         let paths = self.paths.clone();
         let hwnd_raw = self.hwnd.0 as isize;
         thread::spawn(move || {
-            let result = runtime::download_xmem_runtime(&paths);
+            let mut on_progress = move |downloaded: u64, total: u64| {
+                let _ = progress_tx.send(UpdateEvent::DownloadProgress { downloaded, total });
+                unsafe {
+                    let hwnd = HWND(hwnd_raw as *mut c_void);
+                    let _ = PostMessageW(hwnd, WM_APP_UPDATE, WPARAM(0), LPARAM(0));
+                }
+            };
+            let result = runtime::download_xmem_runtime(&paths, &mut on_progress);
             let _ = tx.send(UpdateEvent::Runtime(result));
             unsafe {
                 let hwnd = HWND(hwnd_raw as *mut c_void);
@@ -1811,6 +1840,46 @@ impl App {
         }
     }
 
+    fn update_page_status(&self) {
+        let id = match self.page {
+            Page::Launch => ID_LAUNCH_STATUS,
+            Page::Projects => ID_PROJECT_STATUS,
+            Page::Update => ID_UPDATE_STATUS,
+            Page::Diagnostics => ID_DIAG_STATUS,
+            Page::Logs => ID_LOGS_STATUS,
+            Page::Settings => ID_SET_STATUS,
+        };
+        unsafe {
+            if let Ok(status) = GetDlgItem(self.hwnd, id as i32) {
+                widgets::set_text(status, &self.status);
+                let _ = InvalidateRect(status, None, false);
+            }
+        }
+    }
+
+    fn update_download_button(&self, progress: &str) {
+        let id = if self.runtime_downloading {
+            match self.page {
+                Page::Launch => Some(ID_RUNTIME_DOWNLOAD),
+                Page::Settings => Some(ID_SET_DOWNLOAD),
+                _ => None,
+            }
+        } else if self.project_task == Some(ProjectTask::Download) {
+            Some(ID_PROJECT_DOWNLOAD)
+        } else {
+            None
+        };
+        let Some(id) = id else {
+            return;
+        };
+        unsafe {
+            if let Ok(button) = GetDlgItem(self.hwnd, id as i32) {
+                widgets::set_text(button, progress);
+                let _ = InvalidateRect(button, None, false);
+            }
+        }
+    }
+
     fn start_project_download(&mut self) {
         if self.project_task.is_some() || self.runtime_downloading {
             return;
@@ -1821,10 +1890,18 @@ impl App {
         log::info(&format!("开始下载项目程序：{}", project.id));
         self.refresh_project_actions();
         let tx = self.update_tx.clone();
+        let progress_tx = tx.clone();
         let paths = self.paths.clone();
         let hwnd_raw = self.hwnd.0 as isize;
         thread::spawn(move || {
-            let result = runtime::download_project_runtime(&paths, &project);
+            let mut on_progress = move |downloaded: u64, total: u64| {
+                let _ = progress_tx.send(UpdateEvent::DownloadProgress { downloaded, total });
+                unsafe {
+                    let hwnd = HWND(hwnd_raw as *mut c_void);
+                    let _ = PostMessageW(hwnd, WM_APP_UPDATE, WPARAM(0), LPARAM(0));
+                }
+            };
+            let result = runtime::download_project_runtime(&paths, &project, &mut on_progress);
             let _ = tx.send(UpdateEvent::ProjectBuild(result));
             unsafe {
                 let hwnd = HWND(hwnd_raw as *mut c_void);
@@ -2387,8 +2464,16 @@ impl App {
             }
         }
         self.add(download);
-        let status = widgets::label(
-            self.hwnd, self.instance, &self.status, 40, 500, 1080, 40, self.fonts.ui,
+        let status = widgets::label_with_id(
+            self.hwnd,
+            self.instance,
+            &self.status,
+            40,
+            500,
+            1080,
+            40,
+            ID_SET_STATUS,
+            self.fonts.ui,
         );
         self.add(status);
     }

@@ -1,5 +1,5 @@
 use std::fs;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
@@ -236,7 +236,45 @@ fn choose_asset<'a>(release: &'a ReleaseInfo, project: &Project) -> Option<&'a R
     })
 }
 
-fn download_asset(agent: &ureq::Agent, asset: &ReleaseAsset, temp: &Path) -> Result<u64, String> {
+fn copy_with_progress(
+    reader: &mut dyn Read,
+    file: &mut fs::File,
+    total: u64,
+    on_progress: &mut dyn FnMut(u64, u64),
+) -> Result<u64, String> {
+    const BUFFER_SIZE: usize = 64 * 1024;
+    const REPORT_STEP: u64 = 512 * 1024;
+    let mut buffer = vec![0u8; BUFFER_SIZE];
+    let mut copied = 0u64;
+    let mut reported = 0u64;
+    on_progress(0, total);
+    loop {
+        let read = reader
+            .read(&mut buffer)
+            .map_err(|error| format!("下载程序失败：{error}"))?;
+        if read == 0 {
+            break;
+        }
+        file.write_all(&buffer[..read])
+            .map_err(|error| format!("写入程序文件失败：{error}"))?;
+        copied += read as u64;
+        if copied - reported >= REPORT_STEP || (total > 0 && copied >= total) {
+            reported = copied;
+            on_progress(copied, total);
+        }
+    }
+    if copied != reported {
+        on_progress(copied, total);
+    }
+    Ok(copied)
+}
+
+fn download_asset(
+    agent: &ureq::Agent,
+    asset: &ReleaseAsset,
+    temp: &Path,
+    on_progress: &mut dyn FnMut(u64, u64),
+) -> Result<u64, String> {
     let response = github_get(agent, &asset.url)?;
     let expected_size = if asset.size > 0 {
         asset.size
@@ -248,8 +286,7 @@ fn download_asset(agent: &ureq::Agent, asset: &ReleaseAsset, temp: &Path) -> Res
     };
     let mut reader = response.into_reader();
     let mut file = fs::File::create(temp).map_err(|error| format!("创建临时文件失败：{error}"))?;
-    let copied =
-        std::io::copy(&mut reader, &mut file).map_err(|error| format!("下载程序失败：{error}"))?;
+    let copied = copy_with_progress(&mut reader, &mut file, expected_size, on_progress)?;
     file.flush()
         .map_err(|error| format!("刷新程序文件失败：{error}"))?;
     drop(file);
@@ -453,9 +490,13 @@ pub fn check_project_runtime(paths: &Paths, project: &Project) -> Result<Project
     })
 }
 
-pub fn download_project_runtime(paths: &Paths, project: &Project) -> Result<RuntimeBuild, String> {
+pub fn download_project_runtime(
+    paths: &Paths,
+    project: &Project,
+    on_progress: &mut dyn FnMut(u64, u64),
+) -> Result<RuntimeBuild, String> {
     if project.id == XMEM_PROJECT_ID {
-        return download_xmem_runtime(paths);
+        return download_xmem_runtime(paths, on_progress);
     }
     if project.source_only {
         return Err("这个项目只有源码，没有提供可下载的构建。".to_string());
@@ -477,7 +518,7 @@ pub fn download_project_runtime(paths: &Paths, project: &Project) -> Result<Runt
         .unwrap_or("build.bin");
     let temp = dir.join(format!("{asset_file}.download"));
     let _ = fs::remove_file(&temp);
-    let copied = download_asset(&agent, asset, &temp)?;
+    let copied = download_asset(&agent, asset, &temp, on_progress)?;
     if let Some(expected) = asset_sha256(asset) {
         let actual = sha256_file(&temp)?;
         if actual != expected {
@@ -554,7 +595,10 @@ fn replace_runtime(temp: &std::path::Path, target: &std::path::Path) -> Result<(
     }
 }
 
-pub fn download_xmem_runtime(paths: &Paths) -> Result<RuntimeBuild, String> {
+pub fn download_xmem_runtime(
+    paths: &Paths,
+    on_progress: &mut dyn FnMut(u64, u64),
+) -> Result<RuntimeBuild, String> {
     let agent = ureq::AgentBuilder::new()
         .timeout(std::time::Duration::from_secs(300))
         .build();
@@ -578,8 +622,7 @@ pub fn download_xmem_runtime(paths: &Paths) -> Result<RuntimeBuild, String> {
         .unwrap_or(0);
     let mut reader = response.into_reader();
     let mut file = fs::File::create(&temp).map_err(|error| format!("创建临时文件失败：{error}"))?;
-    let copied = std::io::copy(&mut reader, &mut file)
-        .map_err(|error| format!("下载运行库失败：{error}"))?;
+    let copied = copy_with_progress(&mut reader, &mut file, expected_size, on_progress)?;
     file.flush()
         .map_err(|error| format!("刷新运行库文件失败：{error}"))?;
     drop(file);
@@ -684,7 +727,7 @@ mod tests {
         use crate::core::paths::Paths;
         let base = std::env::temp_dir().join(format!("vl-xmem-{}", std::process::id()));
         let paths = Paths::from_base(base.clone());
-        let build = download_xmem_runtime(&paths).unwrap();
+        let build = download_xmem_runtime(&paths, &mut |_, _| {}).unwrap();
         assert!(build.path.is_file());
         assert_eq!(build.asset_name, "victory.exe");
         assert!(build.size > 1_000_000);
