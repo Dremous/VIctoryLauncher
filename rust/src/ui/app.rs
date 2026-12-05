@@ -940,6 +940,9 @@ impl App {
         if self.page == page && self.page_ready {
             return;
         }
+        if self.page != page {
+            self.status = "就绪".to_string();
+        }
         let previous = self.page.index() as usize;
         self.page = page;
         self.page_ready = false;
@@ -1316,11 +1319,11 @@ impl App {
             .iter()
             .find(|project| project.id == self.project.id)
         {
-            format!("{}  ·  {}    ▾", project.name, project.id)
+            format!("{}  ·  {}    ▼", project.name, project.id)
         } else if downloaded.is_empty() {
             "暂无已下载项目".to_string()
         } else {
-            "选择已下载项目    ▾".to_string()
+            "选择已下载项目    ▼".to_string()
         };
         let selector = widgets::button(
             self.hwnd, self.instance, &selector_text, 132, 142, 560, 30, ID_LAUNCH_PROJECT,
@@ -3412,6 +3415,12 @@ fn draw_owner_button(lparam: LPARAM) {
             COLOR_ACCENT_SOFT,
             COLOR_ACCENT,
             COLOR_ACCENT_DARK,
+        )
+    } else if id == ID_LAUNCH_PROJECT {
+        (
+            blend_color(COLOR_FIELD, COLOR_BUTTON_HOVER, hover * 0.35),
+            if focus { COLOR_ACCENT } else { COLOR_BORDER },
+            COLOR_TEXT,
         )
     } else if primary {
         let fill = if selected {
