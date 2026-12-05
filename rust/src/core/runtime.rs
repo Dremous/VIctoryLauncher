@@ -330,7 +330,7 @@ fn extract_exe_from_zip(zip_path: &Path, out_path: &Path, project: &Project) -> 
     }
     let index = preferred
         .or(fallback)
-        .ok_or_else(|| "压缩包中没有找到可用的 victory.exe。".to_string())?;
+        .ok_or_else(|| "压缩包中没有找到可用的 exe。".to_string())?;
     let mut entry = archive
         .by_index(index)
         .map_err(|error| format!("读取程序条目失败：{error}"))?;
@@ -508,8 +508,13 @@ pub fn download_project_runtime(
         .timeout(std::time::Duration::from_secs(300))
         .build();
     let release = latest_release(&agent, project.repo.trim())?;
-    let asset = choose_asset(&release, project)
-        .ok_or_else(|| format!("发布 {} 中没有 victory.exe 或可解压的程序包。", release.tag))?;
+    let asset = choose_asset(&release, project).ok_or_else(|| {
+        format!(
+            "发布 {} 中没有可用的运行库 {} 或可解压的程序包。",
+            release.tag,
+            exe_name(project)
+        )
+    })?;
     let dir = paths.runtime_dir(&project.id);
     fs::create_dir_all(&dir).map_err(|error| format!("创建程序目录失败：{error}"))?;
     let asset_file = Path::new(&asset.name)
@@ -578,7 +583,7 @@ fn replace_runtime(temp: &std::path::Path, target: &std::path::Path) -> Result<(
     }
     if had_target {
         fs::rename(target, &backup)
-            .map_err(|error| format!("无法替换正在运行的 victory.exe，请先关闭游戏：{error}"))?;
+            .map_err(|error| format!("无法替换正在运行的运行库，请先关闭游戏：{error}"))?;
     }
     match fs::rename(temp, target) {
         Ok(()) => {

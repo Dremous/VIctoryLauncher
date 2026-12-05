@@ -439,7 +439,7 @@ impl App {
         }
         if state.arguments_template.trim().is_empty() {
             state.arguments_template = project.adapter.arguments_template.clone();
-        } else if project.id == runtime::XMEM_PROJECT_ID
+        } else if (project.id == runtime::XMEM_PROJECT_ID || project.id == "darner")
             && matches!(
                 state.arguments_template.trim(),
                 "play \"{gameExe}\"" | "play \"{gameDir}\""

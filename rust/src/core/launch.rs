@@ -1,3 +1,4 @@
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 
@@ -100,6 +101,26 @@ pub fn working_directory(
     paths.runtime_dir(&project.id)
 }
 
+fn darner_config(project: &Project, paths: &Paths, runtime: &Path) -> Option<PathBuf> {
+    if project.id != "darner" {
+        return None;
+    }
+    let game_dir = paths.game_dir();
+    if !game_dir.is_dir() {
+        return None;
+    }
+    let dir = runtime.parent()?;
+    let config = dir.join("launcher-darner.toml");
+    let game_dir = game_dir.to_string_lossy().replace('\\', "\\\\");
+    let text = format!("[paths]\ngame_dir = \"{game_dir}\"\n");
+    if fs::read_to_string(&config).ok().as_deref() != Some(text.as_str()) {
+        fs::write(&config, text)
+            .map_err(|error| crate::core::log::warn(&format!("写入 Darner 配置失败：{error}")))
+            .ok()?;
+    }
+    Some(config)
+}
+
 pub fn start(state: &State, project: &Project, paths: &Paths) -> Result<Child, String> {
     if project.source_only {
         return Err("仅源码分支，不能直接启动；请打开仓库按 README 构建。".into());
@@ -114,6 +135,10 @@ pub fn start(state: &State, project: &Project, paths: &Paths) -> Result<Child, S
     let cwd = working_directory(state, project, &runtime, paths);
     let mut command = Command::new(&runtime);
     command.args(&args);
+    if let Some(config) = darner_config(project, paths, &runtime) {
+        command.env("DARNER_GAME_DIR", &game_dir);
+        command.env("DARNER_CONFIG", config);
+    }
     if cwd.is_dir() {
         command.current_dir(&cwd);
     }
@@ -167,6 +192,36 @@ mod tests {
             Path::new("C:\\Game\\game.exe"),
         );
         assert_eq!(args, vec!["play", "C:\\Game"]);
+    }
+
+    #[test]
+    fn darner_uses_its_own_exe_and_game_config() {
+        let base = std::env::temp_dir().join(format!("vl-darner-{}", std::process::id()));
+        let paths = Paths::from_base(base.clone());
+        let project = Project {
+            id: "darner".into(),
+            name: "Darner".into(),
+            adapter: adapter_for("darner", &[]),
+            ..Project::default()
+        };
+        let runtime_dir = paths.runtime_dir(&project.id);
+        fs::create_dir_all(&runtime_dir).unwrap();
+        let runtime = runtime_dir.join("darner.exe");
+        fs::write(&runtime, b"stub").unwrap();
+        let game_dir = paths.game_dir();
+        fs::create_dir_all(&game_dir).unwrap();
+        fs::write(game_dir.join(GAME_EXE_NAME), b"stub").unwrap();
+
+        assert_eq!(find_runtime(&project, &paths), Some(runtime.clone()));
+        let (preview, args) = command_line(&State::default(), &project, &paths).unwrap();
+        assert!(preview.contains("darner.exe"));
+        assert!(args.is_empty());
+        let config = darner_config(&project, &paths, &runtime).unwrap();
+        let text = fs::read_to_string(config).unwrap();
+        assert!(text.contains("[paths]"));
+        assert!(text.contains("games"));
+
+        let _ = fs::remove_dir_all(base);
     }
 
     #[test]

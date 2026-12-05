@@ -33,6 +33,14 @@ pub fn is_victory_family(project_id: &str, based_on: &[String]) -> bool {
 
 pub fn adapter_for(project_id: &str, based_on: &[String]) -> Adapter {
     match project_id {
+        "darner" => Adapter {
+            id: "darner".into(),
+            label: "Darner 独立运行时".into(),
+            exe_names: vec!["darner.exe".into(), "victory.exe".into()],
+            arguments_template: String::new(),
+            note: "Darner 发布提供的是 darner.exe，直接启动即可；启动器会把 DARNER_GAME_DIR 指向共用的 games 目录。".into(),
+            known: true,
+        },
         "victory-xmem" => Adapter {
             id: "victory".into(),
             label: "VIctory XMEM 每日构建".into(),
@@ -154,6 +162,11 @@ mod tests {
             adapter.arguments_template,
             "run \"{gameExe}\" --execute --console series-x"
         );
+
+        let adapter = adapter_for("darner", &[]);
+        assert!(adapter.known);
+        assert_eq!(adapter.exe_names[0], "darner.exe");
+        assert!(adapter.arguments_template.is_empty());
 
         let adapter = adapter_for("whatever", &["marvis".into()]);
         assert_eq!(adapter.id, "victory");
