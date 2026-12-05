@@ -1,4 +1,5 @@
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::ffi::c_void;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -12,7 +13,7 @@ use windows::Win32::Foundation::{
 use windows::Win32::Graphics::Gdi::{
     BeginPaint, BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, CreateFontW, CreatePen,
     CreateSolidBrush, DeleteDC, DeleteObject, Ellipse, EndPaint, FillRect, GetDC, GetTextExtentPoint32W,
-    HBRUSH, HDC, HFONT, HGDIOBJ, InvalidateRect, RedrawWindow, ReleaseDC, SelectObject,
+    HBRUSH, HBITMAP, HDC, HFONT, HGDIOBJ, HPEN, InvalidateRect, RedrawWindow, ReleaseDC, SelectObject,
     SetBkColor, SetBkMode, SetTextColor, TextOutW, UpdateWindow, OPAQUE, PAINTSTRUCT, PS_SOLID,
     REDRAW_WINDOW_FLAGS, RoundRect, SRCCOPY, TRANSPARENT,
 };
@@ -378,6 +379,7 @@ pub struct App {
     row_hover_previous: i32,
     row_hover_started: Instant,
     timer_on: bool,
+    timer_fast: bool,
     controls: Vec<HWND>,
     field_rects: Vec<(u16, i32, i32, i32, i32)>,
     focused_field: Option<u16>,
@@ -482,6 +484,7 @@ impl App {
             row_hover_previous: -1,
             row_hover_started: Instant::now(),
             timer_on: false,
+            timer_fast: false,
             controls: Vec::new(),
             field_rects: Vec::new(),
             focused_field: None,
@@ -525,10 +528,23 @@ impl App {
         if self.timer_on {
             return;
         }
+        let interval = if self.timer_fast { 16 } else { 80 };
         unsafe {
-            SetTimer(self.hwnd, TIMER_MOTION, 16, None);
+            SetTimer(self.hwnd, TIMER_MOTION, interval, None);
         }
         self.timer_on = true;
+    }
+
+    fn set_motion_fast(&mut self, fast: bool) {
+        if self.timer_fast == fast {
+            return;
+        }
+        self.timer_fast = fast;
+        if self.timer_on {
+            unsafe {
+                SetTimer(self.hwnd, TIMER_MOTION, if fast { 16 } else { 80 }, None);
+            }
+        }
     }
 
     fn stop_motion_timer(&mut self) {
@@ -609,9 +625,9 @@ impl App {
             }
             let mut class_buffer = [0u16; 64];
             let class_len = GetClassNameW(hit, &mut class_buffer);
-            let class = String::from_utf16_lossy(&class_buffer[..class_len.max(0) as usize]);
+            let class = &class_buffer[..(class_len.max(0) as usize).min(class_buffer.len())];
             let id = GetDlgCtrlID(hit).max(0) as u16;
-            if class.eq_ignore_ascii_case("Button") {
+            if class_name_is(class, "Button") {
                 if id == ID_NAV_BASE {
                     let mut rect = RECT::default();
                     let _ = GetWindowRect(hit, &mut rect);
@@ -622,7 +638,7 @@ impl App {
                 }
                 return (id, -1);
             }
-            if class.eq_ignore_ascii_case("ListBox") && id == ID_PROJECT_LIST {
+            if class_name_is(class, "ListBox") && id == ID_PROJECT_LIST {
                 let mut list_rect = RECT::default();
                 let _ = GetWindowRect(hit, &mut list_rect);
                 let local_x = point.x - list_rect.left;
@@ -707,6 +723,12 @@ impl App {
         let row_t = (now.duration_since(self.row_hover_started).as_secs_f32() / 0.18).clamp(0.0, 1.0);
         self.motion.row_hover = self.row_hover_target;
         self.motion.row_hover_amount = if self.row_hover_target < 0 { 0.0 } else { ease_out_cubic(row_t) };
+
+        let busy = self.nav_animating
+            || self.page_reveal_active
+            || hover_t < 1.0
+            || (row_t < 1.0 && self.row_hover_target >= 0);
+        self.set_motion_fast(busy);
 
         if hover_t < 1.0 {
             if self.hover_target != 0 {
@@ -1978,9 +2000,7 @@ impl App {
             let hdc = BeginPaint(self.hwnd, &mut paint);
             let mut client = windows::Win32::Foundation::RECT::default();
             let _ = GetClientRect(self.hwnd, &mut client);
-            let mem = CreateCompatibleDC(hdc);
-            let bitmap = CreateCompatibleBitmap(hdc, client.right.max(1), client.bottom.max(1));
-            let old = SelectObject(mem, HGDIOBJ(bitmap.0));
+            let mem = drawing_buffer(hdc, client.right.max(1), client.bottom.max(1));
             FillRect(mem, &client, self.bg_brush);
             self.paint_cards(mem);
             self.paint_group_titles(mem);
@@ -2000,9 +2020,6 @@ impl App {
                 0,
                 SRCCOPY,
             );
-            let _ = SelectObject(mem, old);
-            let _ = DeleteObject(HGDIOBJ(bitmap.0));
-            let _ = DeleteDC(mem);
             let _ = EndPaint(self.hwnd, &paint);
         }
     }
@@ -2616,14 +2633,65 @@ unsafe fn draw_text_left_center(
     draw_text(hdc, rect.left, y, text);
 }
 
+unsafe fn cached_brush(color: u32) -> HBRUSH {
+    GDI_CACHE.with(|cell| {
+        let mut cache = cell.borrow_mut();
+        if let Some(value) = cache.brushes.get(&color) {
+            return HBRUSH(*value as *mut c_void);
+        }
+        let brush = CreateSolidBrush(COLORREF(color));
+        cache.brushes.insert(color, brush.0 as isize);
+        brush
+    })
+}
+
+unsafe fn cached_pen(color: u32) -> HPEN {
+    GDI_CACHE.with(|cell| {
+        let mut cache = cell.borrow_mut();
+        if let Some(value) = cache.pens.get(&color) {
+            return HPEN(*value as *mut c_void);
+        }
+        let pen = CreatePen(PS_SOLID, 1, COLORREF(color));
+        cache.pens.insert(color, pen.0 as isize);
+        pen
+    })
+}
+
+unsafe fn drawing_buffer(hdc: HDC, width: i32, height: i32) -> HDC {
+    BACKBUFFER.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        let replace = match slot.as_ref() {
+            Some(buffer) => buffer.width != width || buffer.height != height,
+            None => true,
+        };
+        if replace {
+            if let Some(old) = slot.take() {
+                let _ = SelectObject(old.dc, old.old_bitmap);
+                let _ = DeleteObject(HGDIOBJ(old.bitmap.0));
+                let _ = DeleteDC(old.dc);
+            }
+            let dc = CreateCompatibleDC(hdc);
+            let bitmap = CreateCompatibleBitmap(hdc, width, height);
+            let old_bitmap = SelectObject(dc, HGDIOBJ(bitmap.0));
+            *slot = Some(BackBuffer {
+                dc,
+                bitmap,
+                old_bitmap,
+                width,
+                height,
+            });
+        }
+        slot.as_ref().map(|buffer| buffer.dc).unwrap_or(hdc)
+    })
+}
+
 unsafe fn fill_rect_color(
     hdc: windows::Win32::Graphics::Gdi::HDC,
     rect: &windows::Win32::Foundation::RECT,
     color: u32,
 ) {
-    let brush = CreateSolidBrush(COLORREF(color));
+    let brush = cached_brush(color);
     let _ = FillRect(hdc, rect, brush);
-    let _ = DeleteObject(HGDIOBJ(brush.0));
 }
 
 unsafe fn fill_ellipse(
@@ -2631,15 +2699,13 @@ unsafe fn fill_ellipse(
     rect: &windows::Win32::Foundation::RECT,
     color: u32,
 ) {
-    let brush = CreateSolidBrush(COLORREF(color));
-    let pen = CreatePen(PS_SOLID, 1, COLORREF(color));
+    let brush = cached_brush(color);
+    let pen = cached_pen(color);
     let old_brush = SelectObject(hdc, HGDIOBJ(brush.0));
     let old_pen = SelectObject(hdc, HGDIOBJ(pen.0));
     let _ = Ellipse(hdc, rect.left, rect.top, rect.right, rect.bottom);
     SelectObject(hdc, old_brush);
     SelectObject(hdc, old_pen);
-    let _ = DeleteObject(HGDIOBJ(brush.0));
-    let _ = DeleteObject(HGDIOBJ(pen.0));
 }
 
 unsafe fn fill_round_rect(
@@ -2649,8 +2715,8 @@ unsafe fn fill_round_rect(
     border: u32,
     radius: i32,
 ) {
-    let brush = CreateSolidBrush(COLORREF(fill));
-    let pen = CreatePen(PS_SOLID, 1, COLORREF(border));
+    let brush = cached_brush(fill);
+    let pen = cached_pen(border);
     let old_brush = SelectObject(hdc, HGDIOBJ(brush.0));
     let old_pen = SelectObject(hdc, HGDIOBJ(pen.0));
     let _ = RoundRect(
@@ -2664,8 +2730,6 @@ unsafe fn fill_round_rect(
     );
     SelectObject(hdc, old_brush);
     SelectObject(hdc, old_pen);
-    let _ = DeleteObject(HGDIOBJ(brush.0));
-    let _ = DeleteObject(HGDIOBJ(pen.0));
 }
 
 fn open_path(hwnd: HWND, path: &Path) {
@@ -2822,8 +2886,24 @@ pub fn run() {
     }
 }
 
+struct BackBuffer {
+    dc: HDC,
+    bitmap: HBITMAP,
+    old_bitmap: HGDIOBJ,
+    width: i32,
+    height: i32,
+}
+
+#[derive(Default)]
+struct GdiCache {
+    brushes: HashMap<u32, isize>,
+    pens: HashMap<u32, isize>,
+}
+
 thread_local! {
     static APP: RefCell<Option<App>> = RefCell::new(None);
+    static BACKBUFFER: RefCell<Option<BackBuffer>> = RefCell::new(None);
+    static GDI_CACHE: RefCell<GdiCache> = RefCell::new(GdiCache::default());
     static NAV_PAINT: Cell<Option<NavPaint>> = Cell::new(None);
     static THEME_PAINT: Cell<Option<ThemePaint>> = Cell::new(None);
     static MOTION_PAINT: Cell<MotionPaint> = const { Cell::new(MotionPaint::initial(0, 0)) };
@@ -3287,6 +3367,15 @@ fn toggle_maximize(hwnd: HWND) {
             app.window_max = true;
         });
     }
+}
+
+fn class_name_is(class: &[u16], name: &str) -> bool {
+    let bytes = name.as_bytes();
+    class.len() == bytes.len()
+        && class
+            .iter()
+            .zip(bytes)
+            .all(|(unit, byte)| *unit == *byte as u16)
 }
 
 fn caption_hit(hwnd: HWND, x: i32, y: i32) -> u8 {
