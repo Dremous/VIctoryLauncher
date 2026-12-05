@@ -269,6 +269,12 @@ fn copy_with_progress(
     Ok(copied)
 }
 
+fn download_size_ok(copied: u64, expected: u64) -> bool {
+    // GitHub 的资产页只显示一位小数（如 20.6 MB），大小是四舍五入后的值。
+    // 允许 256 KiB 误差；真正的完整性仍由 SHA-256 校验负责。
+    expected == 0 || copied >= expected.saturating_sub(256 * 1024)
+}
+
 fn download_asset(
     agent: &ureq::Agent,
     asset: &ReleaseAsset,
@@ -290,10 +296,10 @@ fn download_asset(
     file.flush()
         .map_err(|error| format!("刷新程序文件失败：{error}"))?;
     drop(file);
-    if expected_size > 0 && copied != expected_size {
+    if !download_size_ok(copied, expected_size) {
         let _ = fs::remove_file(temp);
         return Err(format!(
-            "下载不完整：期望 {expected_size} 字节，实际 {copied} 字节。"
+            "下载不完整：期望约 {expected_size} 字节，实际 {copied} 字节。"
         ));
     }
     Ok(copied)
@@ -715,6 +721,15 @@ mod tests {
             assets[0].url,
             "https://github.com/o/r/releases/download/v1/App-win64.zip"
         );
+    }
+
+    #[test]
+    fn accepts_rounded_release_size_and_rejects_short_downloads() {
+        let displayed = 21600665;
+        assert!(download_size_ok(21650432, displayed));
+        assert!(download_size_ok(displayed, displayed));
+        assert!(!download_size_ok(21500000, displayed));
+        assert!(download_size_ok(0, 0));
     }
 
     #[test]
