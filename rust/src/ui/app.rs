@@ -2000,7 +2000,7 @@ impl App {
 
     fn card_rects(&self) -> &'static [(i32, i32, i32, i32)] {
         match self.page {
-            Page::Launch => &[(24, 140, 1132, 170), (24, 326, 1132, 270)],
+            Page::Launch => &[(24, 154, 1132, 142), (24, 326, 1132, 270)],
             Page::Projects => &[(22, 188, 744, 394), (778, 188, 380, 394)],
             Page::Update => &[(24, 146, 1132, 420)],
             Page::Diagnostics => &[(24, 196, 1132, 440)],
@@ -2049,8 +2049,8 @@ impl App {
             SetBkMode(hdc, TRANSPARENT);
             SelectObject(hdc, HGDIOBJ(self.fonts.bold.0));
             SetTextColor(hdc, COLORREF(COLOR_TEXT));
-            draw_text(hdc, widgets::px(34), widgets::px(150), "运行库与游戏");
-            draw_text(hdc, widgets::px(34), widgets::px(309), "启动参数");
+            draw_text(hdc, widgets::px(34), widgets::px(140), "运行库与游戏");
+            draw_text(hdc, widgets::px(34), widgets::px(306), "启动参数");
         }
     }
 
