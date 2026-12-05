@@ -71,6 +71,7 @@ extern "system" {
     fn ReleaseCapture() -> i32;
     fn ScreenToClient(hwnd: HWND, point: *mut POINT) -> i32;
     fn SetWindowPos(hwnd: HWND, after: HWND, x: i32, y: i32, cx: i32, cy: i32, flags: u32) -> i32;
+    fn SetFocus(hwnd: HWND) -> HWND;
     fn SystemParametersInfoW(action: u32, param: u32, pv: *mut c_void, winini: u32) -> i32;
 }
 
@@ -1511,6 +1512,9 @@ impl App {
                 .position(|project| project.id == self.project.id)
             {
                 widgets::list_select(menu, index as i32);
+            }
+            unsafe {
+                let _ = SetFocus(menu);
             }
         }
     }
