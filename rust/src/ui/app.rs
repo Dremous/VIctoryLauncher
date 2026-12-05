@@ -2166,7 +2166,15 @@ impl App {
             let mut cursor = POINT::default();
             let _ = GetCursorPos(&mut cursor);
             let _ = ScreenToClient(self.hwnd, &mut cursor);
-            let caption_hover = caption_hit(self.hwnd, cursor.x, cursor.y);
+            let caption_hover = if cursor.x >= 0
+                && cursor.x < client.right
+                && cursor.y >= 0
+                && cursor.y < client.bottom
+            {
+                caption_hit(self.hwnd, cursor.x, cursor.y)
+            } else {
+                0
+            };
             for (offset, glyph, hot) in [
                 (widgets::px(92), "—", 1u8),
                 (widgets::px(46), "□", 2u8),
