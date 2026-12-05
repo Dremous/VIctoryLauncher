@@ -2000,7 +2000,7 @@ impl App {
 
     fn card_rects(&self) -> &'static [(i32, i32, i32, i32)] {
         match self.page {
-            Page::Launch => &[(24, 154, 1132, 142), (24, 326, 1132, 270)],
+            Page::Launch => &[(24, 170, 1132, 126), (24, 326, 1132, 270)],
             Page::Projects => &[(22, 188, 744, 394), (778, 188, 380, 394)],
             Page::Update => &[(24, 146, 1132, 420)],
             Page::Diagnostics => &[(24, 196, 1132, 440)],
