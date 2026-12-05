@@ -2778,10 +2778,10 @@ pub fn run() {
             0x8000_0000u32 as i32
         };
         let hwnd = CreateWindowExW(
-            WINDOW_EX_STYLE(0x0200_0000),
+            WINDOW_EX_STYLE(0x0204_0000),
             PCWSTR(class_name.as_ptr()),
             PCWSTR(window_title.as_ptr()),
-            WINDOW_STYLE(0x1607_0000),
+            WINDOW_STYLE(0x9607_0000),
             x,
             y,
             window_w,
