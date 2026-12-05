@@ -400,7 +400,7 @@ pub fn listbox_flat(
         instance,
         "LISTBOX",
         "",
-        WS_CHILD_VISIBLE | WS_TABSTOP | LBS_NOTIFY | LBS_OWNERDRAWFIXED | LBS_HASSTRINGS,
+        WS_CHILD_VISIBLE | WS_TABSTOP | WS_VSCROLL | LBS_NOTIFY | LBS_OWNERDRAWFIXED | LBS_HASSTRINGS,
         x,
         y,
         width,

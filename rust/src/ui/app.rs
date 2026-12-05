@@ -1492,7 +1492,7 @@ impl App {
 
         if self.project_menu_open && !self.launch_projects.is_empty() {
             let rows = self.launch_projects.len() as i32;
-            let menu_height = (rows * 32 + 6).min(196);
+            let menu_height = (rows * 32 + 6).min(240);
             let menu = widgets::listbox_flat(
                 self.hwnd, self.instance, 132, 176, 560, menu_height, ID_LAUNCH_PROJECT_LIST,
                 self.fonts.ui,
