@@ -1212,11 +1212,6 @@ impl App {
         );
         self.add(subtitle);
 
-        let group = widgets::group(
-            self.hwnd, self.instance, "运行库与游戏", 24, 147, 1132, 140, 0, self.fonts.bold,
-        );
-        self.add(group);
-
         let runtime_dir = self.paths.runtime_dir(&self.project.id);
         let runtime_text = launch::find_runtime(&self.project, &self.paths)
             .map(|path| path.display().to_string())
@@ -1262,11 +1257,6 @@ impl App {
             self.fonts.ui,
         );
         self.add(note);
-
-        let params_group = widgets::group(
-            self.hwnd, self.instance, "启动参数", 24, 306, 1132, 230, 0, self.fonts.bold,
-        );
-        self.add(params_group);
 
         let template_label = widgets::label(
             self.hwnd, self.instance, "参数模板（占位符：{gameDir} {gameExe} {gameName} {projectId} {projectName}）",
@@ -1984,6 +1974,7 @@ impl App {
             let old = SelectObject(mem, HGDIOBJ(bitmap.0));
             FillRect(mem, &client, self.bg_brush);
             self.paint_cards(mem);
+            self.paint_group_titles(mem);
             self.paint_fields(mem);
             self.paint_scrollbars(mem);
             self.paint_header(mem, &client);
@@ -2047,6 +2038,19 @@ impl App {
                     first,
                 );
             }
+        }
+    }
+
+    fn paint_group_titles(&self, hdc: HDC) {
+        if self.page != Page::Launch {
+            return;
+        }
+        unsafe {
+            SetBkMode(hdc, TRANSPARENT);
+            SelectObject(hdc, HGDIOBJ(self.fonts.bold.0));
+            SetTextColor(hdc, COLORREF(COLOR_TEXT));
+            draw_text(hdc, widgets::px(34), widgets::px(150), "运行库与游戏");
+            draw_text(hdc, widgets::px(34), widgets::px(309), "启动参数");
         }
     }
 

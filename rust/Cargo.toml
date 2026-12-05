@@ -1,6 +1,6 @@
 [package]
 name = "victory-launcher-rs"
-version = "0.8.9"
+version = "0.8.10"
 edition = "2021"
 description = "A native Win32 launcher for the PortWatch VI porting catalog"
 license = "MIT"
