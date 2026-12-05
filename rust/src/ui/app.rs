@@ -1514,7 +1514,7 @@ impl App {
                 widgets::list_select(menu, index as i32);
             }
             unsafe {
-                let _ = SetFocus(menu);
+                let _ = SetFocus(self.hwnd);
             }
         }
     }
