@@ -147,6 +147,7 @@ const ID_CHECK_BUTTON: u16 = 315;
 const ID_OPEN_DATA_BUTTON: u16 = 316;
 const ID_LAUNCH_STATUS: u16 = 317;
 const ID_RUNTIME_DOWNLOAD: u16 = 318;
+const ID_LAUNCH_PROJECT: u16 = 305;
 
 const ID_PROJECT_SEARCH: u16 = 400;
 const ID_PROJECT_FILTER: u16 = 401;
@@ -164,7 +165,6 @@ const PROJECT_FILTER_LABELS: [&str; 4] = ["全部", "可玩", "公开", "下架"
 const ID_PROJECT_REFRESH: u16 = 402;
 const ID_PROJECT_STATS: u16 = 403;
 const ID_PROJECT_LIST: u16 = 404;
-const ID_PROJECT_SELECT: u16 = 405;
 const ID_PROJECT_REPO: u16 = 406;
 const ID_PROJECT_PROOF: u16 = 407;
 const ID_PROJECT_DETAIL: u16 = 408;
@@ -370,6 +370,8 @@ pub struct App {
     state: State,
     catalog: Catalog,
     project: Project,
+    project_preview: Option<Project>,
+    launch_projects: Vec<Project>,
     page: Page,
     page_ready: bool,
     motion: MotionPaint,
@@ -476,6 +478,8 @@ impl App {
             state,
             catalog,
             project,
+            project_preview: None,
+            launch_projects: Vec::new(),
             page,
             page_ready: false,
             motion,
@@ -943,6 +947,9 @@ impl App {
         }
         self.start_nav_animation(previous, page.index() as usize);
         CARD_RECTS.with(|slot| *slot.borrow_mut() = self.card_rects().to_vec());
+        if page == Page::Projects {
+            self.project_preview = Some(self.project.clone());
+        }
         self.destroy_page();
         match page {
             Page::Launch => self.render_launch(),
@@ -1293,6 +1300,42 @@ impl App {
         );
         self.add(subtitle);
 
+        let downloaded = self.downloaded_projects();
+        self.launch_projects = downloaded.clone();
+        let selector_label = widgets::label(
+            self.hwnd, self.instance, "当前项目", 36, 146, 90, 24, self.fonts.ui,
+        );
+        self.add(selector_label);
+        let selector = widgets::combo(
+            self.hwnd, self.instance, 132, 142, 560, 180, ID_LAUNCH_PROJECT, self.fonts.ui,
+        );
+        if downloaded.is_empty() {
+            widgets::combo_add(selector, "（暂无已下载项目）");
+            widgets::combo_select(selector, 0);
+            unsafe { let _ = EnableWindow(selector, 0); }
+        } else {
+            for project in &downloaded {
+                widgets::combo_add(selector, &format!("{}  ·  {}", project.name, project.id));
+            }
+            if let Some(index) = downloaded.iter().position(|project| project.id == self.project.id) {
+                widgets::combo_select(selector, index as i32);
+            } else {
+                widgets::combo_select(selector, -1);
+            }
+        }
+        self.add(selector);
+        let download_hint = if downloaded.is_empty() {
+            "暂无已下载项目，请到项目页下载"
+        } else if !downloaded.iter().any(|project| project.id == self.project.id) {
+            "当前项目未下载，请选择已下载项目"
+        } else {
+            "仅显示已下载到 runtime 的项目"
+        };
+        let selector_hint = widgets::label(
+            self.hwnd, self.instance, download_hint, 704, 146, 410, 24, self.fonts.ui,
+        );
+        self.add(selector_hint);
+
         let runtime_dir = self.paths.runtime_dir(&self.project.id);
         let runtime_text = launch::find_runtime(&self.project, &self.paths)
             .map(|path| path.display().to_string())
@@ -1315,8 +1358,8 @@ impl App {
                 )
             });
         for (text, y, value) in [
-            ("运行库", 194, runtime_text),
-            ("游戏本体", 228, game_exe_text),
+            ("运行库", 234, runtime_text),
+            ("游戏本体", 268, game_exe_text),
         ] {
             let label = widgets::label(
                 self.hwnd, self.instance, text, 40, y, 90, 26, self.fonts.ui,
@@ -1332,7 +1375,7 @@ impl App {
             self.instance,
             "运行库按项目放 runtime\\<项目ID>；游戏本体所有项目共用 games\\game_scarlett_master.exe。",
             40,
-            258,
+            298,
             1080,
             26,
             self.fonts.ui,
@@ -1341,45 +1384,45 @@ impl App {
 
         let template_label = widgets::label(
             self.hwnd, self.instance, "参数模板（占位符：{gameDir} {gameExe} {gameName} {projectId} {projectName}）",
-            40, 350, 760, 26, self.fonts.ui,
+            40, 390, 760, 26, self.fonts.ui,
         );
         self.add(template_label);
         let template_text = self.state.arguments_template.clone();
         let template_edit = self.field_mono(
-            &template_text, 40, 380, 880, 30, ID_TEMPLATE_EDIT, false, false,
+            &template_text, 40, 420, 880, 30, ID_TEMPLATE_EDIT, false, false,
         );
         self.add(template_edit);
         let template_reset = widgets::button(
-            self.hwnd, self.instance, "套用内置模板", 930, 380, 120, 30, ID_TEMPLATE_RESET,
+            self.hwnd, self.instance, "套用内置模板", 930, 420, 120, 30, ID_TEMPLATE_RESET,
             self.fonts.ui,
         );
         self.add(template_reset);
 
         let extra_label = widgets::label(
             self.hwnd, self.instance, "附加参数（额外追加，按 Windows 命令行规则拆分）",
-            40, 418, 700, 26, self.fonts.ui,
+            40, 458, 700, 26, self.fonts.ui,
         );
         self.add(extra_label);
         let extra_text = self.state.extra_args.clone();
         let extra_edit = self.field_mono(
-            &extra_text, 40, 448, 1010, 30, ID_EXTRA_ARGS_EDIT, false, false,
+            &extra_text, 40, 488, 1010, 30, ID_EXTRA_ARGS_EDIT, false, false,
         );
         self.add(extra_edit);
 
         let preview_label = widgets::label(
-            self.hwnd, self.instance, "命令预览", 40, 486, 200, 26, self.fonts.ui,
+            self.hwnd, self.instance, "命令预览", 40, 526, 200, 26, self.fonts.ui,
         );
         self.add(preview_label);
         let preview = launch::command_line(&self.state, &self.project, &self.paths)
             .map(|(line, _)| line)
             .unwrap_or_else(|error| format!("⚠ {error}"));
         let preview_edit = self.field(
-            &preview, 40, 516, 1010, 46, ID_PREVIEW_EDIT, true, true,
+            &preview, 40, 556, 1010, 46, ID_PREVIEW_EDIT, true, true,
         );
         self.add(preview_edit);
 
         let launch_button = widgets::button(
-            self.hwnd, self.instance, "启动游戏", 40, 570, 160, 34, ID_LAUNCH_BUTTON,
+            self.hwnd, self.instance, "启动游戏", 40, 610, 160, 34, ID_LAUNCH_BUTTON,
             self.fonts.bold,
         );
         if self.project.source_only {
@@ -1390,15 +1433,15 @@ impl App {
         }
         self.add(launch_button);
         let save_button = widgets::button(
-            self.hwnd, self.instance, "保存配置", 212, 570, 110, 34, ID_SAVE_BUTTON, self.fonts.ui,
+            self.hwnd, self.instance, "保存配置", 212, 610, 110, 34, ID_SAVE_BUTTON, self.fonts.ui,
         );
         self.add(save_button);
         let check_button = widgets::button(
-            self.hwnd, self.instance, "重新检查", 334, 570, 110, 34, ID_CHECK_BUTTON, self.fonts.ui,
+            self.hwnd, self.instance, "重新检查", 334, 610, 110, 34, ID_CHECK_BUTTON, self.fonts.ui,
         );
         self.add(check_button);
         let data_button = widgets::button(
-            self.hwnd, self.instance, "打开数据目录", 456, 570, 130, 34, ID_OPEN_DATA_BUTTON,
+            self.hwnd, self.instance, "打开数据目录", 456, 610, 130, 34, ID_OPEN_DATA_BUTTON,
             self.fonts.ui,
         );
         self.add(data_button);
@@ -1409,7 +1452,7 @@ impl App {
                 self.instance,
                 if self.runtime_downloading { "正在下载…" } else { "下载 XMEM 运行库" },
                 600,
-                570,
+                610,
                 170,
                 34,
                 ID_RUNTIME_DOWNLOAD,
@@ -1430,7 +1473,7 @@ impl App {
             &self.status,
             widgets::WS_CHILD_VISIBLE,
             40,
-            620,
+            660,
             1100,
             46,
             ID_LAUNCH_STATUS,
@@ -1445,7 +1488,7 @@ impl App {
         );
         self.add(title);
         let subtitle = widgets::label(
-            self.hwnd, self.instance, "仅显示 VIctory 及其分支；评分只用于筛选，不代表本机可运行。",
+            self.hwnd, self.instance, "仅浏览与下载；评分只用于筛选，当前项目请在启动页选择。",
             36, 112, 1100, 24, self.fonts.ui,
         );
         self.add(subtitle);
@@ -1498,17 +1541,12 @@ impl App {
         self.add(list);
         self.fill_project_list();
 
-        let select = widgets::button(
-            self.hwnd, self.instance, "选为当前项目", 24, 590, 150, 30, ID_PROJECT_SELECT,
-            self.fonts.ui,
-        );
-        self.add(select);
         let repo = widgets::button(
-            self.hwnd, self.instance, "打开仓库", 186, 590, 120, 30, ID_PROJECT_REPO, self.fonts.ui,
+            self.hwnd, self.instance, "打开仓库", 24, 590, 120, 30, ID_PROJECT_REPO, self.fonts.ui,
         );
         self.add(repo);
         let proof = widgets::button(
-            self.hwnd, self.instance, "打开证据", 318, 590, 120, 30, ID_PROJECT_PROOF, self.fonts.ui,
+            self.hwnd, self.instance, "打开证据", 156, 590, 120, 30, ID_PROJECT_PROOF, self.fonts.ui,
         );
         self.add(proof);
         let download_text = if self.project_task == Some(ProjectTask::Download) {
@@ -1520,7 +1558,7 @@ impl App {
             self.hwnd,
             self.instance,
             download_text,
-            450,
+            288,
             590,
             120,
             30,
@@ -1537,7 +1575,7 @@ impl App {
             self.hwnd,
             self.instance,
             check_text,
-            582,
+            420,
             590,
             120,
             30,
@@ -1562,7 +1600,8 @@ impl App {
             self.hwnd, self.instance, "项目详情", 780, 182, 200, 20, self.fonts.bold,
         );
         self.add(detail_label);
-        let detail_text = self.project_detail();
+        let preview = self.project_preview.clone().unwrap_or_else(|| self.project.clone());
+        let detail_text = self.project_detail_for(&preview);
         let detail = self.field(
             &detail_text, 780, 206, 356, 374, ID_PROJECT_DETAIL, true, true,
         );
@@ -1645,11 +1684,16 @@ impl App {
             );
             widgets::list_add(list, &row);
         }
+        let selected_id = self
+            .project_preview
+            .as_ref()
+            .map(|project| project.id.as_str())
+            .unwrap_or(self.project.id.as_str());
         if let Some(position) = self
             .catalog
             .projects
             .iter()
-            .position(|project| project.id == self.project.id)
+            .position(|project| project.id == selected_id)
             .and_then(|index| indices.iter().position(|candidate| *candidate == index))
         {
             widgets::list_select(list, position as i32);
@@ -1693,7 +1737,7 @@ impl App {
                 let _ = InvalidateRect(status, None, false);
             }
             if let Ok(detail) = GetDlgItem(self.hwnd, ID_PROJECT_DETAIL as i32) {
-                widgets::set_text(detail, &self.project_detail());
+                widgets::set_text(detail, &self.project_detail_for(self.active_project()));
                 let _ = InvalidateRect(detail, None, false);
             }
         }
@@ -1703,7 +1747,7 @@ impl App {
         if self.project_task.is_some() || self.runtime_downloading {
             return;
         }
-        let project = self.project.clone();
+        let project = self.active_project().clone();
         self.project_task = Some(ProjectTask::Download);
         self.status = format!("正在下载「{}」的程序…", project.name);
         log::info(&format!("开始下载项目程序：{}", project.id));
@@ -1725,7 +1769,7 @@ impl App {
         if self.project_task.is_some() || self.runtime_downloading {
             return;
         }
-        let project = self.project.clone();
+        let project = self.active_project().clone();
         self.project_task = Some(ProjectTask::Check);
         self.status = format!("正在检测「{}」的更新…", project.name);
         log::info(&format!("开始检测项目更新：{}", project.id));
@@ -1743,55 +1787,55 @@ impl App {
         });
     }
 
-    fn project_detail(&self) -> String {
+    fn project_detail_for(&self, project: &Project) -> String {
         let mut detail = String::new();
-        detail.push_str(&format!("{}\r\n{}\r\n", self.project.name, self.project.id));
-        detail.push_str(&format!("状态：{}\r\n", self.project.status));
-        if self.project.source_only {
+        detail.push_str(&format!("{}\r\n{}\r\n", project.name, project.id));
+        detail.push_str(&format!("状态：{}\r\n", project.status));
+        if project.source_only {
             detail.push_str("评分：未评分（仅源码分支）\r\n");
-        } else if self.project.id == runtime::XMEM_PROJECT_ID {
+        } else if project.id == runtime::XMEM_PROJECT_ID {
             detail.push_str("评分：未评分（每日构建）\r\n");
-        } else if self.project.tier == "candidate" {
+        } else if project.tier == "candidate" {
             detail.push_str("评分：未评分（PortWatch 候选）\r\n");
         } else {
-            detail.push_str(&format!("评分：{:.1} / {}\r\n", self.project.score.score, self.project.score.reached_label));
+            detail.push_str(&format!("评分：{:.1} / {}\r\n", project.score.score, project.score.reached_label));
         }
-        if self.project.tier == "candidate" {
+        if project.tier == "candidate" {
             detail.push_str("可游玩：未验证（候选）\r\n");
         } else {
-            detail.push_str(&format!("可游玩：{}\r\n", if self.project.score.playable { "是" } else { "否" }));
+            detail.push_str(&format!("可游玩：{}\r\n", if project.score.playable { "是" } else { "否" }));
         }
-        detail.push_str(&format!("适配器：{}\r\n", self.project.adapter.label));
-        detail.push_str(&format!("仓库：{}\r\n", if self.project.repo.is_empty() { "无" } else { self.project.repo.as_str() }));
-        detail.push_str(&format!("程序目录：runtime/{}\r\n", self.project.id));
+        detail.push_str(&format!("适配器：{}\r\n", project.adapter.label));
+        detail.push_str(&format!("仓库：{}\r\n", if project.repo.is_empty() { "无" } else { project.repo.as_str() }));
+        detail.push_str(&format!("程序目录：runtime/{}\r\n", project.id));
         detail.push_str(&format!(
             "本地程序：{}\r\n",
-            runtime::local_build_summary(&self.paths, &self.project)
+            runtime::local_build_summary(&self.paths, project)
         ));
-        detail.push_str(&format!("GPU：{}\r\n", self.project.gpu.join(", ")));
-        detail.push_str(&format!("分支依据：{}\r\n", self.project.based_on.join(", ")));
+        detail.push_str(&format!("GPU：{}\r\n", project.gpu.join(", ")));
+        detail.push_str(&format!("分支依据：{}\r\n", project.based_on.join(", ")));
         detail.push_str("\r\n");
-        detail.push_str(&self.project.summary);
+        detail.push_str(&project.summary);
         detail.push_str("\r\n\r\n");
-        if !self.project.highlights.is_empty() {
+        if !project.highlights.is_empty() {
             detail.push_str("亮点：\r\n");
-            for item in &self.project.highlights {
+            for item in &project.highlights {
                 detail.push_str(&format!("· {item}\r\n"));
             }
         }
-        if !self.project.blockers.is_empty() {
+        if !project.blockers.is_empty() {
             detail.push_str("阻塞：\r\n");
-            for item in &self.project.blockers {
+            for item in &project.blockers {
                 detail.push_str(&format!("· {item}\r\n"));
             }
         }
-        if !self.project.status_detail.is_empty() {
-            detail.push_str(&format!("\r\n状态说明：{}\r\n", self.project.status_detail));
+        if !project.status_detail.is_empty() {
+            detail.push_str(&format!("\r\n状态说明：{}\r\n", project.status_detail));
         }
         detail
     }
 
-    fn select_current_project(&mut self) {
+    fn select_project_preview(&mut self) {
         let list = widgets::child(self.hwnd, ID_PROJECT_LIST);
         let index = widgets::list_index(list);
         if index < 0 {
@@ -1800,15 +1844,11 @@ impl App {
         let indices = self.filtered_indices();
         if let Some(project_index) = indices.get(index as usize) {
             let project = self.catalog.projects[*project_index].clone();
-            self.project = project;
-            self.state.project_id = self.project.id.clone();
-            if !self.state.custom_arguments {
-                self.state.arguments_template = self.project.adapter.arguments_template.clone();
-            }
-            self.save_state("已切换当前项目。");
+            self.project_preview = Some(project.clone());
+            self.status = format!("正在查看「{}」。当前项目请在启动页选择。", project.name);
             unsafe {
                 if let Ok(detail) = GetDlgItem(self.hwnd, ID_PROJECT_DETAIL as i32) {
-                    widgets::set_text(detail, &self.project_detail());
+                    widgets::set_text(detail, &self.project_detail_for(&project));
                 }
                 if let Ok(status) = GetDlgItem(self.hwnd, ID_PROJECT_STATUS as i32) {
                     widgets::set_text(status, &self.status);
@@ -1818,8 +1858,51 @@ impl App {
         }
     }
 
+    fn active_project(&self) -> &Project {
+        if self.page == Page::Projects {
+            self.project_preview.as_ref().unwrap_or(&self.project)
+        } else {
+            &self.project
+        }
+    }
+
+    fn downloaded_projects(&self) -> Vec<Project> {
+        let mut projects: Vec<Project> = self
+            .catalog
+            .projects
+            .iter()
+            .filter(|project| launch::find_runtime(project, &self.paths).is_some())
+            .cloned()
+            .collect();
+        projects.sort_by(|left, right| left.name.to_lowercase().cmp(&right.name.to_lowercase()));
+        projects
+    }
+
+    fn select_launch_project(&mut self) {
+        let combo = widgets::child(self.hwnd, ID_LAUNCH_PROJECT);
+        let index = widgets::combo_index(combo);
+        if index < 0 {
+            return;
+        }
+        let Some(project) = self.launch_projects.get(index as usize).cloned() else {
+            return;
+        };
+        if project.id == self.project.id {
+            return;
+        }
+        self.sync_launch();
+        self.project = project.clone();
+        self.state.project_id = project.id.clone();
+        if !self.state.custom_arguments {
+            self.state.arguments_template = project.adapter.arguments_template.clone();
+        }
+        self.project_preview = Some(project.clone());
+        self.save_state(&format!("已切换到当前项目：{}。", project.name));
+        self.reload_current_page();
+    }
+
     fn open_project_repo(&self) {
-        if let Some(url) = self.project.repo_url() {
+        if let Some(url) = self.active_project().repo_url() {
             open_url(&url);
         } else {
             info_box(self.hwnd, "仓库", "这个项目没有公开仓库。");
@@ -1827,8 +1910,9 @@ impl App {
     }
 
     fn open_project_proof(&self) {
-        if !self.project.proof_url.is_empty() {
-            open_url(&self.project.proof_url);
+        let project = self.active_project();
+        if !project.proof_url.is_empty() {
+            open_url(&project.proof_url);
         } else {
             info_box(self.hwnd, "证据", "这个项目没有登记可打开的证据链接。");
         }
@@ -2208,7 +2292,7 @@ impl App {
 
     fn card_rects(&self) -> &'static [(i32, i32, i32, i32)] {
         match self.page {
-            Page::Launch => &[(24, 170, 1132, 126), (24, 326, 1132, 286)],
+            Page::Launch => &[(24, 210, 1132, 126), (24, 366, 1132, 286)],
             Page::Projects => &[(22, 188, 744, 394), (778, 188, 380, 394)],
             Page::Update => &[(24, 146, 1132, 420)],
             Page::Diagnostics => &[(24, 196, 1132, 440)],
@@ -2257,8 +2341,8 @@ impl App {
             SetBkMode(hdc, TRANSPARENT);
             SelectObject(hdc, HGDIOBJ(self.fonts.bold.0));
             SetTextColor(hdc, COLORREF(COLOR_TEXT));
-            draw_text(hdc, widgets::px(34), widgets::px(140), "运行库与游戏");
-            draw_text(hdc, widgets::px(34), widgets::px(306), "启动参数");
+            draw_text(hdc, widgets::px(34), widgets::px(180), "运行库与游戏");
+            draw_text(hdc, widgets::px(34), widgets::px(346), "启动参数");
         }
     }
 
@@ -2528,8 +2612,9 @@ impl App {
         }
     }
 
-    fn command_launch(&mut self, id: u16, _code: u16) {
+    fn command_launch(&mut self, id: u16, code: u16) {
         match id {
+            ID_LAUNCH_PROJECT if code == 1 => self.select_launch_project(),
             ID_TEMPLATE_RESET => {
                 widgets::set_text(
                     widgets::child(self.hwnd, ID_TEMPLATE_EDIT),
@@ -2575,8 +2660,7 @@ impl App {
                 self.start_catalog_refresh();
                 self.status = "正在后台刷新 PortWatch 数据…".into();
             }
-            ID_PROJECT_LIST if code == 1 || code == 2 => self.select_current_project(),
-            ID_PROJECT_SELECT => self.select_current_project(),
+            ID_PROJECT_LIST if code == 1 || code == 2 => self.select_project_preview(),
             ID_PROJECT_REPO => self.open_project_repo(),
             ID_PROJECT_PROOF => self.open_project_proof(),
             ID_PROJECT_DOWNLOAD => self.start_project_download(),
@@ -3261,7 +3345,7 @@ fn draw_owner_button(lparam: LPARAM) {
     }
     let primary = matches!(
         id,
-        ID_LAUNCH_BUTTON | ID_UPDATE_INSTALL | ID_PROJECT_SELECT | ID_DIAG_EXPORT
+        ID_LAUNCH_BUTTON | ID_UPDATE_INSTALL | ID_DIAG_EXPORT
     );
     let filter_active = PROJECT_FILTER_IDS
         .iter()
