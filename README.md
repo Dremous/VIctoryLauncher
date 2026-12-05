@@ -2,11 +2,11 @@
 
 面向 [PortWatch VI](https://portwatch-vi.xyz) 移植项目的 Rust + 原生 Win32 启动器，单文件、便携、无安装。
 
-v0.8.7 起支持在启动页/设置页直接下载 VIctory-xmem 每日构建；v0.8.6 起只保留 VIctory 及其分支项目，项目页不再显示 XCL、PercyScarlett、Xbox 模拟器等非 VIctory 系项目；运行库统一使用 `victory.exe`，不再提供目录选择，所有数据、日志、运行库和游戏目录都在 exe 所在文件夹内。
+v0.8.8 起项目库同时读取 PortWatch 的 `efforts` 与 `candidates`，把所有正文、仓库或名称中明确属于 VIctory 分支的项目都收进来；只在文字里说明“不是 VIctory 分支”的项目会被排除。候选项目标注为“候选/未评分”，不伪造 PortWatch 主榜分数。v0.8.7 起支持在启动页/设置页直接下载 VIctory-xmem 每日构建；v0.8.6 起只保留 VIctory 及其分支项目，项目页不再显示 XCL、PercyScarlett、Xbox 模拟器等非 VIctory 系项目；运行库统一使用 `victory.exe`，不再提供目录选择，所有数据、日志、运行库和游戏目录都在 exe 所在文件夹内。
 
 ## 功能
 
-- **项目库**：拉取 `4lwayz/portwatch-vi` 的 `data/tracker.json`，只展示 VIctory 系项目及其分支，显示评分、GPU、仓库状态、摘要和证据链接。
+- **项目库**：拉取 `4lwayz/portwatch-vi` 的 `data/tracker.json`，只展示 VIctory 系项目及其分支；除 `efforts` 外也读取 `candidates`，显示评分、GPU、仓库状态、摘要和证据链接。候选项目没有主榜评分时显示“候选/未评分”。
 - **可游玩度**：按 PortWatch 的评分模型计算 0–100 分，50 分为 Playable 门槛。达到可游玩后，继续按剧情、画面、帧率、稳定性加权。
 - **通用启动**：统一使用 `victory.exe` 和 `play "{gameExe}"`；支持 `{gameDir}`、`{gameExe}`、`{gameName}`、`{projectId}`、`{projectName}` 占位符和附加参数。
 - **启动检查**：运行库目录、共用游戏目录、运行库、游戏本体、显卡、内存、系统版本逐项检查；不再检查 F1 设置、着色器缓存或安全模式。
@@ -44,7 +44,7 @@ https://github.com/Dremous/VIctory-xmem-build/releases/download/nightly/SHA256SU
 | VIctory 及分支 | `victory.exe` | `play "{gameExe}"` |
 | VIctory-xmem | `victory.exe`（每日构建） | `play "{gameExe}"` |
 
-VIctory 系只认 `marvis`、`victory-gta6`、`victory-nvidia` 三个本体，以及 `basedOn` 含 `marvis`、`victory-gta6` 或 `victory` 的分支。只使用通用 `play` 命令，不注入任何 NVIDIA 专属开关。
+VIctory 系除了 `marvis`、`victory-gta6`、`victory-nvidia` 三个本体，以及 `basedOn` 含 `marvis`、`victory-gta6` 或 `victory` 的分支，还会识别仓库、摘要、亮点或简介中明确提到 VIctory 的项目；明确写着“不是 VIctory 分支”的项目不会加入。只使用通用 `play` 命令，不注入任何 NVIDIA 专属开关。
 
 ## 项目状态
 

@@ -1193,6 +1193,11 @@ impl App {
             format!("{} · XMEM 每日构建 · Windows x86_64 · 启动页可下载运行库", self.project.name)
         } else if self.project.source_only {
             format!("{} · 仅源码分支 · 不提供 Windows 启动", self.project.name)
+        } else if self.project.tier == "candidate" {
+            format!(
+                "{} · PortWatch 候选 · 未评分 · {}",
+                self.project.name, self.project.adapter.label
+            )
         } else {
             format!(
                 "{} · {} · 评分 {:.1} · {}",
@@ -1450,11 +1455,13 @@ impl App {
 
     fn project_stats(&self) -> String {
         let playable = self.catalog.projects.iter().filter(|project| project.score.playable).count();
+        let candidates = self.catalog.projects.iter().filter(|project| project.tier == "candidate").count();
         let nuked = self.catalog.projects.iter().filter(|project| project.status == "已下架").count();
         format!(
-            "{} 个项目 · {} 可游玩 · {} 已下架",
+            "{} 个项目 · {} 可游玩 · {} 候选 · {} 已下架",
             self.catalog.projects.len(),
             playable,
+            candidates,
             nuked
         )
     }
@@ -1495,6 +1502,8 @@ impl App {
             let project = &self.catalog.projects[*index];
             let score = if project.source_only || project.id == runtime::XMEM_PROJECT_ID {
                 "—".to_string()
+            } else if project.tier == "candidate" {
+                "—".to_string()
             } else {
                 format!("{:.1}", project.score.score)
             };
@@ -1502,6 +1511,8 @@ impl App {
                 "仅源码"
             } else if project.id == runtime::XMEM_PROJECT_ID {
                 "每日构建"
+            } else if project.tier == "candidate" {
+                "候选"
             } else if project.score.playable {
                 "可玩"
             } else {
@@ -1542,10 +1553,16 @@ impl App {
             detail.push_str("评分：未评分（仅源码分支）\r\n");
         } else if self.project.id == runtime::XMEM_PROJECT_ID {
             detail.push_str("评分：未评分（每日构建）\r\n");
+        } else if self.project.tier == "candidate" {
+            detail.push_str("评分：未评分（PortWatch 候选）\r\n");
         } else {
             detail.push_str(&format!("评分：{:.1} / {}\r\n", self.project.score.score, self.project.score.reached_label));
         }
-        detail.push_str(&format!("可游玩：{}\r\n", if self.project.score.playable { "是" } else { "否" }));
+        if self.project.tier == "candidate" {
+            detail.push_str("可游玩：未验证（候选）\r\n");
+        } else {
+            detail.push_str(&format!("可游玩：{}\r\n", if self.project.score.playable { "是" } else { "否" }));
+        }
         detail.push_str(&format!("适配器：{}\r\n", self.project.adapter.label));
         detail.push_str(&format!("仓库：{}\r\n", if self.project.repo.is_empty() { "无" } else { self.project.repo.as_str() }));
         detail.push_str(&format!("GPU：{}\r\n", self.project.gpu.join(", ")));

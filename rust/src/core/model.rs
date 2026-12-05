@@ -44,8 +44,30 @@ pub struct Project {
 
 impl Project {
     pub fn is_victory_family(&self) -> bool {
+        let mut text = String::new();
+        for part in [
+            &self.id,
+            &self.name,
+            &self.repo,
+            &self.summary,
+            &self.approach,
+            &self.status_detail,
+        ] {
+            text.push_str(part);
+            text.push('\n');
+        }
+        for item in self.highlights.iter().chain(self.blockers.iter()) {
+            text.push_str(item);
+            text.push('\n');
+        }
+        let lower = text.to_ascii_lowercase();
+        // A few independent runtimes mention VIctory only to say they are not
+        // forks of it. Do not pull those into the VIctory project library.
+        if lower.contains("not a victory") || lower.contains("not a victor") {
+            return false;
+        }
         crate::core::adapters::is_victory_family(&self.id, &self.based_on)
-            || self.name.to_ascii_lowercase().contains("victory")
+            || lower.contains("victory")
     }
 
     pub fn repo_url(&self) -> Option<String> {

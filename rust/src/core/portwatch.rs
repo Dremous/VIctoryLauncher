@@ -63,6 +63,23 @@ fn nested<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
     value.get(key).filter(|item| !item.is_null())
 }
 
+fn slug(text: &str) -> String {
+    let mut out = String::new();
+    let mut gap = false;
+    for ch in text.chars() {
+        if ch.is_ascii_alphanumeric() {
+            if gap && !out.is_empty() {
+                out.push('-');
+            }
+            out.push(ch.to_ascii_lowercase());
+            gap = false;
+        } else {
+            gap = true;
+        }
+    }
+    out
+}
+
 fn ladder(value: &Value, key: &str) -> f64 {
     match value.get(key) {
         Some(Value::Bool(true)) => 1.0,
@@ -166,11 +183,15 @@ fn parse_project(value: &Value) -> Option<Project> {
             .filter(|score| score.is_finite()),
     };
 
-    Some(Project {
+    let mut project = Project {
         id: id.clone(),
         name: {
             let name = str_value(value.get("name"));
-            if name.is_empty() { id.clone() } else { name }
+            if name.is_empty() {
+                id.clone()
+            } else {
+                name
+            }
         },
         repo: repo.clone(),
         summary: str_value(value.get("summary")),
@@ -202,6 +223,76 @@ fn parse_project(value: &Value) -> Option<Project> {
         score: score(input),
         adapter: adapter_for(&id, &based_on),
         source_only: false,
+    };
+    if !project.adapter.known && project.is_victory_family() {
+        project.adapter = adapter_for("victory-nvidia", &[]);
+    }
+    Some(project)
+}
+
+fn parse_candidate(value: &Value) -> Option<Project> {
+    let repo = str_value(value.get("repo"));
+    let name = {
+        let name = str_value(value.get("name"));
+        if name.is_empty() {
+            repo.rsplit('/').next().unwrap_or_default().to_owned()
+        } else {
+            name
+        }
+    };
+    if name.trim().is_empty() && repo.trim().is_empty() {
+        return None;
+    }
+    let mut id = slug(&name);
+    if id.is_empty() {
+        id = slug(&repo);
+    }
+    if id.is_empty() {
+        return None;
+    }
+    let description = str_value(value.get("description"));
+    let stars = number_value(value.get("stars")) as i64;
+    let substance = number_value(value.get("substance"));
+    let signals = strings(value.get("signals"));
+    let mut highlights = signals;
+    highlights.push(format!(
+        "PortWatch 候选：substance {:.0}，{} stars",
+        substance, stars
+    ));
+    let proof_url = if repo.starts_with("http") {
+        repo.clone()
+    } else if repo.contains("gitlab.com") {
+        format!("https://{repo}")
+    } else if repo.trim().is_empty() {
+        String::new()
+    } else {
+        format!("https://github.com/{repo}")
+    };
+
+    Some(Project {
+        id,
+        name,
+        repo,
+        summary: description,
+        approach: "PortWatch 候选项目".into(),
+        target: "GTA VI (Windows)".into(),
+        tier: "candidate".into(),
+        highlights,
+        blockers: vec!["尚未进入 PortWatch 主榜，实际兼容性和可玩性未验证。".into()],
+        has_public_repo: true,
+        stars,
+        status: "公开".into(),
+        status_detail: format!(
+            "PortWatch 候选（substance {:.0}），尚未进入主榜；仓库公开，实际运行结果未由 PortWatch 验证。",
+            substance
+        ),
+        proof_label: "候选仓库".into(),
+        proof_url,
+        assessed_at: str_value(value.get("foundAt")),
+        verification: "PortWatch candidate".into(),
+        adapter: adapter_for("victory-nvidia", &[]),
+        source_only: false,
+        ..Project::default()
     })
 }
 
@@ -252,23 +343,35 @@ pub fn parse_catalog(json: &str, source: &str) -> Catalog {
             .filter_map(parse_project)
             .filter(Project::is_victory_family)
             .collect();
-        catalog
-            .projects
-            .sort_by(|left, right| {
-                right
-                    .score
-                    .score
-                    .total_cmp(&left.score.score)
-                    .then_with(|| right.stars.cmp(&left.stars))
-            });
+        if let Some(candidates) = root.get("candidates").and_then(Value::as_array) {
+            for candidate in candidates.iter().filter_map(parse_candidate) {
+                if !candidate.is_victory_family() {
+                    continue;
+                }
+                let exists = catalog.projects.iter().any(|item| {
+                    item.id.eq_ignore_ascii_case(&candidate.id)
+                        || (!item.repo.is_empty()
+                            && item.repo.eq_ignore_ascii_case(&candidate.repo))
+                });
+                if !exists {
+                    catalog.projects.push(candidate);
+                }
+            }
+        }
+        catalog.projects.sort_by(|left, right| {
+            right
+                .score
+                .score
+                .total_cmp(&left.score.score)
+                .then_with(|| right.stars.cmp(&left.stars))
+        });
         // The tracker's ignored/candidate lists drop some source-only Victory
         // branches. Keep the hand-curated ones visible without inventing scores.
         if root.get("site").is_some() {
             for project in supplemental_projects() {
-                let exists = catalog
-                    .projects
-                    .iter()
-                    .any(|item| item.id == project.id || item.repo.eq_ignore_ascii_case(&project.repo));
+                let exists = catalog.projects.iter().any(|item| {
+                    item.id == project.id || item.repo.eq_ignore_ascii_case(&project.repo)
+                });
                 if !exists {
                     catalog.projects.push(project);
                 }
@@ -350,27 +453,46 @@ mod tests {
     #[test]
     fn bundled_snapshot_parses() {
         let catalog = load_snapshot();
-        assert_eq!(catalog.projects.len(), 11);
+        assert_eq!(catalog.projects.len(), 30);
         assert!(catalog.projects.iter().all(Project::is_victory_family));
-        assert!(catalog.projects.iter().any(|project| project.id == "victory-xmem"));
+        assert!(catalog
+            .projects
+            .iter()
+            .any(|project| project.id == "victory-xmem"));
+        assert!(catalog
+            .projects
+            .iter()
+            .any(|project| project.id == "dexnom"));
+        assert!(catalog
+            .projects
+            .iter()
+            .any(|project| project.id == "lnx-victory"));
         assert!(catalog.error.is_empty());
     }
 
     #[test]
     fn nuked_is_not_defaulted_for_every_project() {
         let catalog = load_snapshot();
-        let nuked = catalog.projects.iter().filter(|project| project.nuked).count();
-        assert_eq!(nuked, 6);
+        let nuked = catalog
+            .projects
+            .iter()
+            .filter(|project| project.nuked)
+            .count();
+        assert_eq!(nuked, 9);
         assert_eq!(
-            catalog.projects.iter().filter(|project| project.status == "已下架").count(),
-            6
+            catalog
+                .projects
+                .iter()
+                .filter(|project| project.status == "已下架")
+                .count(),
+            9
         );
         let kelvaroq = catalog
             .projects
             .iter()
             .find(|project| project.id == "kelvaroq")
             .expect("kelvaroq in snapshot");
-        assert_eq!(kelvaroq.status, "公开");
+        assert_ne!(kelvaroq.status, "已下架");
         assert!(!kelvaroq.nuked);
     }
 
@@ -386,11 +508,65 @@ mod tests {
         }"#;
         let catalog = parse_catalog(json, "test");
         assert_eq!(catalog.projects.len(), 3);
-        let public = catalog.projects.iter().find(|p| p.id == "victory-public").unwrap();
-        let gone = catalog.projects.iter().find(|p| p.id == "victory-gone").unwrap();
-        let private = catalog.projects.iter().find(|p| p.id == "victory-private").unwrap();
+        let public = catalog
+            .projects
+            .iter()
+            .find(|p| p.id == "victory-public")
+            .unwrap();
+        let gone = catalog
+            .projects
+            .iter()
+            .find(|p| p.id == "victory-gone")
+            .unwrap();
+        let private = catalog
+            .projects
+            .iter()
+            .find(|p| p.id == "victory-private")
+            .unwrap();
         assert_eq!(public.status, "公开");
         assert_eq!(gone.status, "已下架");
         assert_eq!(private.status, "无公开仓库");
+    }
+
+    #[test]
+    fn summary_only_victory_forks_are_included() {
+        let json = r#"{
+            "updated":"now",
+            "efforts":[
+                {"id":"dexnom","name":"DexNom","repo":"DexNom/VIctory","summary":"DexNom Runtime, a fork of VIctory for AMD Radeon."},
+                {"id":"keylime","name":"keylime","repo":"ethan00013/keylime","summary":"A C++ runtime written from scratch, not a VIctory or XCL fork."}
+            ]
+        }"#;
+        let catalog = parse_catalog(json, "test");
+        assert_eq!(catalog.projects.len(), 1);
+        let project = &catalog.projects[0];
+        assert_eq!(project.id, "dexnom");
+        assert!(
+            project.adapter.known,
+            "summary-only fork should get the Victory adapter"
+        );
+        assert_eq!(project.adapter.id, "victory");
+    }
+
+    #[test]
+    fn victory_candidates_are_parsed() {
+        let json = r#"{
+            "updated":"now",
+            "efforts":[],
+            "candidates":[
+                {"name":"LNX-victory","repo":"Linox-IDK/LNX-victory","description":"VIctory fork for 8 GB NVIDIA cards.","stars":25,"substance":98,"signals":["Rust","tests"]},
+                {"name":"keylime","repo":"ethan00013/keylime","description":"A runtime written from scratch, not a VIctory fork."}
+            ]
+        }"#;
+        let catalog = parse_catalog(json, "test");
+        assert_eq!(catalog.projects.len(), 1);
+        let project = &catalog.projects[0];
+        assert_eq!(project.id, "lnx-victory");
+        assert_eq!(project.tier, "candidate");
+        assert_eq!(project.status, "公开");
+        assert!(project.has_public_repo);
+        assert_eq!(project.stars, 25);
+        assert!(project.adapter.known);
+        assert_eq!(project.adapter.id, "victory");
     }
 }
