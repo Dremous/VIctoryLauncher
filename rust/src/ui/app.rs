@@ -1567,7 +1567,7 @@ impl App {
             ("项目", 90, 200),
             ("状态", 306, 84),
             ("可玩", 398, 64),
-            ("适配器", 478, 270),
+            ("帧率 / 画面 / 内存 / GPU / 平台", 478, 300),
         ] {
             let header = widgets::label(
                 self.hwnd, self.instance, text, x, 198, width, 20, self.fonts.bold,
@@ -1693,8 +1693,13 @@ impl App {
         let indices = self.filtered_indices();
         for index in &indices {
             let project = &self.catalog.projects[*index];
-            let score = if project.source_only || project.id == runtime::XMEM_PROJECT_ID {
+            let score = if project.source_only {
                 "—".to_string()
+            } else if project.id == runtime::XMEM_PROJECT_ID {
+                match project.lab_score {
+                    Some(score) => format!("{:.1}", score),
+                    None => "—".to_string(),
+                }
             } else if project.tier == "candidate" {
                 "—".to_string()
             } else {
@@ -1717,7 +1722,7 @@ impl App {
                 truncate(&project.name, 22),
                 project.status,
                 playable,
-                truncate(&project.adapter.label, 18)
+                Self::project_metrics_line(project)
             );
             widgets::list_add(list, &row);
         }
@@ -1824,6 +1829,110 @@ impl App {
         });
     }
 
+    fn metric_frame_rate(project: &Project) -> String {
+        if project.fps > 0.0 {
+            format!("{:.1} FPS（平均）", project.fps)
+        } else {
+            "暂无实测数据".into()
+        }
+    }
+
+    fn metric_fidelity(project: &Project) -> String {
+        if project.render > 0.0 {
+            format!("{:.0}% of Series X 画面", project.render.clamp(0.0, 1.0) * 100.0)
+        } else {
+            "暂无实测数据".into()
+        }
+    }
+
+    fn metric_memory(project: &Project) -> String {
+        if project.vram_gb > 0.0 || project.ram_gb > 0.0 {
+            let mut parts = Vec::new();
+            if project.vram_gb > 0.0 {
+                parts.push(format!("{:.1} GB 显存", project.vram_gb));
+            }
+            if project.ram_gb > 0.0 {
+                parts.push(format!("{:.0} GB 内存", project.ram_gb));
+            }
+            parts.join(" / ")
+        } else {
+            "暂无实测数据".into()
+        }
+    }
+
+    fn metric_vendors(project: &Project) -> String {
+        let vendors = if project.vendors.is_empty() {
+            &project.gpu
+        } else {
+            &project.vendors
+        };
+        if vendors.is_empty() {
+            "未标注".into()
+        } else {
+            vendors.join(" / ")
+        }
+    }
+
+    fn metric_platforms(project: &Project) -> String {
+        if project.platforms.is_empty() {
+            "Windows".into()
+        } else {
+            project.platforms.join(" / ")
+        }
+    }
+
+    fn project_metrics_line(project: &Project) -> String {
+        let fps = if project.fps > 0.0 {
+            format!("{:.0}fps", project.fps)
+        } else {
+            "—fps".into()
+        };
+        let fidelity = if project.render > 0.0 {
+            format!("{:.0}%", project.render.clamp(0.0, 1.0) * 100.0)
+        } else {
+            "—%".into()
+        };
+        let memory = if project.vram_gb > 0.0 || project.ram_gb > 0.0 {
+            format!("{:.0}/{:.0}G", project.vram_gb, project.ram_gb)
+        } else {
+            "—".into()
+        };
+        let vendors = if project.vendors.is_empty() {
+            project.gpu.clone()
+        } else {
+            project.vendors.clone()
+        };
+        let vendor = if vendors.is_empty() {
+            "—".into()
+        } else {
+            vendors
+                .iter()
+                .map(|value| match value.as_str() {
+                    "NVIDIA" => "NV".to_string(),
+                    "AMD" => "AMD".to_string(),
+                    "Intel" => "Intel".to_string(),
+                    other => other.clone(),
+                })
+                .collect::<Vec<_>>()
+                .join("/")
+        };
+        let platform = if project.platforms.is_empty() {
+            "Win".to_string()
+        } else {
+            project
+                .platforms
+                .iter()
+                .map(|value| match value.as_str() {
+                    "Windows" => "Win".to_string(),
+                    "Linux" => "Lin".to_string(),
+                    other => other.clone(),
+                })
+                .collect::<Vec<_>>()
+                .join("/")
+        };
+        format!("{fps} {fidelity} {memory} {vendor} {platform}")
+    }
+
     fn project_detail_for(&self, project: &Project) -> String {
         let mut detail = String::new();
         detail.push_str(&format!("{}\r\n{}\r\n", project.name, project.id));
@@ -1842,6 +1951,11 @@ impl App {
         } else {
             detail.push_str(&format!("可游玩：{}\r\n", if project.score.playable { "是" } else { "否" }));
         }
+        detail.push_str(&format!("帧率：{}\r\n", Self::metric_frame_rate(project)));
+        detail.push_str(&format!("画面：{}\r\n", Self::metric_fidelity(project)));
+        detail.push_str(&format!("内存占用：{}\r\n", Self::metric_memory(project)));
+        detail.push_str(&format!("显卡：{}\r\n", Self::metric_vendors(project)));
+        detail.push_str(&format!("平台：{}\r\n", Self::metric_platforms(project)));
         detail.push_str(&format!("适配器：{}\r\n", project.adapter.label));
         detail.push_str(&format!("仓库：{}\r\n", if project.repo.is_empty() { "无" } else { project.repo.as_str() }));
         detail.push_str(&format!("程序目录：runtime/{}\r\n", project.id));
@@ -1849,7 +1963,6 @@ impl App {
             "本地程序：{}\r\n",
             runtime::local_build_summary(&self.paths, project)
         ));
-        detail.push_str(&format!("GPU：{}\r\n", project.gpu.join(", ")));
         detail.push_str(&format!("分支依据：{}\r\n", project.based_on.join(", ")));
         detail.push_str("\r\n");
         detail.push_str(&project.summary);
@@ -3676,14 +3789,14 @@ fn draw_owner_list(lparam: LPARAM) {
         );
         draw_text_left_center(item.hDC, &playable, fields[3], font);
 
-        let adapter = windows::Win32::Foundation::RECT {
+        let metrics = windows::Win32::Foundation::RECT {
             left: left + widgets::px(450),
             top,
             right: item.rcItem.right - widgets::px(8),
             bottom,
         };
         SetTextColor(item.hDC, COLORREF(COLOR_MUTED));
-        draw_text_left_center(item.hDC, &adapter, fields[4], font);
+        draw_text_left_center(item.hDC, &metrics, fields[4], font);
 
     }
 }

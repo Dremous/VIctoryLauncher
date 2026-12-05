@@ -12,6 +12,17 @@ use crate::core::score::{score, ScoreInput};
 const SNAPSHOT: &str = include_str!("../../assets/portwatch.json");
 const LAB_SNAPSHOT: &str = include_str!("../../assets/lab_builds.json");
 const LAB_SOURCE: &str = "https://portwatch-vi.xyz/api/lab/builds";
+const COMMUNITY_SNAPSHOT: &str = include_str!("../../assets/community.json");
+const COMMUNITY_SOURCES: [(&str, &str); 2] = [
+    (
+        "jsDelivr",
+        "https://cdn.jsdelivr.net/gh/4lwayz/portwatch-vi@main/data/community.json",
+    ),
+    (
+        "portwatch-vi.xyz",
+        "https://portwatch-vi.xyz/data/community.json",
+    ),
+];
 const SOURCES: [(&str, &str); 2] = [
     (
         "jsDelivr",
@@ -410,6 +421,158 @@ pub fn parse_lab_builds(json: &str) -> Vec<Project> {
         .collect()
 }
 
+fn infer_vendors(project: &Project) -> Vec<String> {
+    if !project.gpu.is_empty() {
+        return project.gpu.clone();
+    }
+    let lower = format!(
+        "{} {} {} {} {}",
+        project.id, project.name, project.repo, project.target, project.summary
+    )
+    .to_ascii_lowercase();
+    let mut out = Vec::new();
+    if lower.contains("nvidia") || lower.contains("geforce") || lower.contains("rtx") {
+        out.push("NVIDIA".into());
+    }
+    if lower.contains("amd")
+        || lower.contains("radeon")
+        || lower.contains("rx5")
+        || lower.contains("rx6")
+        || lower.contains("rx7")
+        || lower.contains("rx9")
+        || lower.contains("rdna")
+    {
+        out.push("AMD".into());
+    }
+    if lower.contains("intel") || lower.contains("arc") {
+        out.push("Intel".into());
+    }
+    out
+}
+
+fn infer_platforms(project: &Project) -> Vec<String> {
+    let lower = format!(
+        "{} {} {} {}",
+        project.id, project.name, project.target, project.summary
+    )
+    .to_ascii_lowercase();
+    let mut out = Vec::new();
+    if lower.contains("linux") || lower.contains("proton") || lower.contains("steam deck") {
+        out.push("Linux".into());
+    }
+    if lower.contains("windows") || lower.contains("win64") || lower.contains("win32") {
+        out.push("Windows".into());
+    }
+    if out.is_empty() {
+        out.push("Windows".into());
+    }
+    out
+}
+
+fn ranked_keys(map: &serde_json::Map<String, Value>) -> Vec<String> {
+    let mut items: Vec<(String, i64)> = map
+        .iter()
+        .map(|(key, value)| {
+            (
+                key.clone(),
+                number_value(value.get("reports")) as i64,
+            )
+        })
+        .collect();
+    items.sort_by(|left, right| right.1.cmp(&left.1).then_with(|| left.0.cmp(&right.0)));
+    items.into_iter().map(|(key, _)| key).collect()
+}
+
+fn reached_label(reached: &str) -> String {
+    match reached {
+        "playable" => "可游玩".into(),
+        "world" => "可进入世界".into(),
+        "menu" => "可进入菜单".into(),
+        "boots" => "可启动".into(),
+        "loads" => "可加载".into(),
+        other => other.to_string(),
+    }
+}
+
+fn apply_community(project: &mut Project, value: &Value) {
+    let gta = value.get("gta").cloned().unwrap_or(Value::Null);
+    let fps = number_value(gta.get("fps"));
+    if fps > 0.0 {
+        project.fps = fps;
+    }
+    let render = number_value(gta.get("render"));
+    if render > 0.0 {
+        project.render = render.clamp(0.0, 1.0);
+    }
+    let vram = number_value(gta.get("vramGb"));
+    if vram > 0.0 {
+        project.vram_gb = vram;
+    }
+    let ram = number_value(gta.get("ramGb"));
+    if ram > 0.0 {
+        project.ram_gb = ram;
+    }
+    if let Some(lab) = value.get("lab") {
+        let lab_score = number_value(lab.get("score"));
+        if lab_score > 0.0 {
+            project.lab_score = Some(lab_score);
+            project.score.score = lab_score;
+            project.score.reached_key = "lab".into();
+            project.score.reached_label = reached_label(&str_value(lab.get("reached")));
+            project.score.playable = bool_value(lab.get("playable"));
+        }
+    }
+    if let Some(by_vendor) = value.get("byVendor").and_then(Value::as_object) {
+        let vendors = ranked_keys(by_vendor);
+        if !vendors.is_empty() {
+            project.vendors = vendors.clone();
+            project.gpu = vendors;
+        }
+    }
+    if let Some(by_os) = value.get("byOs").and_then(Value::as_object) {
+        let platforms = ranked_keys(by_os);
+        if !platforms.is_empty() {
+            project.platforms = platforms;
+        }
+    }
+    if project.vendors.is_empty() {
+        project.vendors = infer_vendors(project);
+    }
+    if project.platforms.is_empty() {
+        project.platforms = infer_platforms(project);
+    }
+}
+
+fn merge_community(catalog: &mut Catalog, json: &str) {
+    let root: Value = match serde_json::from_str(json) {
+        Ok(value) => value,
+        Err(_) => return,
+    };
+    let Some(builds) = root.get("builds").and_then(Value::as_object) else {
+        return;
+    };
+    for project in &mut catalog.projects {
+        let value = builds
+            .get(&project.id)
+            .or_else(|| {
+                builds
+                    .iter()
+                    .find(|(key, _)| key.eq_ignore_ascii_case(&project.id))
+                    .map(|(_, value)| value)
+            })
+            .cloned();
+        if let Some(value) = value {
+            apply_community(project, &value);
+        }
+        if project.vendors.is_empty() {
+            project.vendors = infer_vendors(project);
+        }
+        if project.platforms.is_empty() {
+            project.platforms = infer_platforms(project);
+        }
+    }
+}
+
 fn merge_lab_projects(catalog: &mut Catalog, json: &str) {
     for project in parse_lab_builds(json) {
         let exists = catalog.projects.iter().any(|item| {
@@ -528,9 +691,62 @@ fn fetch_lab_json(agent: &ureq::Agent, cache_path: &Path) -> String {
     }
 }
 
+fn community_cache_path(cache_path: &Path) -> std::path::PathBuf {
+    cache_path.with_file_name("portwatch-community.json")
+}
+
+fn read_community_json(cache_path: &Path) -> String {
+    let path = community_cache_path(cache_path);
+    fs::read_to_string(path).unwrap_or_else(|_| COMMUNITY_SNAPSHOT.to_string())
+}
+
+fn community_valid(json: &str) -> bool {
+    serde_json::from_str::<Value>(json)
+        .ok()
+        .and_then(|root| root.get("builds").and_then(Value::as_object).map(|builds| !builds.is_empty()))
+        .unwrap_or(false)
+}
+
+fn save_community_json(cache_path: &Path, json: &str) {
+    let path = community_cache_path(cache_path);
+    if let Some(parent) = path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    if let Err(error) = fs::write(&path, json) {
+        crate::core::log::warn(&format!("写入 PortWatch 社区缓存失败：{error}"));
+    }
+}
+
+fn fetch_community_json(agent: &ureq::Agent, cache_path: &Path) -> String {
+    let mut errors = Vec::new();
+    for (source, url) in COMMUNITY_SOURCES {
+        match agent
+            .get(url)
+            .set("User-Agent", "VI-Port-Launcher/0.8")
+            .set("Cache-Control", "no-cache")
+            .call()
+        {
+            Ok(response) => match response.into_string() {
+                Ok(json) => {
+                    if community_valid(&json) {
+                        save_community_json(cache_path, &json);
+                        return json;
+                    }
+                    errors.push(format!("{source} 返回的数据不完整"));
+                }
+                Err(error) => errors.push(format!("{source} 读取失败：{error}")),
+            },
+            Err(error) => errors.push(format!("{source} 请求失败：{error}")),
+        }
+    }
+    crate::core::log::warn(&format!("读取 PortWatch 社区数据失败：{}", errors.join("；")));
+    read_community_json(cache_path)
+}
+
 pub fn load_snapshot() -> Catalog {
     let mut catalog = parse_catalog(SNAPSHOT, "内置快照");
     merge_lab_projects(&mut catalog, LAB_SNAPSHOT);
+    merge_community(&mut catalog, COMMUNITY_SNAPSHOT);
     catalog.from_snapshot = true;
     catalog
 }
@@ -542,6 +758,7 @@ pub fn load_cache(path: &Path) -> Option<Catalog> {
         return None;
     }
     merge_lab_projects(&mut catalog, &read_lab_json(path));
+    merge_community(&mut catalog, &read_community_json(path));
     catalog.from_cache = true;
     Some(catalog)
 }
@@ -570,6 +787,7 @@ pub fn fetch_catalog(cache_path: &Path) -> Catalog {
                     let mut catalog = parse_catalog(&json, source);
                     if !catalog.projects.is_empty() {
                         merge_lab_projects(&mut catalog, &fetch_lab_json(&agent, cache_path));
+                        merge_community(&mut catalog, &fetch_community_json(&agent, cache_path));
                         if let Err(error) = save_cache(cache_path, &json) {
                             crate::core::log::warn(&format!("写入 PortWatch 缓存失败：{error}"));
                         }
@@ -614,6 +832,17 @@ mod tests {
             .projects
             .iter()
             .any(|project| project.id == "longroad"));
+        let xmem = catalog
+            .projects
+            .iter()
+            .find(|project| project.id == "victory-xmem")
+            .expect("victory-xmem in snapshot");
+        assert!(xmem.fps > 19.0);
+        assert!(xmem.vram_gb > 12.0);
+        assert!(xmem.ram_gb > 17.0);
+        assert!(xmem.vendors.iter().any(|value| value == "AMD"));
+        assert!(xmem.platforms.iter().any(|value| value == "Linux"));
+        assert!(xmem.lab_score.unwrap_or_default() > 70.0);
         assert!(catalog
             .projects
             .iter()
