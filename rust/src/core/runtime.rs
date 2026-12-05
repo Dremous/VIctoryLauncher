@@ -426,7 +426,9 @@ pub fn check_project_runtime(paths: &Paths, project: &Project) -> Result<Project
         });
     }
     let actual = sha256_file(&target)?;
-    let remote_hash = choose_asset(&release, project).and_then(asset_sha256);
+    let remote_hash = choose_asset(&release, project)
+        .filter(|asset| asset.name.to_ascii_lowercase().ends_with(".exe"))
+        .and_then(asset_sha256);
     let local_tag = manifest_tag(&dir);
     let up_to_date = if let Some(expected) = remote_hash {
         actual == expected
