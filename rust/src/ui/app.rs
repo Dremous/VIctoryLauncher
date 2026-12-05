@@ -53,7 +53,7 @@ use crate::core::log;
 use crate::core::model::{Catalog, Project};
 use crate::core::paths::Paths;
 use crate::core::portwatch;
-use crate::core::runtime::{self, RuntimeBuild};
+use crate::core::runtime::{self, ProjectCheck, RuntimeBuild};
 use crate::core::state::State;
 use crate::core::update::{self, UpdateInfo};
 use crate::core::APP_VERSION;
@@ -169,6 +169,8 @@ const ID_PROJECT_REPO: u16 = 406;
 const ID_PROJECT_PROOF: u16 = 407;
 const ID_PROJECT_DETAIL: u16 = 408;
 const ID_PROJECT_STATUS: u16 = 409;
+const ID_PROJECT_DOWNLOAD: u16 = 420;
+const ID_PROJECT_CHECK: u16 = 421;
 
 const ID_UPDATE_CHECK: u16 = 500;
 const ID_UPDATE_INSTALL: u16 = 501;
@@ -252,6 +254,14 @@ enum UpdateEvent {
     Checked(Result<Option<UpdateInfo>, String>),
     Installed(Result<(), String>),
     Runtime(Result<RuntimeBuild, String>),
+    ProjectBuild(Result<RuntimeBuild, String>),
+    ProjectCheck(Result<ProjectCheck, String>),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ProjectTask {
+    Download,
+    Check,
 }
 
 #[derive(Clone, Copy)]
@@ -401,6 +411,7 @@ pub struct App {
     update_rx: Receiver<UpdateEvent>,
     update_ui: UpdateUi,
     runtime_downloading: bool,
+    project_task: Option<ProjectTask>,
     logs: Vec<PathBuf>,
     search: String,
     filter: usize,
@@ -506,6 +517,7 @@ impl App {
             update_rx,
             update_ui: UpdateUi::Idle,
             runtime_downloading: false,
+            project_task: None,
             logs: Vec::new(),
             search: String::new(),
             filter: 0,
@@ -1141,10 +1153,48 @@ impl App {
                         self.reload_current_page();
                     }
                 }
+                UpdateEvent::ProjectBuild(Ok(build)) => {
+                    self.project_task = None;
+                    self.status = format!(
+                        "程序已下载：{} · {:.1} MB · runtime/{}",
+                        build.tag,
+                        build.size as f64 / 1024.0 / 1024.0,
+                        build.project_id
+                    );
+                    log::info(&format!(
+                        "项目程序已下载：{}（{}）",
+                        build.path.display(),
+                        build.sha256
+                    ));
+                    self.refresh_project_actions();
+                }
+                UpdateEvent::ProjectBuild(Err(error)) => {
+                    self.project_task = None;
+                    log::warn(&format!("下载项目程序失败：{error}"));
+                    self.status = format!("下载失败：{error}");
+                    self.refresh_project_actions();
+                }
+                UpdateEvent::ProjectCheck(Ok(check)) => {
+                    self.project_task = None;
+                    self.status = format!("{}：{}", check.project_id, check.message);
+                    log::info(&format!(
+                        "项目更新检测：{} {}（{}）",
+                        check.project_id, check.tag, check.message
+                    ));
+                    self.refresh_project_actions();
+                }
+                UpdateEvent::ProjectCheck(Err(error)) => {
+                    self.project_task = None;
+                    log::warn(&format!("检测项目更新失败：{error}"));
+                    self.status = format!("检测更新失败：{error}");
+                    self.refresh_project_actions();
+                }
             }
         }
         if self.page == Page::Update && !self.runtime_downloading {
             self.navigate(Page::Update);
+        } else if self.page == Page::Projects {
+            self.invalidate_all();
         }
     }
 
@@ -1154,7 +1204,7 @@ impl App {
     }
 
     fn start_runtime_download(&mut self) {
-        if self.runtime_downloading {
+        if self.runtime_downloading || self.project_task.is_some() {
             return;
         }
         self.runtime_downloading = true;
@@ -1461,6 +1511,51 @@ impl App {
             self.hwnd, self.instance, "打开证据", 318, 590, 120, 30, ID_PROJECT_PROOF, self.fonts.ui,
         );
         self.add(proof);
+        let download_text = if self.project_task == Some(ProjectTask::Download) {
+            "下载中…"
+        } else {
+            "下载程序"
+        };
+        let download = widgets::button(
+            self.hwnd,
+            self.instance,
+            download_text,
+            450,
+            590,
+            120,
+            30,
+            ID_PROJECT_DOWNLOAD,
+            self.fonts.ui,
+        );
+        self.add(download);
+        let check_text = if self.project_task == Some(ProjectTask::Check) {
+            "检测中…"
+        } else {
+            "检测更新"
+        };
+        let check = widgets::button(
+            self.hwnd,
+            self.instance,
+            check_text,
+            582,
+            590,
+            120,
+            30,
+            ID_PROJECT_CHECK,
+            self.fonts.ui,
+        );
+        self.add(check);
+        let action_status = widgets::label(
+            self.hwnd,
+            self.instance,
+            &self.status,
+            24,
+            628,
+            744,
+            24,
+            self.fonts.ui,
+        );
+        self.add(action_status);
 
         let detail_label = widgets::label(
             self.hwnd, self.instance, "项目详情", 780, 182, 200, 20, self.fonts.bold,
@@ -1471,7 +1566,7 @@ impl App {
             &detail_text, 780, 206, 356, 374, ID_PROJECT_DETAIL, true, true,
         );
         self.add(detail);
-
+        self.refresh_project_actions();
     }
 
     fn project_stats(&self) -> String {
@@ -1566,6 +1661,87 @@ impl App {
         }
     }
 
+    fn refresh_project_actions(&self) {
+        if self.page != Page::Projects {
+            return;
+        }
+        let busy = self.project_task.is_some();
+        let download_text = if self.project_task == Some(ProjectTask::Download) {
+            "下载中…"
+        } else {
+            "下载程序"
+        };
+        let check_text = if self.project_task == Some(ProjectTask::Check) {
+            "检测中…"
+        } else {
+            "检测更新"
+        };
+        unsafe {
+            if let Ok(button) = GetDlgItem(self.hwnd, ID_PROJECT_DOWNLOAD as i32) {
+                widgets::set_text(button, download_text);
+                let _ = EnableWindow(button, if busy { 0 } else { 1 });
+                let _ = InvalidateRect(button, None, false);
+            }
+            if let Ok(button) = GetDlgItem(self.hwnd, ID_PROJECT_CHECK as i32) {
+                widgets::set_text(button, check_text);
+                let _ = EnableWindow(button, if busy { 0 } else { 1 });
+                let _ = InvalidateRect(button, None, false);
+            }
+            if let Ok(status) = GetDlgItem(self.hwnd, ID_PROJECT_STATUS as i32) {
+                widgets::set_text(status, &self.status);
+                let _ = InvalidateRect(status, None, false);
+            }
+            if let Ok(detail) = GetDlgItem(self.hwnd, ID_PROJECT_DETAIL as i32) {
+                widgets::set_text(detail, &self.project_detail());
+                let _ = InvalidateRect(detail, None, false);
+            }
+        }
+    }
+
+    fn start_project_download(&mut self) {
+        if self.project_task.is_some() || self.runtime_downloading {
+            return;
+        }
+        let project = self.project.clone();
+        self.project_task = Some(ProjectTask::Download);
+        self.status = format!("正在下载「{}」的程序…", project.name);
+        log::info(&format!("开始下载项目程序：{}", project.id));
+        self.refresh_project_actions();
+        let tx = self.update_tx.clone();
+        let paths = self.paths.clone();
+        let hwnd_raw = self.hwnd.0 as isize;
+        thread::spawn(move || {
+            let result = runtime::download_project_runtime(&paths, &project);
+            let _ = tx.send(UpdateEvent::ProjectBuild(result));
+            unsafe {
+                let hwnd = HWND(hwnd_raw as *mut c_void);
+                let _ = PostMessageW(hwnd, WM_APP_UPDATE, WPARAM(0), LPARAM(0));
+            }
+        });
+    }
+
+    fn start_project_check(&mut self) {
+        if self.project_task.is_some() || self.runtime_downloading {
+            return;
+        }
+        let project = self.project.clone();
+        self.project_task = Some(ProjectTask::Check);
+        self.status = format!("正在检测「{}」的更新…", project.name);
+        log::info(&format!("开始检测项目更新：{}", project.id));
+        self.refresh_project_actions();
+        let tx = self.update_tx.clone();
+        let paths = self.paths.clone();
+        let hwnd_raw = self.hwnd.0 as isize;
+        thread::spawn(move || {
+            let result = runtime::check_project_runtime(&paths, &project);
+            let _ = tx.send(UpdateEvent::ProjectCheck(result));
+            unsafe {
+                let hwnd = HWND(hwnd_raw as *mut c_void);
+                let _ = PostMessageW(hwnd, WM_APP_UPDATE, WPARAM(0), LPARAM(0));
+            }
+        });
+    }
+
     fn project_detail(&self) -> String {
         let mut detail = String::new();
         detail.push_str(&format!("{}\r\n{}\r\n", self.project.name, self.project.id));
@@ -1586,6 +1762,11 @@ impl App {
         }
         detail.push_str(&format!("适配器：{}\r\n", self.project.adapter.label));
         detail.push_str(&format!("仓库：{}\r\n", if self.project.repo.is_empty() { "无" } else { self.project.repo.as_str() }));
+        detail.push_str(&format!("程序目录：runtime/{}\r\n", self.project.id));
+        detail.push_str(&format!(
+            "本地程序：{}\r\n",
+            runtime::local_build_summary(&self.paths, &self.project)
+        ));
         detail.push_str(&format!("GPU：{}\r\n", self.project.gpu.join(", ")));
         detail.push_str(&format!("分支依据：{}\r\n", self.project.based_on.join(", ")));
         detail.push_str("\r\n");
@@ -2397,6 +2578,8 @@ impl App {
             ID_PROJECT_SELECT => self.select_current_project(),
             ID_PROJECT_REPO => self.open_project_repo(),
             ID_PROJECT_PROOF => self.open_project_proof(),
+            ID_PROJECT_DOWNLOAD => self.start_project_download(),
+            ID_PROJECT_CHECK => self.start_project_check(),
             _ => {}
         }
     }
